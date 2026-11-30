@@ -8,24 +8,22 @@ import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
 import { Tile, TileFullWidthContent } from "@swan-io/lake/src/components/Tile";
 import { backgroundColor, colors } from "@swan-io/lake/src/constants/design";
-import dayjs from "dayjs";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { match } from "ts-pattern";
-import {
-  getTransactionsTotal,
-  removeDuplicateTransactions,
-} from "../../utils/fraudReport/transactions";
-import type {
-  FraudReportTransaction,
-  FraudReportTransactionType,
-} from "../../utils/fraudReport/types";
-import { formatCurrencySymbol, formatNestedMessage, locale, t } from "../../utils/i18n";
+import { removeDuplicateTransactions } from "../../utils/fraudReport/transactions";
+import type { FraudReportTransaction } from "../../utils/fraudReport/types";
+import { t } from "../../utils/i18n";
 import {
   FraudReportFooter,
   FraudReportStepProps,
   useFraudReportSmallLayout,
 } from "./FraudReportLayout";
+import {
+  formatTransactionAmount,
+  formatTransactionDate,
+  getPaymentMethodLabel,
+  TransactionsTotals,
+} from "./TransactionRows";
 
 export type FraudReportTransactionPickerProps = {
   visible: boolean;
@@ -46,35 +44,6 @@ type ExtraInfo = {
   setRemoveButton: (id: string, element: View | null) => void;
 };
 
-const getPaymentMethodLabel = (type: FraudReportTransactionType) =>
-  match(type)
-    .with("CardOutDebit", () => t("fraudReport.transactions.paymentMethod.card"))
-    .with("SepaCreditTransferOut", () =>
-      t("fraudReport.transactions.paymentMethod.sepaCreditTransfer"),
-    )
-    .with("SepaInstantCreditTransferOut", () =>
-      t("fraudReport.transactions.paymentMethod.sepaInstantCreditTransfer"),
-    )
-    .with("InternationalCreditTransferOut", () =>
-      t("fraudReport.transactions.paymentMethod.internationalCreditTransfer"),
-    )
-    .with("InternalCreditTransferOut", () =>
-      t("fraudReport.transactions.paymentMethod.internalCreditTransfer"),
-    )
-    .exhaustive();
-
-const highlight = (chunks: ReactNode) => (
-  <LakeText variant="medium" color={colors.current[500]}>
-    {chunks}
-  </LakeText>
-);
-
-const formatDate = ({ executionDate }: FraudReportTransaction) =>
-  dayjs(executionDate).format(locale.dateFormat);
-
-const formatAmount = ({ amount }: FraudReportTransaction) =>
-  formatCurrencySymbol(Number(amount.value), amount.currency);
-
 const removeColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
   id: "remove",
   width: 56,
@@ -91,8 +60,8 @@ const removeColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
         disabled={disabled}
         ariaLabel={t("fraudReport.transactions.remove", {
           counterparty: item.counterparty,
-          amount: formatAmount(item),
-          date: formatDate(item),
+          amount: formatTransactionAmount(item),
+          date: formatTransactionDate(item),
         })}
         onPress={() => onRemove(item.id)}
       />
@@ -106,7 +75,7 @@ const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
     width: 120,
     title: t("fraudReport.transactions.date"),
     renderTitle: ({ title }) => <HeaderCell text={title} />,
-    renderCell: ({ item }) => <TextCell text={formatDate(item)} />,
+    renderCell: ({ item }) => <TextCell text={formatTransactionDate(item)} />,
   },
   {
     id: "counterparty",
@@ -120,7 +89,7 @@ const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
     width: 130,
     title: t("fraudReport.transactions.amount"),
     renderTitle: ({ title }) => <HeaderCell text={title} />,
-    renderCell: ({ item }) => <TextCell text={formatAmount(item)} />,
+    renderCell: ({ item }) => <TextCell text={formatTransactionAmount(item)} />,
   },
   {
     id: "paymentMethod",
@@ -162,7 +131,7 @@ const smallColumns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
         </LakeText>
 
         <LakeText variant="medium" color={colors.gray[900]}>
-          {formatAmount(item)}
+          {formatTransactionAmount(item)}
         </LakeText>
       </Cell>
     ),
@@ -196,7 +165,6 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
     setTransactions(transactions.filter(item => item.id !== id));
   };
 
-  const total = getTransactionsTotal(transactions);
   const empty = transactions.length === 0;
 
   const selectButton = (
@@ -220,21 +188,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
         description={t("fraudReport.transactions.description")}
       >
         <Box direction={small ? "column" : "row"}>
-          <LakeText color={colors.gray[700]}>
-            {formatNestedMessage("fraudReport.transactions.total", {
-              amount: formatCurrencySymbol(total.value, total.currency),
-              highlight,
-            })}
-          </LakeText>
-
-          <Space width={32} height={8} />
-
-          <LakeText color={colors.gray[700]}>
-            {formatNestedMessage("fraudReport.transactions.selectedCount", {
-              count: transactions.length,
-              highlight,
-            })}
-          </LakeText>
+          <TransactionsTotals transactions={transactions} />
         </Box>
       </Tile>
 

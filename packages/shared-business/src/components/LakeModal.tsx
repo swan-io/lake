@@ -206,10 +206,7 @@ export const LakeModal = ({
                         <Pressable onPress={onPressClose} style={styles.pressableOverlay} />
                       ) : null}
 
-                      <View
-                        role="dialog"
-                        style={[large ? styles.modal : styles.modalSmall, { maxWidth }]}
-                      >
+                      <View style={[large ? styles.modal : styles.modalSmall, { maxWidth }]}>
                         <View style={styles.modalHeader}>
                           <View style={styles.modalIconTitle}>
                             {icon != null ? (
