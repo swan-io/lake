@@ -8,6 +8,7 @@ import { Tile } from "@swan-io/lake/src/components/Tile";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { useForm } from "@swan-io/use-form";
 import { match } from "ts-pattern";
+import { CardAction, getCardActions, toCardValues } from "../../utils/fraudReport/card";
 import {
   FraudReportValidationError,
   validateNotInFuture,
@@ -19,8 +20,6 @@ import {
   FraudReportStepProps,
   useFraudReportSmallLayout,
 } from "./FraudReportLayout";
-
-type Action = "Merchant" | "Police";
 
 type Props = FraudReportStepProps<
   "isLostOrStolen" | "lostOrStolenNoticedAt" | "hasContactedMerchant" | "hasFiledPoliceComplaint"
@@ -36,7 +35,7 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
     {
       isLostOrStolen: boolean | undefined;
       lostOrStolenNoticedAt: string | undefined;
-      actions: Action[];
+      actions: CardAction[];
     },
     FraudReportValidationError
   >({
@@ -45,12 +44,7 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
       initialValue: values.lostOrStolenNoticedAt,
       validate: validateNotInFuture,
     },
-    actions: {
-      initialValue: [
-        ...(values.hasContactedMerchant === true ? ["Merchant" as const] : []),
-        ...(values.hasFiledPoliceComplaint === true ? ["Police" as const] : []),
-      ],
-    },
+    actions: { initialValue: getCardActions(values) },
   });
 
   const lostOrStolenItems: { name: string; value: boolean }[] = [
@@ -58,23 +52,21 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
     { name: t("common.no"), value: false },
   ];
 
-  const actionItems: MultiSelectItem<Action>[] = [
+  const actionItems: MultiSelectItem<CardAction>[] = [
     { label: t("fraudReport.card.action.merchant"), value: "Merchant", group: "" },
     { label: t("fraudReport.card.action.police"), value: "Police", group: "" },
   ];
 
   const onPressNext = () =>
     submitForm({
-      onSuccess: ({ isLostOrStolen, lostOrStolenNoticedAt, actions }) => {
-        const selected = actions.getOr([]);
-
-        onNext({
-          isLostOrStolen: isLostOrStolen.toUndefined(),
-          lostOrStolenNoticedAt: lostOrStolenNoticedAt.toUndefined(),
-          hasContactedMerchant: selected.includes("Merchant") ? true : undefined,
-          hasFiledPoliceComplaint: selected.includes("Police") ? true : undefined,
-        });
-      },
+      onSuccess: ({ isLostOrStolen, lostOrStolenNoticedAt, actions }) =>
+        onNext(
+          toCardValues({
+            isLostOrStolen: isLostOrStolen.toUndefined(),
+            lostOrStolenNoticedAt: lostOrStolenNoticedAt.toUndefined(),
+            actions: actions.getOr([]),
+          }),
+        ),
     });
 
   return (
