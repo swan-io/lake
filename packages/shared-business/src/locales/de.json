@@ -154,7 +154,7 @@
   "fraudReport.card.actionsTitle": "Wählen Sie aus, wen Sie über den Betrug informiert haben",
   "fraudReport.card.blockCards": "Falls noch nicht geschehen, sperren Sie Ihre Karten jetzt.",
   "fraudReport.card.lostOrStolenLabel": "Wurde eine Ihrer Karten verloren oder gestohlen?",
-  "fraudReport.card.noticedAtInFuture": "Geben Sie das heutige oder ein früheres Datum ein.",
+  "fraudReport.card.noticedAtInFuture": "Geben Sie ein Datum ein, das heute oder früher liegt.",
   "fraudReport.card.noticedAtInvalid": "Geben Sie ein gültiges Datum ein.",
   "fraudReport.card.noticedAtLabel": "Wann haben Sie zum ersten Mal bemerkt, dass eine Karte fehlt?",
   "fraudReport.card.title": "Bestätigen Sie den Status Ihrer Karten",
