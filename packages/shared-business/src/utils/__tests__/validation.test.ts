@@ -9,6 +9,7 @@ import {
   isValidUsaTaxNumber,
   sanitizeDecimal,
   validateAdultBirthdate,
+  validateAdultBirthdateString,
   validateArrayRequired,
   validateBirthdate,
   validateBooleanRequired,
@@ -548,6 +549,24 @@ describe("birth date rules", () => {
         t("validation.invalidBirthDate"),
       );
       expect(validateAdultBirthdate(undefined)).toBe(t("validation.invalidBirthDate"));
+    });
+  });
+
+  describe("validateAdultBirthdateString", () => {
+    test("refuses a saved birth date of a person who turns 18 tomorrow", () => {
+      expect(validateAdultBirthdateString("2008-12-01")).toBe(t("validation.birthdateMustBeAdult"));
+    });
+
+    test("accepts a saved birth date of a person who turns 18 today", () => {
+      expect(validateAdultBirthdateString("2008-11-30")).toBeUndefined();
+    });
+
+    test("refuses a saved date that is not in the YYYY-MM-DD format", () => {
+      expect(validateAdultBirthdateString("30/11/1990")).toBe(t("validation.invalidBirthDate"));
+    });
+
+    test("leaves an empty value to the required validator", () => {
+      expect(validateAdultBirthdateString(undefined)).toBeUndefined();
     });
   });
 });

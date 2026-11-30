@@ -1,4 +1,4 @@
-import { isNullish } from "@swan-io/lake/src/utils/nullish";
+import { isNotNullish, isNullish } from "@swan-io/lake/src/utils/nullish";
 import { Validator } from "@swan-io/use-form";
 import dayjs from "dayjs";
 import { isValid as isValidIban } from "iban";
@@ -8,7 +8,7 @@ import {
   IndividualCountryCCA3,
   TaxNumberValidation,
 } from "../constants/countries";
-import { ExtractedDate, formatExtractedDate } from "./date";
+import { ExtractedDate, extractDate, formatExtractedDate } from "./date";
 import { locale, t } from "./i18n";
 
 const EMAIL_REGEX = /^[A-Z0-9_+.-]*[A-Z0-9_+-]@([A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i;
@@ -294,6 +294,9 @@ export const validateBirthdate = (value: ExtractedDate | undefined) =>
 
 export const validateAdultBirthdate = (value: ExtractedDate | undefined) =>
   getBirthdateError(value, true);
+
+export const validateAdultBirthdateString = (value: string | undefined) =>
+  isNotNullish(value) ? validateAdultBirthdate(extractDate(value)) : undefined;
 
 /*
  * Translation helpers for tax validation
