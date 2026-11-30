@@ -1,0 +1,319 @@
+import { Box } from "@swan-io/lake/src/components/Box";
+import { Cell, CopyableTextCell, HeaderCell, TextCell } from "@swan-io/lake/src/components/Cells";
+import { EmptyView } from "@swan-io/lake/src/components/EmptyView";
+import { Fill } from "@swan-io/lake/src/components/Fill";
+import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
+import { LakeCheckbox } from "@swan-io/lake/src/components/LakeCheckbox";
+import { LakeText } from "@swan-io/lake/src/components/LakeText";
+import { ColumnConfig, PlainListView } from "@swan-io/lake/src/components/PlainListView";
+import { Pressable } from "@swan-io/lake/src/components/Pressable";
+import { ResponsiveContainer } from "@swan-io/lake/src/components/ResponsiveContainer";
+import { Space } from "@swan-io/lake/src/components/Space";
+import { Tag } from "@swan-io/lake/src/components/Tag";
+import { colors } from "@swan-io/lake/src/constants/design";
+import { useCallback, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import {
+  FraudReportPickerRow,
+  getPickerTransactions,
+  getSelectAllValue,
+  toggleAllTransactions,
+  toggleTransaction,
+} from "../../utils/fraudReport/picker";
+import type { FraudReportTransaction } from "../../utils/fraudReport/types";
+import { t } from "../../utils/i18n";
+import { LakeModal } from "../LakeModal";
+import type { FraudReportTransactionPickerProps } from "./TransactionsStep";
+import {
+  formatTransactionAmount,
+  formatTransactionDate,
+  getPaymentMethodLabel,
+  TransactionsTotals,
+} from "./transactionRows";
+
+const LOADING_ROWS = 5;
+const HEADER_HEIGHT = 48;
+const MAX_LIST_HEIGHT = 420;
+// Below it the fixed columns leave no room for "Paid to".
+const TABLE_BREAKPOINT = 800;
+
+const styles = StyleSheet.create({
+  checkbox: {
+    padding: 4,
+  },
+  confirm: {
+    alignSelf: "stretch",
+  },
+});
+
+type Props = FraudReportTransactionPickerProps & {
+  rows: FraudReportPickerRow[];
+  victimAccountMembershipId: string | undefined;
+  loading?: boolean;
+  // More rows can be loaded: `onEndReached` is then called when the end of the list is in
+  // view, and again after each page while it still is. Never while `loading` is true. Pass
+  // `onEndReached` whenever `hasMore` is true, and make a second call for the same page harmless.
+  hasMore?: boolean;
+  onEndReached?: () => void;
+};
+
+type ExtraInfo = {
+  selection: FraudReportTransaction[];
+  selectAllValue: boolean | "mixed";
+  onToggle: (transaction: FraudReportTransaction) => void;
+  onToggleAll: () => void;
+};
+
+const CheckboxCell = ({
+  value,
+  label,
+  onPress,
+}: {
+  value: boolean | "mixed";
+  label: string;
+  onPress: () => void;
+}) => (
+  <Cell>
+    <Pressable
+      role="checkbox"
+      aria-checked={value}
+      aria-label={label}
+      style={styles.checkbox}
+      onPress={onPress}
+    >
+      <LakeCheckbox value={value} />
+    </Pressable>
+  </Cell>
+);
+
+const checkboxColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
+  id: "checkbox",
+  width: 40,
+  title: t("fraudReport.picker.selectAll"),
+  renderTitle: ({ title, extraInfo: { selectAllValue, onToggleAll } }) => (
+    <CheckboxCell value={selectAllValue} label={title} onPress={onToggleAll} />
+  ),
+  renderCell: ({ item, extraInfo: { selection, onToggle } }) => (
+    <CheckboxCell
+      value={selection.some(({ id }) => id === item.id)}
+      label={t("fraudReport.picker.selectTransaction", {
+        counterparty: item.counterparty,
+        amount: formatTransactionAmount(item),
+        date: formatTransactionDate(item),
+      })}
+      onPress={() => onToggle(item)}
+    />
+  ),
+};
+
+const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
+  checkboxColumn,
+  {
+    id: "date",
+    width: 112,
+    title: t("fraudReport.transactions.date"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => <TextCell text={formatTransactionDate(item)} />,
+  },
+  {
+    id: "counterparty",
+    width: "grow",
+    title: t("fraudReport.transactions.paidTo"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => <TextCell text={item.counterparty} />,
+  },
+  {
+    id: "amount",
+    width: 112,
+    title: t("fraudReport.transactions.amount"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => <TextCell text={formatTransactionAmount(item)} />,
+  },
+  {
+    id: "paymentMethod",
+    width: 228,
+    title: t("fraudReport.transactions.paymentMethod"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => (
+      <Cell>
+        <Tag color="gray">{getPaymentMethodLabel(item.type)}</Tag>
+      </Cell>
+    ),
+  },
+  {
+    id: "transactionId",
+    width: 128,
+    title: t("fraudReport.transactions.transactionId"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => (
+      <CopyableTextCell
+        text={item.id}
+        copyWording={t("copyButton.copyTooltip")}
+        copiedWording={t("copyButton.copiedTooltip")}
+      />
+    ),
+  },
+];
+
+const smallColumns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
+  checkboxColumn,
+  {
+    id: "summary",
+    width: "grow",
+    title: "",
+    renderTitle: () => null,
+    renderCell: ({ item }) => (
+      <Cell direction="column">
+        <LakeText numberOfLines={1} color={colors.gray[700]}>
+          {item.counterparty}
+        </LakeText>
+
+        <LakeText variant="medium" color={colors.gray[900]}>
+          {formatTransactionAmount(item)}
+        </LakeText>
+      </Cell>
+    ),
+  },
+  {
+    id: "date",
+    width: 124,
+    title: "",
+    renderTitle: () => null,
+    renderCell: ({ item }) => (
+      <TextCell align="right" color={colors.gray[700]} text={formatTransactionDate(item)} />
+    ),
+  },
+];
+
+type ContentProps = Pick<
+  Props,
+  "rows" | "victimAccountMembershipId" | "loading" | "hasMore" | "onEndReached"
+> & {
+  large: boolean;
+  selection: FraudReportTransaction[];
+  onSelectionChange: (selection: FraudReportTransaction[]) => void;
+  onConfirm: () => void;
+};
+
+const TransactionPickerContent = ({
+  rows,
+  victimAccountMembershipId,
+  selection,
+  loading = false,
+  hasMore = false,
+  large,
+  onEndReached,
+  onSelectionChange,
+  onConfirm,
+}: ContentProps) => {
+  const listed = useMemo(
+    () => getPickerTransactions(rows, victimAccountMembershipId),
+    [rows, victimAccountMembershipId],
+  );
+
+  const rowHeight = large ? 56 : 72;
+  // A loaded page can hold no row for this victim: more pages may, so it isn't empty yet.
+  const waiting = loading || (hasMore && listed.length === 0);
+
+  // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT.
+  const listHeight =
+    (large && listed.length > 0 ? HEADER_HEIGHT : 0) +
+    (listed.length + (waiting ? LOADING_ROWS : 0)) * rowHeight;
+
+  // The list asks for the next page when its end comes into view, once per callback. A new
+  // callback after each page makes it ask again while the end is still in view, which happens
+  // when a page holds few rows for this victim, or none.
+  // biome-ignore lint/correctness/useExhaustiveDependencies(rows.length): see above
+  const askForMore = useCallback(() => onEndReached?.(), [onEndReached, rows.length]);
+
+  return (
+    <>
+      <LakeText color={colors.gray[700]}>{t("fraudReport.picker.description")}</LakeText>
+      <Space height={24} />
+
+      {listed.length === 0 && !waiting ? (
+        <EmptyView
+          icon="lake-inbox-empty"
+          borderedIcon={true}
+          title={t("fraudReport.picker.emptyTitle")}
+        />
+      ) : (
+        <View style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
+          <PlainListView
+            data={listed}
+            keyExtractor={({ id }) => id}
+            extraInfo={{
+              selection,
+              selectAllValue: getSelectAllValue(selection, listed),
+              onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
+              onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, listed)),
+            }}
+            columns={columns}
+            smallColumns={smallColumns}
+            // The picker already measured its width: the list follows it.
+            breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
+            headerHeight={HEADER_HEIGHT}
+            rowHeight={rowHeight}
+            // PlainListView counts one group header in its scroll height, even without groups.
+            groupHeaderHeight={0}
+            loading={{ isLoading: waiting, count: LOADING_ROWS }}
+            onEndReached={hasMore && !loading ? askForMore : undefined}
+          />
+        </View>
+      )}
+
+      <Space height={24} />
+
+      <Box direction={large ? "row" : "column"} alignItems={large ? "center" : "stretch"}>
+        <TransactionsTotals transactions={selection} />
+        <Fill minWidth={24} />
+        {large ? null : <Space height={24} />}
+
+        <LakeButton
+          color="current"
+          size={large ? "small" : "large"}
+          style={large ? undefined : styles.confirm}
+          onPress={onConfirm}
+        >
+          {t("fraudReport.picker.confirm")}
+        </LakeButton>
+      </Box>
+    </>
+  );
+};
+
+export const TransactionPicker = ({ visible, selected, onConfirm, onClose, ...props }: Props) => {
+  const [selection, setSelection] = useState(selected);
+  const [wasVisible, setWasVisible] = useState(visible);
+
+  // Each opening starts from the step's selection: what was ticked before a close is dropped.
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+
+    if (visible) {
+      setSelection(selected);
+    }
+  }
+
+  return (
+    <LakeModal
+      visible={visible}
+      title={t("fraudReport.picker.title")}
+      maxWidth={915}
+      onPressClose={onClose}
+    >
+      {/* The table needs more room than the modal's own breakpoint gives it. */}
+      <ResponsiveContainer breakpoint={TABLE_BREAKPOINT}>
+        {({ large }) => (
+          <TransactionPickerContent
+            {...props}
+            large={large}
+            selection={selection}
+            onSelectionChange={setSelection}
+            onConfirm={() => onConfirm(selection)}
+          />
+        )}
+      </ResponsiveContainer>
+    </LakeModal>
+  );
+};
