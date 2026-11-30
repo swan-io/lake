@@ -414,6 +414,43 @@ describe("victim", () => {
     expect(flow.result.current.values.lostOrStolenNoticedAt).toBeUndefined();
   });
 
+  test("sends the new victim's card without the previous victim's card answers", () => {
+    const flow = setup({
+      transactions: [
+        ...seededTransactions(),
+        {
+          id: "card-2",
+          accountId: "account-1",
+          type: "CardOutDebit",
+          cardholderAccountMembershipId: "member-2",
+        },
+      ],
+    });
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next({
+      isLostOrStolen: true,
+      lostOrStolenNoticedAt: "2026-11-01",
+      hasContactedMerchant: true,
+    });
+    goBackTo(flow, "Victim");
+
+    flow.next({ victimAccountMembershipId: "member-2" });
+    flow.next({ transactions: [createFakeTransaction("card-2", "CardOutDebit")] });
+
+    expect(flow.calls.at(-1)).toEqual({
+      name: "update",
+      input: expect.objectContaining({
+        transactionIds: ["card-2"],
+        fraudCardDetails: {
+          isLostOrStolen: null,
+          lostOrStolenNoticedAt: null,
+          hasContactedMerchant: null,
+        },
+      }),
+    });
+  });
+
   test("keeps the selection when the victim stays the same", () => {
     const flow = setup();
     startReport(flow, { victim: "member-1", transactions: [card, transfer] });

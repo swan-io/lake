@@ -183,6 +183,7 @@ export const useFraudReportFlow = ({
             transactions: kept,
             isLostOrStolen: undefined,
             lostOrStolenNoticedAt: undefined,
+            hasContactedMerchant: undefined,
           }
         : merged;
 
