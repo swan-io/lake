@@ -54,7 +54,19 @@ export const toggleAllTransactions = (
 
 export const MAX_PAGES_WITHOUT_ROWS = 3;
 
-export type PickerPages = { rowCount: number; listedCount: number; withoutRows: number };
+export type PickerPages = {
+  rowCount: number;
+  listedCount: number;
+  withoutRows: number;
+  // The rows are about to be replaced by another list (the filters changed).
+  restarted: boolean;
+};
+
+export const restartPickerPages = (pages: PickerPages): PickerPages => ({
+  ...pages,
+  withoutRows: 0,
+  restarted: true,
+});
 
 // Counts the pages in a row that added no listed row, so the picker can stop asking for more
 // on its own: the victim filter could otherwise page through the whole account.
@@ -62,11 +74,22 @@ export const countPagesWithoutRows = (
   previous: PickerPages,
   rowCount: number,
   listedCount: number,
-): PickerPages =>
-  rowCount === previous.rowCount
-    ? previous
-    : {
-        rowCount,
-        listedCount,
-        withoutRows: listedCount > previous.listedCount ? 0 : previous.withoutRows + 1,
-      };
+): PickerPages => {
+  if (rowCount === previous.rowCount) {
+    return previous;
+  }
+  // No row loaded isn't a page.
+  if (rowCount === 0) {
+    return { rowCount, listedCount, withoutRows: 0, restarted: false };
+  }
+  // Another list: its first page is compared with nothing.
+  const firstPage = previous.restarted || rowCount < previous.rowCount;
+  const added = firstPage ? listedCount > 0 : listedCount > previous.listedCount;
+
+  return {
+    rowCount,
+    listedCount,
+    withoutRows: added ? 0 : firstPage ? 1 : previous.withoutRows + 1,
+    restarted: false,
+  };
+};

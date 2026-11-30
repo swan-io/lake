@@ -10,6 +10,10 @@ import { TransactionPicker } from "../src/components/FraudReport/TransactionPick
 import { TransactionsStep } from "../src/components/FraudReport/TransactionsStep";
 import { createFakeTransaction } from "../src/utils/fraudReport/fakeApi";
 import { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
+import {
+  FraudReportPickerFilters,
+  toExecutionDateBounds,
+} from "../src/utils/fraudReport/pickerFilters";
 import { FraudReportTransactionType } from "../src/utils/fraudReport/types";
 
 export default {
@@ -501,6 +505,314 @@ export const InTransactionsStep: StoryObj<typeof InStep> = {
   },
 };
 
+// What an app's query does with the filters, on the fixtures.
+const matchesFilters = (
+  { transaction }: FraudReportPickerRow,
+  { search, amount, types, ...dates }: FraudReportPickerFilters,
+) => {
+  const { isAfterExecutionDate, isBeforeExecutionDate } = toExecutionDateBounds(dates);
+  const text = search?.toLowerCase();
+
+  return (
+    (text == null ||
+      transaction.counterparty.toLowerCase().includes(text) ||
+      transaction.id.includes(text)) &&
+    (amount == null || Number(transaction.amount.value) === Number(amount)) &&
+    (types == null || types.includes(transaction.type)) &&
+    (isAfterExecutionDate == null || transaction.executionDate >= isAfterExecutionDate) &&
+    (isBeforeExecutionDate == null || transaction.executionDate < isBeforeExecutionDate)
+  );
+};
+
+const Filtered = ({ rows: storyRows = rows, onFiltersChange, ...props }: Partial<Props>) => {
+  const [filters, setFilters] = useState<FraudReportPickerFilters>({});
+
+  return render({
+    ...props,
+    rows: storyRows.filter(row => matchesFilters(row, filters)),
+    onFiltersChange: next => {
+      setFilters(next);
+      onFiltersChange?.(next);
+    },
+  });
+};
+
+const filterArgs = { onConfirm: fn(), onClose: fn(), onFiltersChange: fn() };
+
+export const Filters: Story = {
+  args: filterArgs,
+  render: args => <Filtered {...args} />,
+  play: async () => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByRole("button", { name: "Start date" })).toBeVisible());
+    await expect(modal.getByRole("button", { name: "End date" })).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Amount" })).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Payment method" })).toBeVisible();
+    await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
+  },
+};
+
+export const FiltersMobile: Story = {
+  args: filterArgs,
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  render: args => <Filtered {...args} />,
+  play: async () => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByRole("button", { name: "Start date" })).toBeVisible());
+    await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
+  },
+};
+
+export const FilterByPaymentMethod: Story = {
+  args: filterArgs,
+  render: args => <Filtered {...args} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await userEvent.click(modal.getByRole("button", { name: "Payment method" }));
+    await userEvent.click(await modal.findByRole("checkbox", { name: "Internal transfer" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+      types: ["InternalCreditTransferOut"],
+    });
+
+    await userEvent.click(modal.getByRole("checkbox", { name: "Card" }));
+
+    // In the order of the list, not of the ticks.
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+      types: ["CardOutDebit", "InternalCreditTransferOut"],
+    });
+    await expect(args.onFiltersChange).toHaveBeenCalledTimes(2);
+
+    await waitFor(() => expect(modal.queryByText("REWE")).toBeNull());
+    await expect(modal.getByText("Edeka")).toBeVisible();
+    await expect(modal.getByText("Carrefour")).toBeVisible();
+    await expect(modal.getByText("Card, Internal transfer")).toBeVisible();
+
+    await userEvent.click(modal.getByRole("checkbox", { name: "Card" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+      types: ["InternalCreditTransferOut"],
+    });
+  },
+};
+
+export const FilterByAmount: Story = {
+  args: filterArgs,
+  parameters: { a11y: { test: "off" } },
+  render: args => <Filtered {...args} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await userEvent.click(modal.getByRole("button", { name: "Amount" }));
+
+    const input = await modal.findByRole("textbox", { name: "Amount" });
+
+    await userEvent.type(input, "abc");
+    await userEvent.click(modal.getByRole("button", { name: "Apply" }));
+
+    await expect(modal.getByText("Enter a valid amount.")).toBeVisible();
+    await expect(args.onFiltersChange).not.toHaveBeenCalled();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "657,75");
+    await userEvent.click(modal.getByRole("button", { name: "Apply" }));
+
+    await expect(args.onFiltersChange).toHaveBeenCalledWith({ amount: "657.75" });
+    await expect(args.onFiltersChange).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(modal.queryByText("REWE")).toBeNull());
+    await expect(modal.getByText("Edeka")).toBeVisible();
+  },
+};
+
+export const FilterByDate: Story = {
+  args: filterArgs,
+  parameters: { a11y: { test: "off" } },
+  render: args => <Filtered {...args} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await userEvent.click(modal.getByRole("button", { name: "Start date" }));
+    await userEvent.type(await modal.findByRole("textbox", { name: "Start date" }), "03112026");
+    await userEvent.click(modal.getByRole("button", { name: "Apply" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ fromDate: "2026-11-03" });
+    await waitFor(() => expect(modal.queryByText("IKEA")).toBeNull());
+    await expect(modal.getByText("Lidl")).toBeVisible();
+
+    // The range can't end before it starts.
+    await userEvent.click(modal.getByRole("button", { name: "End date" }));
+
+    const to = await modal.findByRole("textbox", { name: "End date" });
+
+    await userEvent.type(to, "02112026");
+    await userEvent.click(modal.getByRole("button", { name: "Apply" }));
+
+    await expect(
+      modal.getByText("The start date must be on or before the end date."),
+    ).toBeVisible();
+    await expect(args.onFiltersChange).toHaveBeenCalledTimes(1);
+
+    await userEvent.clear(to);
+    await userEvent.type(to, "03112026");
+    await userEvent.click(modal.getByRole("button", { name: "Apply" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+      fromDate: "2026-11-03",
+      toDate: "2026-11-03",
+    });
+    await waitFor(() => expect(modal.queryByText("REWE")).toBeNull());
+    await expect(modal.getByText("Lidl")).toBeVisible();
+
+    // A cleared date doesn't come back when the chip is opened again, and applying nothing
+    // changes nothing.
+    await userEvent.click(modal.getByRole("button", { name: "Clear the filter: End date" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ fromDate: "2026-11-03" });
+
+    await userEvent.click(modal.getByRole("button", { name: "End date" }));
+
+    await expect(await modal.findByRole("textbox", { name: "End date" })).toHaveValue("");
+
+    await userEvent.click(modal.getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(modal.queryByRole("textbox", { name: "End date" })).toBeNull());
+    await expect(args.onFiltersChange).toHaveBeenCalledTimes(3);
+  },
+};
+
+export const ClearFilters: Story = {
+  args: filterArgs,
+  parameters: { a11y: { test: "off" } },
+  render: args => <Filtered {...args} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+
+    const tick = async (name: string) => {
+      await userEvent.click(modal.getByRole("button", { name: "Payment method" }));
+      await userEvent.click(await modal.findByRole("checkbox", { name }));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(modal.queryByRole("checkbox", { name })).toBeNull());
+    };
+
+    const setAmount = async () => {
+      await userEvent.click(modal.getByRole("button", { name: "Amount" }));
+      await userEvent.type(await modal.findByRole("textbox", { name: "Amount" }), "12{Enter}");
+    };
+
+    await tick("Card");
+    await setAmount();
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+      amount: "12",
+      types: ["CardOutDebit"],
+    });
+
+    await userEvent.click(modal.getByRole("button", { name: "Clear the filter: Amount" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ types: ["CardOutDebit"] });
+
+    await setAmount();
+    await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), "edeka");
+    await waitFor(() =>
+      expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+        search: "edeka",
+        amount: "12",
+        types: ["CardOutDebit"],
+      }),
+    );
+
+    // Clearing a chip keeps the search and the other chips, and the focus stays on the chip.
+    await userEvent.click(modal.getByRole("button", { name: "Clear the filter: Amount" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({
+      search: "edeka",
+      types: ["CardOutDebit"],
+    });
+    await expect(modal.getByRole("button", { name: "Amount" })).toHaveFocus();
+
+    await userEvent.click(modal.getByRole("button", { name: "Clear the filter: Payment method" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({ search: "edeka" });
+
+    await userEvent.click(modal.getByRole("button", { name: "Clear the search" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({});
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+  },
+};
+
+export const Search: Story = {
+  args: filterArgs,
+  parameters: { a11y: { test: "off" } },
+  render: args => <Filtered {...args} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), " lidl ");
+
+    // Nothing is sent while the user types.
+    await expect(args.onFiltersChange).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(args.onFiltersChange).toHaveBeenCalledWith({ search: "lidl" }));
+    await expect(args.onFiltersChange).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(modal.queryByText("REWE")).toBeNull());
+    await expect(modal.getByText("Lidl")).toBeVisible();
+  },
+};
+
+export const SearchWithoutMatch: Story = {
+  args: filterArgs,
+  parameters: { a11y: { test: "off" } },
+  render: args => <Filtered {...args} />,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), "nothing");
+
+    await waitFor(() =>
+      expect(modal.getByText("No transactions match these filters")).toBeVisible(),
+    );
+    await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
+  },
+};
+
+// REWE is selected, then filtered out of the list: it stays selected, counted and confirmed.
+export const SelectionSurvivesFilters: Story = {
+  args: filterArgs,
+  parameters: { a11y: { test: "off" } },
+  render: args => <Filtered {...args} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await userEvent.click(modal.getByRole("button", { name: "Payment method" }));
+    await userEvent.click(await modal.findByRole("checkbox", { name: "Internal transfer" }));
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(modal.queryByText("REWE")).toBeNull());
+    // REWE (€3,010.99) and Edeka (€657.75) are still counted.
+    await expect(modal.getByText("€3,668.74")).toBeVisible();
+
+    await userEvent.click(getRowCheckbox("Select Carrefour, €7,618.04, 28/10/2026"));
+
+    await expect(modal.getByText("€11,286.78")).toBeVisible();
+
+    await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
+
+    await expect(args.onConfirm).toHaveBeenCalledWith([...selected, carrefour.transaction]);
+  },
+};
+
 const Opener = (props: Partial<Props>) => {
   const [visible, setVisible] = useState(false);
 
@@ -523,4 +835,91 @@ const Opener = (props: Partial<Props>) => {
 export const OpenFromButton: Story = {
   parameters: { a11y: { test: "off" } },
   render: args => <Opener {...args} />,
+};
+
+const FilteredOpener = ({ onFiltersChange }: Pick<Props, "onFiltersChange">) => {
+  const [filters, setFilters] = useState<FraudReportPickerFilters>({});
+
+  return (
+    <Opener
+      rows={rows.filter(row => matchesFilters(row, filters))}
+      onFiltersChange={next => {
+        setFilters(next);
+        onFiltersChange?.(next);
+      }}
+    />
+  );
+};
+
+// Closing tells the app to drop the filters: the next opening lists every row again.
+export const FiltersEndWithThePicker: StoryObj<typeof FilteredOpener> = {
+  args: { onFiltersChange: fn() },
+  parameters: { a11y: { test: "off" } },
+  render: args => <FilteredOpener {...args} />,
+  play: async ({ args, canvas, userEvent }) => {
+    const modal = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Open" }));
+    await userEvent.type(await modal.findByRole("searchbox", { name: "Search" }), "lidl");
+    await waitFor(() => expect(args.onFiltersChange).toHaveBeenLastCalledWith({ search: "lidl" }), {
+      timeout: 3000,
+    });
+    await waitFor(() => expect(modal.queryByText("REWE")).toBeNull());
+
+    await userEvent.click(modal.getByRole("button", { name: "Close" }));
+
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({});
+    await waitFor(() => expect(modal.queryByText("Lidl")).toBeNull(), { timeout: 3000 });
+
+    await userEvent.click(canvas.getByRole("button", { name: "Open" }));
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible(), { timeout: 3000 });
+    await expect(modal.getByRole("searchbox", { name: "Search" })).toHaveValue("");
+    await expect(args.onFiltersChange).toHaveBeenCalledTimes(2);
+
+    // A search typed shortly before the close is dropped: its turn comes while the modal fades
+    // out, after the app was told to drop the filters.
+    await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), "ikea");
+    await new Promise(resolve => setTimeout(resolve, 250));
+    await userEvent.click(modal.getByRole("button", { name: "Close" }));
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    // Whenever the search's turn came, the app ends without filters.
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith({});
+
+    await userEvent.click(canvas.getByRole("button", { name: "Open" }));
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible(), { timeout: 3000 });
+    await expect(modal.getByRole("searchbox", { name: "Search" })).toHaveValue("");
+  },
+};
+
+const PagedWithFilters = () => {
+  const [count, setCount] = useState(1);
+  const onEndReached = useCallback(() => setCount(value => Math.min(value + 1, pages.length)), []);
+
+  return render({
+    rows: pages.slice(0, count).flat(),
+    selected: [],
+    hasMore: count < pages.length,
+    onEndReached,
+    onFiltersChange: noop,
+  });
+};
+
+// The picker stopped after three pages without a row. A filter change brings another list: it
+// asks for pages again on its own.
+export const FiltersRestartPaging: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: () => <PagedWithFilters />,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+
+    await modal.findByRole("button", { name: "Load more transactions" });
+    await userEvent.click(modal.getByRole("button", { name: "Amount" }));
+    await userEvent.type(await modal.findByRole("textbox", { name: "Amount" }), "12{Enter}");
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();
+  },
 };
