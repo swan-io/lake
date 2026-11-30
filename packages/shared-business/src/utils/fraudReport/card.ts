@@ -7,6 +7,15 @@ type CardValues = Pick<
   "isLostOrStolen" | "lostOrStolenNoticedAt" | "hasContactedMerchant" | "hasFiledPoliceComplaint"
 >;
 
+export const emptyCardAnswers: Pick<
+  CardValues,
+  "isLostOrStolen" | "lostOrStolenNoticedAt" | "hasContactedMerchant"
+> = {
+  isLostOrStolen: undefined,
+  lostOrStolenNoticedAt: undefined,
+  hasContactedMerchant: undefined,
+};
+
 export const getCardActions = ({
   hasContactedMerchant,
   hasFiledPoliceComplaint,

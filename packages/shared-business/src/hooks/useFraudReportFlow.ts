@@ -6,6 +6,7 @@ import type {
   FraudReportApiError,
   FraudReportApiResult,
 } from "../utils/fraudReport/api";
+import { emptyCardAnswers } from "../utils/fraudReport/card";
 import { toFormValues } from "../utils/fraudReport/prefill";
 import { getRejectionStep } from "../utils/fraudReport/rejections";
 import { getResumeStep } from "../utils/fraudReport/resume";
@@ -178,13 +179,7 @@ export const useFraudReportFlow = ({
       });
 
       const values: FraudReportFormValues = changed
-        ? {
-            ...merged,
-            transactions: kept,
-            isLostOrStolen: undefined,
-            lostOrStolenNoticedAt: undefined,
-            hasContactedMerchant: undefined,
-          }
+        ? { ...merged, transactions: kept, ...emptyCardAnswers }
         : merged;
 
       const steps = getSteps(values);
