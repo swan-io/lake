@@ -74,8 +74,11 @@ export const countPagesWithoutRows = (
   previous: PickerPages,
   rowCount: number,
   listedCount: number,
+  // A load just ended. Another list can have as many rows as the one before: only this tells
+  // that it arrived. An app that never passes `loading` gets one more page before the pause.
+  loaded = false,
 ): PickerPages => {
-  if (rowCount === previous.rowCount) {
+  if (rowCount === previous.rowCount && !(previous.restarted && loaded)) {
     return previous;
   }
   // No row loaded isn't a page.

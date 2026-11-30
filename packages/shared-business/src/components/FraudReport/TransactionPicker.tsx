@@ -26,7 +26,6 @@ import {
 } from "../../utils/fraudReport/picker";
 import {
   FraudReportPickerFilters,
-  FraudReportPickerFiltersPatch,
   hasPickerFilters,
   isSamePickerFilters,
   setPickerFilters,
@@ -211,7 +210,7 @@ type ContentProps = Pick<
 > & {
   large: boolean;
   filters: FraudReportPickerFilters;
-  onFiltersPatch?: (patch: FraudReportPickerFiltersPatch) => void;
+  onFiltersPatch?: (patch: FraudReportPickerFilters) => void;
   selection: FraudReportTransaction[];
   onSelectionChange: (selection: FraudReportTransaction[]) => void;
   onConfirm: () => void;
@@ -248,8 +247,15 @@ const TransactionPickerContent = ({
 
   // The user asked for more after a pause: the page it brings starts the count again.
   const [requested, setRequested] = useState(false);
-  const counted = countPagesWithoutRows(base, rows.length, listed.length);
+  // The end of a load tells that another list arrived, even with as many rows as the one before.
+  const [wasLoading, setWasLoading] = useState(loading);
+  const loaded = wasLoading && !loading;
+  const counted = countPagesWithoutRows(base, rows.length, listed.length, loaded);
   const currentPages = counted !== base && requested ? { ...counted, withoutRows: 0 } : counted;
+
+  if (loading !== wasLoading) {
+    setWasLoading(loading);
+  }
 
   if (currentPages !== pages) {
     setPages(currentPages);

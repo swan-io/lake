@@ -16,7 +16,6 @@ import { match } from "ts-pattern";
 import {
   FraudReportDateFilterError,
   FraudReportPickerFilters,
-  FraudReportPickerFiltersPatch,
   PICKER_DATE_FORMAT,
   parseAmountFilter,
   pickerFilterTypes,
@@ -54,10 +53,6 @@ const styles = StyleSheet.create({
     paddingLeft: spacings[8],
     paddingRight: spacings[4],
     paddingVertical: spacings[4],
-  },
-  // The add icon, turned into a cross.
-  chipClearIcon: {
-    transform: "rotate(45deg)",
   },
   chipButton: {
     alignItems: "center",
@@ -147,12 +142,7 @@ const FilterChip = ({ ref, label, value, expanded, popoverId, onPress, onClear }
             onClear();
           }}
         >
-          <Icon
-            name="add-circle-regular"
-            size={16}
-            color={colors.gray[600]}
-            style={styles.chipClearIcon}
-          />
+          <Icon name="dismiss-circle-regular" size={16} color={colors.gray[600]} />
         </Pressable>
       ) : null}
 
@@ -471,7 +461,8 @@ type Filter = "fromDate" | "toDate" | "amount" | "types";
 type Props = {
   filters: FraudReportPickerFilters;
   large: boolean;
-  onChange: (patch: FraudReportPickerFiltersPatch) => void;
+  // Gets the filters that change. One that is cleared comes as `undefined`.
+  onChange: (patch: FraudReportPickerFilters) => void;
 };
 
 export const TransactionPickerFilters = ({ filters, large, onChange }: Props) => {

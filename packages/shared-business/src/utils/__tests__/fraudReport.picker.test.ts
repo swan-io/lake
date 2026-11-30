@@ -207,6 +207,22 @@ describe("restartPickerPages", () => {
     expect(countPagesWithoutRows(restarted, 20, 10)).toBe(restarted);
   });
 
+  test("counts a first page with as many rows as before, once the load ended", () => {
+    const restarted = restartPickerPages(paused);
+
+    expect(countPagesWithoutRows(restarted, 20, 0, true)).toEqual({
+      rowCount: 20,
+      listedCount: 0,
+      withoutRows: 1,
+      restarted: false,
+    });
+    expect(countPagesWithoutRows(restarted, 20, 4, true).withoutRows).toBe(0);
+  });
+
+  test("the end of a load counts no page when the list wasn't replaced", () => {
+    expect(countPagesWithoutRows(paused, 20, 10, true)).toBe(paused);
+  });
+
   test("counts the pages after the first one as usual", () => {
     const first = countPagesWithoutRows(restartPickerPages(paused), 40, 3);
 

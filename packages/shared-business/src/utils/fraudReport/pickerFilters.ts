@@ -35,14 +35,10 @@ export const togglePickerFilterType = (
 
 const isEmpty = (value: string | string[] | undefined) => value == null || value.length === 0;
 
-// The filters that change. One that is cleared comes as `undefined`.
-export type FraudReportPickerFiltersPatch = {
-  [K in keyof FraudReportPickerFilters]: FraudReportPickerFilters[K] | undefined;
-};
-
+// `patch` holds the filters that change. One that is cleared comes as `undefined`.
 export const setPickerFilters = (
   filters: FraudReportPickerFilters,
-  patch: FraudReportPickerFiltersPatch,
+  patch: FraudReportPickerFilters,
 ): FraudReportPickerFilters => {
   const { search, fromDate, toDate, amount, types } = { ...filters, ...patch };
   const trimmed = search?.trim();
