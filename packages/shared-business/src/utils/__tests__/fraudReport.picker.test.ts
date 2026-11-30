@@ -5,6 +5,7 @@ import {
   FraudReportPickerRow,
   getPickerTransactions,
   getSelectAllValue,
+  restartPickerPages,
   toggleAllTransactions,
   toggleTransaction,
 } from "../fraudReport/picker";
@@ -128,13 +129,14 @@ describe("toggleAllTransactions", () => {
 });
 
 describe("countPagesWithoutRows", () => {
-  const start = { rowCount: 20, listedCount: 4, withoutRows: 0 };
+  const start = { rowCount: 20, listedCount: 4, withoutRows: 0, restarted: false };
 
   test("counts a page that adds no listed row", () => {
     expect(countPagesWithoutRows(start, 40, 4)).toEqual({
       rowCount: 40,
       listedCount: 4,
       withoutRows: 1,
+      restarted: false,
     });
   });
 
@@ -151,6 +153,7 @@ describe("countPagesWithoutRows", () => {
       rowCount: 60,
       listedCount: 5,
       withoutRows: 0,
+      restarted: false,
     });
   });
 
@@ -158,5 +161,72 @@ describe("countPagesWithoutRows", () => {
     const empty = countPagesWithoutRows(start, 40, 4);
 
     expect(countPagesWithoutRows(empty, 40, 4)).toBe(empty);
+  });
+
+  test("doesn't count the rows being cleared", () => {
+    const paused = { ...start, withoutRows: 3 };
+
+    expect(countPagesWithoutRows(paused, 0, 0)).toEqual({
+      rowCount: 0,
+      listedCount: 0,
+      withoutRows: 0,
+      restarted: false,
+    });
+  });
+
+  test("starts again when fewer rows come back: it is another list", () => {
+    const long = { rowCount: 60, listedCount: 10, withoutRows: 2, restarted: false };
+
+    expect(countPagesWithoutRows(long, 20, 3).withoutRows).toBe(0);
+    expect(countPagesWithoutRows(long, 20, 0).withoutRows).toBe(1);
+  });
+});
+
+describe("restartPickerPages", () => {
+  const paused = { rowCount: 20, listedCount: 10, withoutRows: 3, restarted: false };
+
+  test("ends the pause right away", () => {
+    expect(restartPickerPages(paused).withoutRows).toBe(0);
+  });
+
+  test("makes the next rows a first page, even when they are more than before", () => {
+    const restarted = restartPickerPages(paused);
+
+    expect(countPagesWithoutRows(restarted, 40, 3)).toEqual({
+      rowCount: 40,
+      listedCount: 3,
+      withoutRows: 0,
+      restarted: false,
+    });
+    expect(countPagesWithoutRows(restarted, 40, 0).withoutRows).toBe(1);
+  });
+
+  test("waits for the rows to change", () => {
+    const restarted = restartPickerPages(paused);
+
+    expect(countPagesWithoutRows(restarted, 20, 10)).toBe(restarted);
+  });
+
+  test("counts a first page with as many rows as before, once the load ended", () => {
+    const restarted = restartPickerPages(paused);
+
+    expect(countPagesWithoutRows(restarted, 20, 0, true)).toEqual({
+      rowCount: 20,
+      listedCount: 0,
+      withoutRows: 1,
+      restarted: false,
+    });
+    expect(countPagesWithoutRows(restarted, 20, 4, true).withoutRows).toBe(0);
+  });
+
+  test("the end of a load counts no page when the list wasn't replaced", () => {
+    expect(countPagesWithoutRows(paused, 20, 10, true)).toBe(paused);
+  });
+
+  test("counts the pages after the first one as usual", () => {
+    const first = countPagesWithoutRows(restartPickerPages(paused), 40, 3);
+
+    expect(countPagesWithoutRows(first, 60, 3).withoutRows).toBe(1);
+    expect(countPagesWithoutRows(first, 60, 4).withoutRows).toBe(0);
   });
 });

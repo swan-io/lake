@@ -11,7 +11,7 @@ import { ResponsiveContainer } from "@swan-io/lake/src/components/ResponsiveCont
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
 import { colors } from "@swan-io/lake/src/constants/design";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   countPagesWithoutRows,
@@ -20,12 +20,20 @@ import {
   getSelectAllValue,
   MAX_PAGES_WITHOUT_ROWS,
   PickerPages,
+  restartPickerPages,
   toggleAllTransactions,
   toggleTransaction,
 } from "../../utils/fraudReport/picker";
+import {
+  FraudReportPickerFilters,
+  hasPickerFilters,
+  isSamePickerFilters,
+  setPickerFilters,
+} from "../../utils/fraudReport/pickerFilters";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
 import { LakeModal } from "../LakeModal";
+import { TransactionPickerFilters } from "./TransactionPickerFilters";
 import {
   formatTransactionAmount,
   formatTransactionDate,
@@ -62,6 +70,10 @@ type Props = FraudReportTransactionPickerProps & {
   // `onEndReached` whenever `hasMore` is true, and make a second call for the same page harmless.
   hasMore?: boolean;
   onEndReached?: () => void;
+  // Shows the filter bar. Called with every filter that is set, each time one changes (the
+  // search after a pause in typing), and with none when the picker closes with some set: each
+  // opening starts without filters. The app loads the matching rows and passes them as `rows`.
+  onFiltersChange?: (filters: FraudReportPickerFilters) => void;
 };
 
 type ExtraInfo = {
@@ -197,6 +209,8 @@ type ContentProps = Pick<
   "rows" | "victimAccountMembershipId" | "loading" | "hasMore" | "onEndReached"
 > & {
   large: boolean;
+  filters: FraudReportPickerFilters;
+  onFiltersPatch?: (patch: FraudReportPickerFilters) => void;
   selection: FraudReportTransaction[];
   onSelectionChange: (selection: FraudReportTransaction[]) => void;
   onConfirm: () => void;
@@ -209,6 +223,8 @@ const TransactionPickerContent = ({
   loading = false,
   hasMore = false,
   large,
+  filters,
+  onFiltersPatch,
   onEndReached,
   onSelectionChange,
   onConfirm,
@@ -222,15 +238,28 @@ const TransactionPickerContent = ({
     rowCount: rows.length,
     listedCount: listed.length,
     withoutRows: 0,
+    restarted: false,
   });
+
+  // Other filters bring another list: its pages are counted from the start.
+  const [countedFilters, setCountedFilters] = useState(filters);
+  const base = filters === countedFilters ? pages : restartPickerPages(pages);
 
   // The user asked for more after a pause: the page it brings starts the count again.
   const [requested, setRequested] = useState(false);
-  const counted = countPagesWithoutRows(pages, rows.length, listed.length);
-  const currentPages = counted !== pages && requested ? { ...counted, withoutRows: 0 } : counted;
+  // The end of a load tells that another list arrived, even with as many rows as the one before.
+  const [wasLoading, setWasLoading] = useState(loading);
+  const loaded = wasLoading && !loading;
+  const counted = countPagesWithoutRows(base, rows.length, listed.length, loaded);
+  const currentPages = counted !== base && requested ? { ...counted, withoutRows: 0 } : counted;
+
+  if (loading !== wasLoading) {
+    setWasLoading(loading);
+  }
 
   if (currentPages !== pages) {
     setPages(currentPages);
+    setCountedFilters(filters);
     setRequested(false);
   }
 
@@ -263,11 +292,24 @@ const TransactionPickerContent = ({
       <LakeText color={colors.gray[700]}>{t("fraudReport.picker.description")}</LakeText>
       <Space height={24} />
 
+      {onFiltersPatch == null ? null : (
+        <>
+          <TransactionPickerFilters filters={filters} large={large} onChange={onFiltersPatch} />
+          <Space height={24} />
+        </>
+      )}
+
       {listed.length === 0 && !waiting ? (
         <EmptyView
           icon="lake-inbox-empty"
           borderedIcon={true}
-          title={t(paused ? "fraudReport.picker.noneYetTitle" : "fraudReport.picker.emptyTitle")}
+          title={t(
+            paused
+              ? "fraudReport.picker.noneYetTitle"
+              : hasPickerFilters(filters)
+                ? "fraudReport.picker.noMatchTitle"
+                : "fraudReport.picker.emptyTitle",
+          )}
         />
       ) : (
         <View style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
@@ -324,9 +366,20 @@ const TransactionPickerContent = ({
   );
 };
 
-export const TransactionPicker = ({ visible, selected, onConfirm, onClose, ...props }: Props) => {
+const NO_FILTERS: FraudReportPickerFilters = {};
+
+export const TransactionPicker = ({
+  visible,
+  selected,
+  onConfirm,
+  onClose,
+  onFiltersChange,
+  ...props
+}: Props) => {
   const [selection, setSelection] = useState(selected);
   const [wasVisible, setWasVisible] = useState(visible);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [openCount, setOpenCount] = useState(0);
 
   // Each opening starts from the step's selection: what was ticked before a close is dropped.
   if (visible !== wasVisible) {
@@ -334,25 +387,61 @@ export const TransactionPicker = ({ visible, selected, onConfirm, onClose, ...pr
 
     if (visible) {
       setSelection(selected);
+      setFilters(NO_FILTERS);
+      setOpenCount(openCount + 1);
     }
   }
+
+  // A search can come after the close, while the modal fades out with the content of its last
+  // render: only a ref tells it that the picker is closed.
+  const open = useRef(visible);
+
+  useEffect(() => {
+    open.current = visible;
+  }, [visible]);
+
+  const changeFilters = (next: FraudReportPickerFilters) => {
+    if (!isSamePickerFilters(filters, next)) {
+      setFilters(next);
+      onFiltersChange?.(next);
+    }
+  };
+
+  // The app goes back to the rows without filters, ready for the next opening.
+  const leave = (callback: () => void) => {
+    changeFilters(NO_FILTERS);
+    callback();
+  };
 
   return (
     <LakeModal
       visible={visible}
       title={t("fraudReport.picker.title")}
       maxWidth={915}
-      onPressClose={onClose}
+      onPressClose={() => leave(onClose)}
     >
       {/* The table needs more room than the modal's own breakpoint gives it. */}
       <ResponsiveContainer breakpoint={TABLE_BREAKPOINT}>
         {({ large }) => (
           <TransactionPickerContent
             {...props}
+            // Each opening starts again: the text typed in the filter bar and the count of
+            // pages without rows go.
+            key={openCount}
             large={large}
+            filters={filters}
+            onFiltersPatch={
+              onFiltersChange == null
+                ? undefined
+                : patch => {
+                    if (open.current) {
+                      changeFilters(setPickerFilters(filters, patch));
+                    }
+                  }
+            }
             selection={selection}
             onSelectionChange={setSelection}
-            onConfirm={() => onConfirm(selection)}
+            onConfirm={() => leave(() => onConfirm(selection))}
           />
         )}
       </ResponsiveContainer>
