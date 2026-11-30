@@ -1,4 +1,4 @@
-import { isNotNullish, isNullish } from "@swan-io/lake/src/utils/nullish";
+import { isNullish } from "@swan-io/lake/src/utils/nullish";
 import { Validator } from "@swan-io/use-form";
 import dayjs from "dayjs";
 import { isValid as isValidIban } from "iban";
@@ -269,7 +269,7 @@ export const validateDate = (value: ExtractedDate | undefined) => {
 const MAX_AGE = 150;
 const ADULT_AGE = 18;
 
-export const validateBirthdate = (value: ExtractedDate | undefined) => {
+const getBirthdateError = (value: ExtractedDate | undefined, adultsOnly: boolean) => {
   if (isNullish(value)) {
     return t("validation.invalidBirthDate");
   }
@@ -283,20 +283,17 @@ export const validateBirthdate = (value: ExtractedDate | undefined) => {
   if (date.isAfter(today)) {
     return t("validation.birthdateCannotBeFuture");
   }
-};
 
-export const validateAdultBirthdate = (value: ExtractedDate | undefined) => {
-  const error = validateBirthdate(value);
-
-  if (isNotNullish(error) || isNullish(value)) {
-    return error;
-  }
-  const date = dayjs.utc(formatExtractedDate(value), "YYYY-MM-DD", true);
-
-  if (dayjs.utc().startOf("day").diff(date, "years") < ADULT_AGE) {
+  if (adultsOnly && today.diff(date, "years") < ADULT_AGE) {
     return t("validation.birthdateMustBeAdult");
   }
 };
+
+export const validateBirthdate = (value: ExtractedDate | undefined) =>
+  getBirthdateError(value, false);
+
+export const validateAdultBirthdate = (value: ExtractedDate | undefined) =>
+  getBirthdateError(value, true);
 
 /*
  * Translation helpers for tax validation
