@@ -206,12 +206,7 @@ export const LakeModal = ({
                         <Pressable onPress={onPressClose} style={styles.pressableOverlay} />
                       ) : null}
 
-                      <View
-                        role="dialog"
-                        // A dialog needs an accessible name of its own (axe: aria-dialog-name).
-                        aria-labelledby={title != null ? titleId : undefined}
-                        style={[large ? styles.modal : styles.modalSmall, { maxWidth }]}
-                      >
+                      <View style={[large ? styles.modal : styles.modalSmall, { maxWidth }]}>
                         <View style={styles.modalHeader}>
                           <View style={styles.modalIconTitle}>
                             {icon != null ? (
