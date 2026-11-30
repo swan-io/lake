@@ -480,6 +480,7 @@
   "transactionStatement.type.SepaInstantCreditTransferIn": "Virement SEPA instantané reçu",
   "transactionStatement.type.SepaInstantCreditTransferOut": "Virement SEPA instantané envoyé",
   "validation.birthdateCannotBeFuture": "La date de naissance ne peut pas être dans le futur",
+  "validation.birthdateMustBeAdult": "L'âge minimum est de 18 ans",
   "validation.invalidBirthDate": "Veuillez saisir une date de naissance valide.",
   "validation.invalidDate": "Veuillez saisir une date valide."
 }

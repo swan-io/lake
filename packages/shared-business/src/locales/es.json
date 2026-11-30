@@ -480,6 +480,7 @@
   "transactionStatement.type.SepaInstantCreditTransferIn": "Transferencia SEPA instantánea recibida",
   "transactionStatement.type.SepaInstantCreditTransferOut": "Transferencia SEPA instantánea enviada",
   "validation.birthdateCannotBeFuture": "La fecha de nacimiento no puede estar en el futuro",
+  "validation.birthdateMustBeAdult": "La edad mínima es de 18 años",
   "validation.invalidBirthDate": "Por favor, introduce una fecha de nacimiento válida.",
   "validation.invalidDate": "Introduce una fecha válida."
 }

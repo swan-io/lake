@@ -1,4 +1,4 @@
-import { isNullish } from "@swan-io/lake/src/utils/nullish";
+import { isNotNullish, isNullish } from "@swan-io/lake/src/utils/nullish";
 import { Validator } from "@swan-io/use-form";
 import dayjs from "dayjs";
 import { isValid as isValidIban } from "iban";
@@ -266,21 +266,35 @@ export const validateDate = (value: ExtractedDate | undefined) => {
   }
 };
 
+const MAX_AGE = 150;
+const ADULT_AGE = 18;
+
 export const validateBirthdate = (value: ExtractedDate | undefined) => {
   if (isNullish(value)) {
     return t("validation.invalidBirthDate");
   }
   const date = dayjs.utc(formatExtractedDate(value), "YYYY-MM-DD", true);
+  const today = dayjs.utc().startOf("day");
 
-  const isBirthdateOver150years = date.isBefore(dayjs.utc().subtract(100, "years"));
-  const isBirthdateWithin4years = date.isAfter(dayjs.utc().subtract(4, "years"));
-
-  if (!date.isValid() || isBirthdateOver150years || isBirthdateWithin4years) {
+  if (!date.isValid() || date.isBefore(today.subtract(MAX_AGE, "years"))) {
     return t("validation.invalidBirthDate");
   }
 
-  if (date.isAfter(dayjs.utc().add(1, "day"))) {
+  if (date.isAfter(today)) {
     return t("validation.birthdateCannotBeFuture");
+  }
+};
+
+export const validateAdultBirthdate = (value: ExtractedDate | undefined) => {
+  const error = validateBirthdate(value);
+
+  if (isNotNullish(error) || isNullish(value)) {
+    return error;
+  }
+  const date = dayjs.utc(formatExtractedDate(value), "YYYY-MM-DD", true);
+
+  if (dayjs.utc().startOf("day").diff(date, "years") < ADULT_AGE) {
+    return t("validation.birthdateMustBeAdult");
   }
 };
 

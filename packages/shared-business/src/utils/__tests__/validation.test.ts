@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { t } from "../i18n";
 import {
   getCompanyTaxNumberHelp,
   getCompanyTaxNumberPlaceholder,
@@ -7,7 +8,9 @@ import {
   isValidEmail,
   isValidUsaTaxNumber,
   sanitizeDecimal,
+  validateAdultBirthdate,
   validateArrayRequired,
+  validateBirthdate,
   validateBooleanRequired,
   validateBooleanTypeRequired,
   validateCompanyTaxNumber,
@@ -468,6 +471,84 @@ describe("validateDate", () => {
     expect(validateDate({ day: "32", month: "01", year: "2024" })).toBeDefined(); // Invalid day
     expect(validateDate({ day: "15", month: "13", year: "2024" })).toBeDefined(); // Invalid month
     expect(validateDate({ day: "31", month: "04", year: "2024" })).toBeDefined(); // April has 30 days
+  });
+});
+
+describe("birth date rules", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T12:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe("validateBirthdate", () => {
+    test("accepts a birth date of today", () => {
+      expect(validateBirthdate({ day: "30", month: "11", year: "2026" })).toBeUndefined();
+    });
+
+    test("accepts a birth date 120 years ago", () => {
+      expect(validateBirthdate({ day: "30", month: "11", year: "1906" })).toBeUndefined();
+    });
+
+    test("accepts a birth date exactly 150 years ago", () => {
+      expect(validateBirthdate({ day: "30", month: "11", year: "1876" })).toBeUndefined();
+    });
+
+    test("refuses a birth date more than 150 years ago", () => {
+      expect(validateBirthdate({ day: "29", month: "11", year: "1876" })).toBe(
+        t("validation.invalidBirthDate"),
+      );
+    });
+
+    test("refuses a birth date in the future", () => {
+      expect(validateBirthdate({ day: "01", month: "12", year: "2026" })).toBe(
+        t("validation.birthdateCannotBeFuture"),
+      );
+    });
+
+    test("refuses a missing or malformed date", () => {
+      expect(validateBirthdate(undefined)).toBe(t("validation.invalidBirthDate"));
+      expect(validateBirthdate({ day: "31", month: "02", year: "1990" })).toBe(
+        t("validation.invalidBirthDate"),
+      );
+    });
+  });
+
+  describe("validateAdultBirthdate", () => {
+    test("accepts a person who turns 18 today", () => {
+      expect(validateAdultBirthdate({ day: "30", month: "11", year: "2008" })).toBeUndefined();
+    });
+
+    test("refuses a person who turns 18 tomorrow", () => {
+      expect(validateAdultBirthdate({ day: "01", month: "12", year: "2008" })).toBe(
+        t("validation.birthdateMustBeAdult"),
+      );
+    });
+
+    test("accepts a person born on February 29th from February 28th of their 18th year", () => {
+      vi.setSystemTime(new Date("2026-02-28T12:00:00.000Z"));
+      expect(validateAdultBirthdate({ day: "29", month: "02", year: "2008" })).toBeUndefined();
+    });
+
+    test("accepts a person over 100 years old", () => {
+      expect(validateAdultBirthdate({ day: "30", month: "11", year: "1906" })).toBeUndefined();
+    });
+
+    test("refuses a birth date in the future, too old or malformed like the default rule", () => {
+      expect(validateAdultBirthdate({ day: "01", month: "12", year: "2026" })).toBe(
+        t("validation.birthdateCannotBeFuture"),
+      );
+      expect(validateAdultBirthdate({ day: "29", month: "11", year: "1876" })).toBe(
+        t("validation.invalidBirthDate"),
+      );
+      expect(validateAdultBirthdate({ day: "31", month: "02", year: "1990" })).toBe(
+        t("validation.invalidBirthDate"),
+      );
+      expect(validateAdultBirthdate(undefined)).toBe(t("validation.invalidBirthDate"));
+    });
   });
 });
 

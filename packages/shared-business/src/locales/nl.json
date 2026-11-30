@@ -480,6 +480,7 @@
   "transactionStatement.type.SepaInstantCreditTransferIn": "SEPA Instant-overschrijving ontvangen",
   "transactionStatement.type.SepaInstantCreditTransferOut": "SEPA Instant-overschrijving verzonden",
   "validation.birthdateCannotBeFuture": "Geboortedatum kan niet in de toekomst liggen",
+  "validation.birthdateMustBeAdult": "Moet minimaal 18 jaar oud zijn",
   "validation.invalidBirthDate": "Voer een geldige geboortedatum in.",
   "validation.invalidDate": "Voer een geldige datum in."
 }
