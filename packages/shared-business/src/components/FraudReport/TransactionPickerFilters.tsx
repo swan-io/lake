@@ -33,6 +33,12 @@ const SEARCH_WIDTH = 350;
 const SEARCH_MIN_WIDTH = 200;
 
 const styles = StyleSheet.create({
+  largeBar: {
+    gap: 16,
+  },
+  smallBar: {
+    gap: 12,
+  },
   chips: {
     gap: 8,
   },
@@ -519,17 +525,18 @@ export const TransactionPickerFilters = ({ filters, large, onChange }: Props) =>
     />
   );
 
-  return large ? (
-    <Box direction="row" alignItems="center">
+  // One tree and one order for both layouts, the search placed by the direction alone: the
+  // picker measures its width after its first render, and a search being typed must keep its
+  // text and its focus through the change of layout. The cost: on a small screen the search
+  // shows first but comes after the chips for the keyboard and screen readers.
+  return (
+    <Box
+      direction={large ? "row" : "columnReverse"}
+      alignItems={large ? "center" : "stretch"}
+      style={large ? styles.largeBar : styles.smallBar}
+    >
       {chips}
-      <Space width={16} />
       {search}
     </Box>
-  ) : (
-    <>
-      {search}
-      <Space height={12} />
-      {chips}
-    </>
   );
 };
