@@ -51,3 +51,22 @@ export const toggleAllTransactions = (
   getSelectAllValue(selected, listed) === true
     ? selected.filter(item => !isSelected(listed, item))
     : [...selected, ...listed.filter(item => !isSelected(selected, item))];
+
+export const MAX_PAGES_WITHOUT_ROWS = 3;
+
+export type PickerPages = { rowCount: number; listedCount: number; withoutRows: number };
+
+// Counts the pages in a row that added no listed row, so the picker can stop asking for more
+// on its own: the victim filter could otherwise page through the whole account.
+export const countPagesWithoutRows = (
+  previous: PickerPages,
+  rowCount: number,
+  listedCount: number,
+): PickerPages =>
+  rowCount === previous.rowCount
+    ? previous
+    : {
+        rowCount,
+        listedCount,
+        withoutRows: listedCount > previous.listedCount ? 0 : previous.withoutRows + 1,
+      };

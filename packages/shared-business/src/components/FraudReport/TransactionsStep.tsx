@@ -23,7 +23,7 @@ import {
   formatTransactionDate,
   getPaymentMethodLabel,
   TransactionsTotals,
-} from "./transactionRows";
+} from "./TransactionRows";
 
 export type FraudReportTransactionPickerProps = {
   visible: boolean;

@@ -211,6 +211,8 @@
   "fraudReport.picker.confirm": "Confirmar seleção",
   "fraudReport.picker.description": "Selecione até 100 transações para esta comunicação.",
   "fraudReport.picker.emptyTitle": "Nenhuma transação a comunicar",
+  "fraudReport.picker.loadMore": "Carregar mais transações",
+  "fraudReport.picker.noneYetTitle": "Ainda não foi encontrada nenhuma transação",
   "fraudReport.picker.selectAll": "Selecionar todas as transações",
   "fraudReport.picker.selectTransaction": "Selecionar {counterparty}, {amount}, {date}",
   "fraudReport.picker.title": "Selecionar transações",

@@ -211,6 +211,8 @@
   "fraudReport.picker.confirm": "Confirm selection",
   "fraudReport.picker.description": "Select up to 100 transactions for this report.",
   "fraudReport.picker.emptyTitle": "No transactions to report",
+  "fraudReport.picker.loadMore": "Load more transactions",
+  "fraudReport.picker.noneYetTitle": "No transactions found yet",
   "fraudReport.picker.selectAll": "Select all transactions",
   "fraudReport.picker.selectTransaction": "Select {counterparty}, {amount}, {date}",
   "fraudReport.picker.title": "Select transactions",

@@ -14,22 +14,25 @@ import { colors } from "@swan-io/lake/src/constants/design";
 import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  countPagesWithoutRows,
   FraudReportPickerRow,
   getPickerTransactions,
   getSelectAllValue,
+  MAX_PAGES_WITHOUT_ROWS,
+  PickerPages,
   toggleAllTransactions,
   toggleTransaction,
 } from "../../utils/fraudReport/picker";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
 import { LakeModal } from "../LakeModal";
-import type { FraudReportTransactionPickerProps } from "./TransactionsStep";
 import {
   formatTransactionAmount,
   formatTransactionDate,
   getPaymentMethodLabel,
   TransactionsTotals,
-} from "./transactionRows";
+} from "./TransactionRows";
+import type { FraudReportTransactionPickerProps } from "./TransactionsStep";
 
 const LOADING_ROWS = 5;
 const HEADER_HEIGHT = 48;
@@ -44,6 +47,9 @@ const styles = StyleSheet.create({
   confirm: {
     alignSelf: "stretch",
   },
+  loadMore: {
+    alignSelf: "center",
+  },
 });
 
 type Props = FraudReportTransactionPickerProps & {
@@ -51,7 +57,8 @@ type Props = FraudReportTransactionPickerProps & {
   victimAccountMembershipId: string | undefined;
   loading?: boolean;
   // More rows can be loaded: `onEndReached` is then called when the end of the list is in
-  // view, and again after each page while it still is. Never while `loading` is true. Pass
+  // view, and again after each page while it still is. Never while `loading` is true, and after
+  // a few pages in a row with no row for the victim, only when the user asks for more. Pass
   // `onEndReached` whenever `hasMore` is true, and make a second call for the same page harmless.
   hasMore?: boolean;
   onEndReached?: () => void;
@@ -211,9 +218,29 @@ const TransactionPickerContent = ({
     [rows, victimAccountMembershipId],
   );
 
+  const [pages, setPages] = useState<PickerPages>({
+    rowCount: rows.length,
+    listedCount: listed.length,
+    withoutRows: 0,
+  });
+
+  // The user asked for more after a pause: the page it brings starts the count again.
+  const [requested, setRequested] = useState(false);
+  const counted = countPagesWithoutRows(pages, rows.length, listed.length);
+  const currentPages = counted !== pages && requested ? { ...counted, withoutRows: 0 } : counted;
+
+  if (currentPages !== pages) {
+    setPages(currentPages);
+    setRequested(false);
+  }
+
+  // After a few pages with no row for this victim, the user decides whether to keep looking.
+  const paused = hasMore && !loading && currentPages.withoutRows >= MAX_PAGES_WITHOUT_ROWS;
+  const requesting = requested && hasMore;
+
   const rowHeight = large ? 56 : 72;
   // A loaded page can hold no row for this victim: more pages may, so it isn't empty yet.
-  const waiting = loading || (hasMore && listed.length === 0);
+  const waiting = loading || requesting || (hasMore && listed.length === 0 && !paused);
 
   // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT.
   const listHeight =
@@ -226,6 +253,11 @@ const TransactionPickerContent = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies(rows.length): see above
   const askForMore = useCallback(() => onEndReached?.(), [onEndReached, rows.length]);
 
+  const loadMore = () => {
+    setRequested(true);
+    onEndReached?.();
+  };
+
   return (
     <>
       <LakeText color={colors.gray[700]}>{t("fraudReport.picker.description")}</LakeText>
@@ -235,7 +267,7 @@ const TransactionPickerContent = ({
         <EmptyView
           icon="lake-inbox-empty"
           borderedIcon={true}
-          title={t("fraudReport.picker.emptyTitle")}
+          title={t(paused ? "fraudReport.picker.noneYetTitle" : "fraudReport.picker.emptyTitle")}
         />
       ) : (
         <View style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
@@ -257,10 +289,20 @@ const TransactionPickerContent = ({
             // PlainListView counts one group header in its scroll height, even without groups.
             groupHeaderHeight={0}
             loading={{ isLoading: waiting, count: LOADING_ROWS }}
-            onEndReached={hasMore && !loading ? askForMore : undefined}
+            onEndReached={hasMore && !loading && !paused ? askForMore : undefined}
           />
         </View>
       )}
+
+      {paused && !requesting ? (
+        <>
+          <Space height={16} />
+
+          <LakeButton mode="secondary" size="small" style={styles.loadMore} onPress={loadMore}>
+            {t("fraudReport.picker.loadMore")}
+          </LakeButton>
+        </>
+      ) : null}
 
       <Space height={24} />
 

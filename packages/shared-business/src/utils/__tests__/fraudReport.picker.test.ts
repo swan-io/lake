@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createFakeTransaction } from "../fraudReport/fakeApi";
 import {
+  countPagesWithoutRows,
   FraudReportPickerRow,
   getPickerTransactions,
   getSelectAllValue,
@@ -123,5 +124,39 @@ describe("toggleAllTransactions", () => {
   test("keeps a selected transaction that isn't listed, both ways", () => {
     expect(toggleAllTransactions([otherCard], [sepa])).toEqual([otherCard, sepa]);
     expect(toggleAllTransactions([otherCard, sepa], [sepa])).toEqual([otherCard]);
+  });
+});
+
+describe("countPagesWithoutRows", () => {
+  const start = { rowCount: 20, listedCount: 4, withoutRows: 0 };
+
+  test("counts a page that adds no listed row", () => {
+    expect(countPagesWithoutRows(start, 40, 4)).toEqual({
+      rowCount: 40,
+      listedCount: 4,
+      withoutRows: 1,
+    });
+  });
+
+  test("keeps counting over pages in a row", () => {
+    const second = countPagesWithoutRows(countPagesWithoutRows(start, 40, 4), 60, 4);
+
+    expect(second.withoutRows).toBe(2);
+  });
+
+  test("starts again from zero when a page adds a listed row", () => {
+    const empty = countPagesWithoutRows(start, 40, 4);
+
+    expect(countPagesWithoutRows(empty, 60, 5)).toEqual({
+      rowCount: 60,
+      listedCount: 5,
+      withoutRows: 0,
+    });
+  });
+
+  test("doesn't count a render with no new page", () => {
+    const empty = countPagesWithoutRows(start, 40, 4);
+
+    expect(countPagesWithoutRows(empty, 40, 4)).toBe(empty);
   });
 });

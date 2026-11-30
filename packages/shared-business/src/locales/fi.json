@@ -211,6 +211,8 @@
   "fraudReport.picker.confirm": "Vahvista valinta",
   "fraudReport.picker.description": "Valitse enintään 100 tapahtumaa tähän ilmoitukseen.",
   "fraudReport.picker.emptyTitle": "Ei ilmoitettavia tapahtumia",
+  "fraudReport.picker.loadMore": "Lataa lisää tapahtumia",
+  "fraudReport.picker.noneYetTitle": "Tapahtumia ei ole vielä löytynyt",
   "fraudReport.picker.selectAll": "Valitse kaikki tapahtumat",
   "fraudReport.picker.selectTransaction": "Valitse {counterparty}, {amount}, {date}",
   "fraudReport.picker.title": "Valitse tapahtumat",

@@ -211,6 +211,8 @@
   "fraudReport.picker.confirm": "Selectie bevestigen",
   "fraudReport.picker.description": "Selecteer maximaal 100 transacties voor deze melding.",
   "fraudReport.picker.emptyTitle": "Geen transacties om te melden",
+  "fraudReport.picker.loadMore": "Meer transacties laden",
+  "fraudReport.picker.noneYetTitle": "Nog geen transacties gevonden",
   "fraudReport.picker.selectAll": "Alle transacties selecteren",
   "fraudReport.picker.selectTransaction": "{counterparty}, {amount}, {date} selecteren",
   "fraudReport.picker.title": "Transacties selecteren",

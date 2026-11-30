@@ -228,16 +228,23 @@ const Paged = ({ pages: storyPages }: { pages: FraudReportPickerRow[][] }) => {
   });
 };
 
-// The first four pages only hold another member's card payments: the picker keeps asking for
-// the next page instead of showing the empty state.
+// The first four pages only hold another member's card payments. The picker asks for three of
+// them on its own, then waits for the user: it never pages through a whole account by itself.
 export const PagesWithoutRows: Story = {
   parameters: { a11y: { test: "off" } },
   render: () => <Paged pages={pages} />,
-  play: async () => {
+  play: async ({ userEvent }) => {
     const modal = within(document.body);
+    const loadMore = await modal.findByRole("button", { name: "Load more transactions" });
+
+    await expect(modal.getByText("No transactions found yet")).toBeVisible();
+    await expect(modal.queryByText("REWE")).toBeNull();
+
+    await userEvent.click(loadMore);
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
-    await expect(modal.queryByText("No transactions to report")).toBeNull();
+    await expect(modal.queryByText("No transactions found yet")).toBeNull();
+    await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();
     await expect(modal.queryByText("Auchan")).toBeNull();
   },
 };
