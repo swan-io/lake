@@ -1,2 +1,0 @@
-import{c as e,i as t}from"./preload-helper-CCSz8wUY.js";import{o as n}from"./iframe-BN4jV4ye.js";var r,i,a=t((()=>{r=e(n()),i=e=>{let[t,n]=(0,r.useState)(e);return[t,(0,r.useMemo)(()=>({on:()=>n(!0),off:()=>n(!1),toggle:()=>n(e=>!e)}),[])]}}));export{i as n,a as t};
-//# sourceMappingURL=useBoolean-CvvGRH9T.js.map
