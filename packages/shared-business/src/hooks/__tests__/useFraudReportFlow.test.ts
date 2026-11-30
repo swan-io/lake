@@ -432,6 +432,7 @@ describe("victim", () => {
       isLostOrStolen: true,
       lostOrStolenNoticedAt: "2026-11-01",
       hasContactedMerchant: true,
+      hasFiledPoliceComplaint: true,
     });
     goBackTo(flow, "Victim");
 
@@ -442,6 +443,7 @@ describe("victim", () => {
       name: "update",
       input: expect.objectContaining({
         transactionIds: ["card-2"],
+        fraudDetails: expect.objectContaining({ hasFiledPoliceComplaint: true }),
         fraudCardDetails: {
           isLostOrStolen: null,
           lostOrStolenNoticedAt: null,
