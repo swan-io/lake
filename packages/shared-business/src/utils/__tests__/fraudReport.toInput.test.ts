@@ -4,6 +4,7 @@ import { createFakeFraudReportApi, createFakeTransaction } from "../fraudReport/
 import { toFormValues } from "../fraudReport/prefill";
 import { getCaseRail, getTransactionRail } from "../fraudReport/rail";
 import { FraudReportFormValues, toDraftInput, toUpdateInput } from "../fraudReport/toInput";
+import { MAX_TRANSACTIONS } from "../fraudReport/transactions";
 import type { FraudCardDetails, FraudDetails, FraudReportCase } from "../fraudReport/types";
 import {
   validateDescription,
@@ -112,6 +113,13 @@ describe("validateTransactionIds", () => {
   test("accepts unique transaction IDs", () => {
     expect(validateTransactionIds(["card-1"])).toBeUndefined();
     expect(validateTransactionIds(["card-1", "transfer-1"])).toBeUndefined();
+  });
+
+  test("accepts the most transactions a report takes, rejects one more", () => {
+    const ids = Array.from({ length: MAX_TRANSACTIONS + 1 }, (_, index) => `transfer-${index}`);
+
+    expect(validateTransactionIds(ids.slice(0, MAX_TRANSACTIONS))).toBeUndefined();
+    expect(validateTransactionIds(ids)).toBe("TooMany");
   });
 });
 

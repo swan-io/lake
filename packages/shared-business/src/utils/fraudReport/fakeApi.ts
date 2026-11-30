@@ -4,6 +4,7 @@ import { match } from "ts-pattern";
 import type { UploadOutput } from "../../components/SupportingDocumentCollection";
 import type { UploadOutputWithId } from "../../hooks/useFilesUploader";
 import type { FraudReportApi, FraudReportApiError } from "./api";
+import { MAX_TRANSACTIONS } from "./transactions";
 import type {
   AccountMembershipNotFoundRejection,
   DisputeCaseDetailsNotApplicableRejection,
@@ -88,7 +89,6 @@ export type FakeFraudReportApiConfig = {
   now?: () => Date;
 };
 
-const MAX_TRANSACTIONS = 100;
 const DRAFT_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 type StoredCase = FraudReportCase & {

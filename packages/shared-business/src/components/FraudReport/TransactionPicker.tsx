@@ -2,6 +2,7 @@ import { Box } from "@swan-io/lake/src/components/Box";
 import { Cell, CopyableTextCell, HeaderCell, TextCell } from "@swan-io/lake/src/components/Cells";
 import { EmptyView } from "@swan-io/lake/src/components/EmptyView";
 import { Fill } from "@swan-io/lake/src/components/Fill";
+import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
 import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { LakeCheckbox } from "@swan-io/lake/src/components/LakeCheckbox";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
@@ -13,6 +14,7 @@ import { Tag } from "@swan-io/lake/src/components/Tag";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { getTransactionsLimitMessage } from "../../utils/fraudReport/messages";
 import {
   countPagesWithoutRows,
   FraudReportPickerRow,
@@ -30,6 +32,7 @@ import {
   isSamePickerFilters,
   setPickerFilters,
 } from "../../utils/fraudReport/pickerFilters";
+import { getTransactionsOverLimit, MAX_TRANSACTIONS } from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
 import { LakeModal } from "../LakeModal";
@@ -267,6 +270,9 @@ const TransactionPickerContent = ({
   const paused = hasMore && !loading && currentPages.withoutRows >= MAX_PAGES_WITHOUT_ROWS;
   const requesting = requested && hasMore;
 
+  // The whole selection counts, with the transactions that aren't listed.
+  const overLimit = getTransactionsOverLimit(selection.length);
+
   const rowHeight = large ? 56 : 72;
   // A loaded page can hold no row for this victim: more pages may, so it isn't empty yet.
   const waiting = loading || requesting || (hasMore && listed.length === 0 && !paused);
@@ -289,8 +295,25 @@ const TransactionPickerContent = ({
 
   return (
     <>
-      <LakeText color={colors.gray[700]}>{t("fraudReport.picker.description")}</LakeText>
+      <LakeText color={colors.gray[700]}>
+        {t("fraudReport.picker.description", { max: MAX_TRANSACTIONS })}
+      </LakeText>
+
       <Space height={24} />
+
+      {overLimit > 0 ? (
+        <>
+          {/* Announced when it shows: it comes above the row the user just ticked. */}
+          <View role="alert">
+            <LakeAlert
+              variant="error"
+              title={getTransactionsLimitMessage({ toRemove: overLimit })}
+            />
+          </View>
+
+          <Space height={24} />
+        </>
+      ) : null}
 
       {onFiltersPatch == null ? null : (
         <>
@@ -349,7 +372,7 @@ const TransactionPickerContent = ({
       <Space height={24} />
 
       <Box direction={large ? "row" : "column"} alignItems={large ? "center" : "stretch"}>
-        <TransactionsTotals transactions={selection} />
+        <TransactionsTotals transactions={selection} overLimit={overLimit > 0} />
         <Fill minWidth={24} />
         {large ? null : <Space height={24} />}
 
@@ -357,6 +380,7 @@ const TransactionPickerContent = ({
           color="current"
           size={large ? "small" : "large"}
           style={large ? undefined : styles.confirm}
+          disabled={overLimit > 0}
           onPress={onConfirm}
         >
           {t("fraudReport.picker.confirm")}

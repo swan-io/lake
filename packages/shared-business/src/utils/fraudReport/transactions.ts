@@ -1,5 +1,11 @@
 import type { FraudReportTransaction } from "./types";
 
+// The most transactions a dispute case takes (`DisputeCaseTransactionsLimitExceededRejection`).
+export const MAX_TRANSACTIONS = 100;
+
+// How many transactions a selection has to lose to fit in one report.
+export const getTransactionsOverLimit = (count: number) => Math.max(0, count - MAX_TRANSACTIONS);
+
 export const removeDuplicateTransactions = (transactions: FraudReportTransaction[]) =>
   transactions.filter(
     (transaction, index) => transactions.findIndex(({ id }) => id === transaction.id) === index,

@@ -8,6 +8,7 @@ import { Tile } from "@swan-io/lake/src/components/Tile";
 import { breakpoints, colors } from "@swan-io/lake/src/constants/design";
 import { ReactNode } from "react";
 import { StyleSheet } from "react-native";
+import { MAX_TRANSACTIONS } from "../../utils/fraudReport/transactions";
 import { formatNestedMessage, t } from "../../utils/i18n";
 
 const styles = StyleSheet.create({
@@ -53,7 +54,10 @@ export const IntroStep = ({ onStart }: Props) => (
               color={colors.gray[500]}
               items={[
                 formatNestedMessage("fraudReport.intro.rule.oneVictim", { bold }),
-                formatNestedMessage("fraudReport.intro.rule.transactions", { bold }),
+                formatNestedMessage("fraudReport.intro.rule.transactions", {
+                  bold,
+                  max: MAX_TRANSACTIONS,
+                }),
                 formatNestedMessage("fraudReport.intro.rule.refund", { bold }),
                 formatNestedMessage("fraudReport.intro.rule.deadline", { bold }),
                 formatNestedMessage("fraudReport.intro.rule.saved", { bold }),
