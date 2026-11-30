@@ -118,6 +118,39 @@ export const Answer: StoryObj<typeof FraudsterDetailsStep> = {
   },
 };
 
+export const SearchWithoutMatch: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    const list = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: /How did they contact you\?/ }));
+    await userEvent.type(await list.findByRole("searchbox"), "Carrier pigeon");
+
+    await expect(await list.findByText("Empty result")).toBeVisible();
+  },
+};
+
+export const SharedItemsAfterNoThenYes: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: answers, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText("No"));
+    await waitFor(() => expect(canvas.queryByText("What did you share?")).toBeNull());
+
+    await userEvent.click(canvas.getByText("Yes"));
+
+    await expect(await canvas.findByText("Passcode used to confirm payments")).toBeVisible();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith(answers);
+  },
+};
+
 export const NothingShared: StoryObj<typeof FraudsterDetailsStep> = {
   args: { values: answers, onNext: fn(), onPrevious: fn() },
   parameters: { a11y: { test: "off" } },
