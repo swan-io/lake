@@ -72,6 +72,7 @@ type Props = {
   size?: "small" | "large";
   color?: ColorVariants;
   onPressRemove?: () => void;
+  removeAriaLabel?: string;
   style?: StyleProp<ViewStyle>;
   ariaLabel?: string;
 };
@@ -84,6 +85,7 @@ export const Tag = ({
   icon,
   ariaLabel,
   onPressRemove,
+  removeAriaLabel = "dismiss",
   style,
 }: Props) => {
   const hasLabel = isNotNullishOrEmpty(label);
@@ -157,7 +159,7 @@ export const Tag = ({
         {onPressRemove != null ? (
           <Pressable
             role="button"
-            aria-label="dismiss"
+            aria-label={removeAriaLabel}
             onPress={onPressRemove}
             style={({ hovered, pressed }) => [
               styles.dismiss,
