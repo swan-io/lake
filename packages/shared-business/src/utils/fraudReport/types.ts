@@ -35,7 +35,6 @@ export type FraudReportDocumentPurpose =
   | "PoliceReport"
   | "FraudEvidence"
   | "DisputeCorrespondence"
-  | "CardFraudDeclaration"
   | "Other";
 
 export type SupportingDocumentCollectionStatus =
