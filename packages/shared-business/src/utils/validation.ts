@@ -58,7 +58,7 @@ const TAX_NUMBER_REGEX: TaxNumberValidation = {
       message: t("common.form.help.nbCharacters", { nbCharacters: "9" }),
     },
     FIN: {
-      pattern: /^[a-zA-Z0-9]{11}$/,
+      pattern: /^\d{6}[-+A-FU-Y]\d{3}[0-9A-FHJ-NPR-Y]$/i,
       message: t("common.form.help.nbCharacters", { nbCharacters: "11" }),
     },
     FRA: {
