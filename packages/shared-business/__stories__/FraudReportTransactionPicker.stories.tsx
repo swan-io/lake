@@ -40,6 +40,7 @@ const createRow = (
   value: string,
   executionDate: string,
   cardAccountMembershipId: string | null = null,
+  alreadyReported = false,
 ): FraudReportPickerRow => ({
   transaction: createFakeTransaction(id, type, {
     counterparty,
@@ -47,6 +48,7 @@ const createRow = (
     amount: { value, currency: "EUR" },
   }),
   cardAccountMembershipId,
+  alreadyReported,
 });
 
 const rewe = createRow(
@@ -133,7 +135,18 @@ const tesco = createRow(
   "2026-07-26T12:00:00.000Z",
 );
 
-const rows = [rewe, edeka, lidl, ikea, carrefour, auchan, decathlon, primark, asos, tesco];
+// Already in a submitted case.
+const zara = createRow(
+  "c3f1a9e2-6b7d-4e58-9a0c-2d4b8e6f1a73",
+  "SepaCreditTransferOut",
+  "Zara",
+  "1450.00",
+  "2026-10-30T12:00:00.000Z",
+  null,
+  true,
+);
+
+const rows = [rewe, edeka, lidl, ikea, carrefour, auchan, decathlon, primark, asos, tesco, zara];
 const selected = [rewe.transaction, edeka.transaction];
 
 const render = ({
@@ -332,6 +345,23 @@ export const OtherVictim: Story = {
     await expect(modal.getByText("REWE")).toBeVisible();
     await expect(modal.queryByText("Edeka")).toBeNull();
     await expect(modal.queryByText("Decathlon")).toBeNull();
+  },
+};
+
+export const ReportedHidden: Story = {
+  args: { rows: [rewe, zara], selected: [], onConfirm: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await expect(modal.queryByText("Zara")).toBeNull();
+
+    await userEvent.click(getRowCheckbox("Select all transactions"));
+    await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
+
+    await expect(args.onConfirm).toHaveBeenCalledWith([rewe.transaction]);
   },
 };
 

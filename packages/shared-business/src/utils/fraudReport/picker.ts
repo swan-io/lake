@@ -6,6 +6,8 @@ export type FraudReportPickerRow = {
   transaction: FraudReportTransaction;
   // The account membership of the card the transaction was made with. Null for a transfer.
   cardAccountMembershipId: string | null;
+  // The transaction is in a submitted case, so it can't be reported again. A draft doesn't count.
+  alreadyReported: boolean;
 };
 
 export const getPickerTransactions = (
@@ -14,11 +16,13 @@ export const getPickerTransactions = (
 ) =>
   removeDuplicateTransactions(
     rows
-      .filter(({ transaction, cardAccountMembershipId }) =>
-        match(transaction.rail)
-          .with("Card", () => cardAccountMembershipId === victimAccountMembershipId)
-          .with("Transfer", () => true)
-          .exhaustive(),
+      .filter(
+        ({ transaction, cardAccountMembershipId, alreadyReported }) =>
+          !alreadyReported &&
+          match(transaction.rail)
+            .with("Card", () => cardAccountMembershipId === victimAccountMembershipId)
+            .with("Transfer", () => true)
+            .exhaustive(),
       )
       .map(({ transaction }) => transaction),
   );
