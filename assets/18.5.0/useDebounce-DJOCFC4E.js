@@ -1,2 +1,0 @@
-import{c as e,i as t}from"./preload-helper-CCSz8wUY.js";import{o as n}from"./iframe-CW8rYAfP.js";import{ct as r,ot as i}from"./ScrollView-CFhNXMi_.js";var a,o,s=t((()=>{a=e(n()),i(),o=(e,t)=>{let n=(0,a.useRef)(void 0);return(0,a.useCallback)(i=>(r(n.current)&&clearTimeout(n.current),n.current=window.setTimeout(e,t,i),()=>clearTimeout(n.current)),[e,t])}}));export{o as n,s as t};
-//# sourceMappingURL=useDebounce-DJOCFC4E.js.map
