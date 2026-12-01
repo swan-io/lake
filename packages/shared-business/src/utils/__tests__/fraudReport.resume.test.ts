@@ -52,8 +52,17 @@ describe("getResumeStep", () => {
     ).toBe("Card");
   });
 
-  test("skips the transfer sub-step, which has no answer to give", () => {
-    expect(getResumeStep({ transactions: [transfer], ...incident })).toBe("Documents");
+  test("opens the transfer sub-step until its transfer answer is given", () => {
+    expect(getResumeStep({ transactions: [transfer], ...incident })).toBe("Transfer");
+    expect(
+      getResumeStep({ transactions: [transfer], ...incident, hasContactedBankOrBeneficiary: true }),
+    ).toBe("Documents");
+  });
+
+  test("opens the transfer sub-step when only the police complaint is answered", () => {
+    expect(
+      getResumeStep({ transactions: [transfer], ...incident, hasFiledPoliceComplaint: true }),
+    ).toBe("Transfer");
   });
 
   test.each<{ name: string; values: Partial<FraudReportFormValues> }>([
@@ -65,6 +74,7 @@ describe("getResumeStep", () => {
         transactions: [transfer],
         ...incident,
         reportedReason: "Manipulated",
+        hasContactedBankOrBeneficiary: true,
         ...values,
       }),
     ).toBe("Documents");
@@ -79,6 +89,7 @@ describe("getResumeStep", () => {
         transactions: [transfer],
         ...incident,
         reportedReason: "Manipulated",
+        hasContactedBankOrBeneficiary: true,
         ...values,
       }),
     ).toBe("Fraudster");
@@ -95,6 +106,15 @@ describe("getResumeStep", () => {
         reportedReason: "Manipulated",
         isLostOrStolen: true,
       }),
+    ).toBe("Transfer");
+    expect(
+      getResumeStep({
+        transactions: [transfer, card],
+        ...incident,
+        reportedReason: "Manipulated",
+        isLostOrStolen: true,
+        hasContactedBankOrBeneficiary: true,
+      }),
     ).toBe("Fraudster");
   });
 
@@ -105,6 +125,7 @@ describe("getResumeStep", () => {
         ...incident,
         reportedReason: "Manipulated",
         isLostOrStolen: true,
+        hasContactedBankOrBeneficiary: true,
         fraudsterChannels: ["Phone"],
         sharedInformationWithFraudster: ["None"],
       }),

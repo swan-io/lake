@@ -74,6 +74,7 @@ describe("toFormValues", () => {
       isLostOrStolen: true,
       lostOrStolenNoticedAt: "2026-11-19",
       hasContactedMerchant: false,
+      hasContactedBankOrBeneficiary: true,
       externalReference: "ref-42",
     });
   });
@@ -143,6 +144,7 @@ describe("toFormValues then toUpdateInput", () => {
     ).toEqual({
       disputeCaseId: "case-1",
       fraudDetails,
+      fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
       victimAccountMembershipId: "membership-2",
       externalReference: "ref-42",
     });
@@ -153,6 +155,7 @@ describe("toFormValues then toUpdateInput", () => {
       disputeCaseId: "case-1",
       fraudDetails,
       fraudCardDetails,
+      fraudTransferDetails: { hasContactedBankOrBeneficiary: true },
       externalReference: "ref-42",
     });
   });
@@ -161,6 +164,7 @@ describe("toFormValues then toUpdateInput", () => {
     expect(roundTrip(draft({ transactions: [transfer1], fraudDetails, hasVictim: true }))).toEqual({
       disputeCaseId: "case-1",
       fraudDetails,
+      fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
     });
   });
 

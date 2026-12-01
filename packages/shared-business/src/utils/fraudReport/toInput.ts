@@ -9,6 +9,7 @@ import type {
   FraudReason,
   FraudReportTransaction,
   FraudsterChannel,
+  FraudTransferDetailsInput,
   FraudTypology,
   SharedInformationWithFraudster,
   UpdateDraftFraudDisputeCaseInput,
@@ -28,6 +29,7 @@ export type FraudReportFormValues = {
   isLostOrStolen?: boolean;
   lostOrStolenNoticedAt?: string;
   hasContactedMerchant?: boolean;
+  hasContactedBankOrBeneficiary?: boolean;
   externalReference?: string;
 };
 
@@ -75,20 +77,45 @@ const toFraudCardDetails = (
     : Option.None();
 };
 
+const toFraudTransferDetails = (
+  values: FraudReportFormValues,
+  { sendEmpty }: { sendEmpty: boolean },
+): Option<FraudTransferDetailsInput> => {
+  const details = {
+    hasContactedBankOrBeneficiary: values.hasContactedBankOrBeneficiary ?? null,
+  };
+
+  return sendEmpty || Object.values(details).some(value => value !== null)
+    ? Option.Some(details)
+    : Option.None();
+};
+
 const toDetails = (values: FraudReportFormValues, { isUpdate }: { isUpdate: boolean }) => {
   const fraudDetails = toFraudDetails(values)
     .map(value => ({ fraudDetails: value }))
     .toUndefined();
 
+  const fraudCardDetails = toFraudCardDetails(values, { sendEmpty: isUpdate })
+    .map(value => ({ fraudCardDetails: value }))
+    .toUndefined();
+
+  const fraudTransferDetails = toFraudTransferDetails(values, { sendEmpty: isUpdate })
+    .map(value => ({ fraudTransferDetails: value }))
+    .toUndefined();
+
   return match(getCaseRail(values.transactions))
-    .with(Option.P.Some(P.union("CardOnly", "Mixed")), () => ({
+    .with(Option.P.Some("CardOnly"), () => ({
       ...fraudDetails,
-      ...toFraudCardDetails(values, { sendEmpty: isUpdate })
-        .map(value => ({ fraudCardDetails: value }))
-        .toUndefined(),
+      ...fraudCardDetails,
+    }))
+    .with(Option.P.Some("Mixed"), () => ({
+      ...fraudDetails,
+      ...fraudCardDetails,
+      ...fraudTransferDetails,
     }))
     .with(Option.P.Some("TransferOnly"), () => ({
       ...fraudDetails,
+      ...fraudTransferDetails,
       ...toFilled(values.victimAccountMembershipId)
         .map(value => ({ victimAccountMembershipId: value }))
         .toUndefined(),
