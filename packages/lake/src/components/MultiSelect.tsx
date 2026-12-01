@@ -4,8 +4,8 @@ import { StyleProp, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } fr
 import { t } from "../../../shared-business/src/utils/i18n";
 import { backgroundColor, ColorVariants, colors, radii, shadows, texts } from "../constants/design";
 import { useBoolean } from "../hooks/useBoolean";
-import { getLabelId } from "../utils/a11y";
-import { groupBy } from "../utils/array";
+import { getFocusableElements, getLabelId } from "../utils/a11y";
+import { first, groupBy, last } from "../utils/array";
 import { isNotNullish, isNotNullishOrEmpty } from "../utils/nullish";
 import { safeSplitAround } from "../utils/string";
 import { Box } from "./Box";
@@ -190,11 +190,16 @@ export const MultiSelect = <Value,>({
   const [filterFocused, setFilterFocused] = useBoolean(false);
 
   const shouldScrollToBottomRef = useRef(false);
+  const focusRestoreRef = useRef<{ index: number; skipGroupHeaders: boolean } | null>(null);
+  const reopenedRef = useRef(false);
   const selectedTagListRef = useRef<View & Element>(null);
   const inputRef = useRef<View>(null);
   const triggerRef = useRef<View & HTMLElement>(null);
+  const listRef = useRef<View & HTMLElement>(null);
   const [visible, { on: open, off: close }] = useBoolean(false);
   const [triggerFocused, setTriggerFocused] = useBoolean(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
 
   const focusTrigger = () => triggerRef.current?.focus({ preventScroll: true });
 
@@ -204,8 +209,15 @@ export const MultiSelect = <Value,>({
   useEffect(() => {
     if (!visible) {
       setFilter("");
+    } else if (reopenedRef.current && listRef.current != null) {
+      first(getFocusableElements(listRef.current))?.focus();
     }
   }, [visible]);
+
+  const openList = () => {
+    reopenedRef.current = listRef.current != null;
+    open();
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies(values): rerun effect only when values change
   useEffect(() => {
@@ -214,11 +226,38 @@ export const MultiSelect = <Value,>({
       selectedTagListRef.current?.scrollTo({ top });
     }
 
+    const list = listRef.current;
+    const restore = focusRestoreRef.current;
+
+    if (
+      list != null &&
+      restore != null &&
+      visibleRef.current &&
+      !list.contains(document.activeElement)
+    ) {
+      const elements = getFocusableElements(list);
+      const next = elements
+        .slice(restore.index)
+        .find(element => !restore.skipGroupHeaders || element.dataset.groupHeader == null);
+
+      (next ?? last(elements))?.focus();
+    }
+
     shouldScrollToBottomRef.current = false;
+    focusRestoreRef.current = null;
   }, [values]);
+
+  const rememberFocusedIndex = ({ skipGroupHeaders }: { skipGroupHeaders: boolean }) => {
+    const list = listRef.current;
+    const index =
+      list != null ? getFocusableElements(list).indexOf(document.activeElement as HTMLElement) : -1;
+
+    focusRestoreRef.current = index >= 0 ? { index, skipGroupHeaders } : null;
+  };
 
   const handleSelectItem = (item: MultiSelectItem<Value>) => {
     shouldScrollToBottomRef.current = true;
+    rememberFocusedIndex({ skipGroupHeaders: true });
     onValueChange([...values, item.value]);
   };
 
@@ -234,6 +273,7 @@ export const MultiSelect = <Value,>({
 
   const handleSelectGroup = (groupItems: readonly MultiSelectItem<Value>[]) => {
     shouldScrollToBottomRef.current = true;
+    rememberFocusedIndex({ skipGroupHeaders: false });
     const items = groupItems.map(item => item.value);
     const newValue = [...new Set([...values, ...items])];
     onValueChange(newValue);
@@ -279,7 +319,7 @@ export const MultiSelect = <Value,>({
         ref={inputRef}
         tabIndex={-1}
         disabled={disabled}
-        onPress={open}
+        onPress={openList}
         style={({ hovered, focused }) => [
           styles.base,
           hovered && styles.hovered,
@@ -298,7 +338,7 @@ export const MultiSelect = <Value,>({
             aria-haspopup="listbox"
             aria-expanded={visible}
             disabled={disabled}
-            onPress={open}
+            onPress={openList}
             onKeyDown={event => {
               if (event.nativeEvent.repeat && ["Enter", " "].includes(event.nativeEvent.key)) {
                 event.preventDefault();
@@ -360,10 +400,35 @@ export const MultiSelect = <Value,>({
         }}
         referenceRef={inputRef}
         returnFocus={false}
-        autoFocus={visible}
         visible={visible}
       >
-        <View style={styles.list}>
+        <View
+          ref={listRef}
+          style={styles.list}
+          onKeyDownCapture={event => {
+            const { key, altKey, ctrlKey, metaKey, shiftKey } = event.nativeEvent;
+            const target = event.target as unknown as HTMLElement;
+            const isArrow = key === "ArrowDown" || key === "ArrowUp";
+
+            if (isArrow && !altKey && !ctrlKey && !metaKey && !shiftKey) {
+              const elements = getFocusableElements(event.currentTarget as unknown as HTMLElement);
+              const index = elements.indexOf(target);
+
+              if (index !== -1) {
+                event.preventDefault();
+                elements[index + (key === "ArrowDown" ? 1 : -1)]?.focus();
+              }
+            }
+
+            if (key === " " && target.getAttribute("role") === "option") {
+              event.preventDefault();
+
+              if (!event.nativeEvent.repeat) {
+                target.click();
+              }
+            }
+          }}
+        >
           <Box direction="row" alignItems="center" style={styles.filterContainer}>
             <TextInput
               autoComplete="off"
@@ -376,7 +441,8 @@ export const MultiSelect = <Value,>({
               }
               placeholder={filterPlaceholder}
               value={filter}
-              onFocus={setFilterFocused.on}
+              blurOnSubmit={false}
+              onFocus={() => (visibleRef.current ? setFilterFocused.on() : focusTrigger())}
               onBlur={setFilterFocused.off}
               style={[styles.filterInput, filterFocused && styles.filterFocused]}
             />
@@ -389,18 +455,25 @@ export const MultiSelect = <Value,>({
             />
           </Box>
 
-          {filteredItems.length === 0 ? (
-            <Box justifyContent="center" alignItems="center" style={styles.emptyList}>
-              <Icon name="clipboard-search-regular" size={24} color={colors.gray.primary} />
+          <View role="status">
+            {filteredItems.length === 0 && (
+              <Box justifyContent="center" alignItems="center" style={styles.emptyList}>
+                {isNotNullishOrEmpty(emptyResultText) ? (
+                  <>
+                    <Icon name="clipboard-search-regular" size={24} color={colors.gray.primary} />
+                    <Space height={8} />
+                    <Text style={styles.emptyListText}>{emptyResultText}</Text>
+                  </>
+                ) : (
+                  <View role="img" aria-label={t("common.noResult")}>
+                    <Icon name="clipboard-search-regular" size={24} color={colors.gray.primary} />
+                  </View>
+                )}
+              </Box>
+            )}
+          </View>
 
-              {isNotNullishOrEmpty(emptyResultText) && (
-                <>
-                  <Space height={8} />
-                  <Text style={styles.emptyListText}>{emptyResultText}</Text>
-                </>
-              )}
-            </Box>
-          ) : (
+          {filteredItems.length > 0 && (
             <View
               role="listbox"
               aria-labelledby={labelledBy}
@@ -417,6 +490,7 @@ export const MultiSelect = <Value,>({
                     <Pressable
                       role="option"
                       aria-selected={false}
+                      data-group-header="true"
                       onPress={() => handleSelectGroup(data)}
                       style={({ hovered, pressed, focused }) => [
                         styles.groupTitleBase,

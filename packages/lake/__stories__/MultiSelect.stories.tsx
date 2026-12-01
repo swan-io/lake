@@ -38,11 +38,13 @@ const items: MultiSelectItem<string>[] = [
 const EditableMultiSelect = ({
   initialValues = [],
   withLabel = true,
+  updateDelay,
   ...props
 }: Except<MultiSelectProps<string>, "onValueChange" | "items" | "values"> & {
   items?: MultiSelectItem<string>[];
   initialValues?: string[];
   withLabel?: boolean;
+  updateDelay?: number;
 }) => {
   const [values, setValues] = useState(initialValues);
 
@@ -54,7 +56,9 @@ const EditableMultiSelect = ({
       emptyResultText="No result"
       values={values}
       items={items}
-      onValueChange={setValues}
+      onValueChange={
+        updateDelay == null ? setValues : next => setTimeout(() => setValues(next), updateDelay)
+      }
       style={withLabel ? undefined : styles.select}
       {...props}
     />
@@ -112,6 +116,10 @@ const selection = ["camille", "laura"];
 
 const fieldWithValues = () => <EditableMultiSelect initialValues={selection} />;
 
+const fieldWithoutGroups = () => (
+  <EditableMultiSelect initialValues={selection} enableGroups={false} />
+);
+
 const getFieldBox = (field: HTMLElement) => field.closest("[tabindex='-1']") as HTMLElement;
 
 export const WithValues = () => (
@@ -129,7 +137,7 @@ export const WithValues = () => (
     </StoryPart>
 
     <StoryPart title="Without a label or a placeholder">
-      <EditableMultiSelect initialValues={selection} withLabel={false} placeholder={undefined} />
+      <EditableMultiSelect initialValues={selection} withLabel={false} placeholder="" />
     </StoryPart>
   </StoryBlock>
 );
@@ -154,7 +162,7 @@ export const OpenList: Story = {
 
 export const OpenListWithoutGroups: Story = {
   parameters: withoutEnhancedContrast,
-  render: () => <EditableMultiSelect initialValues={selection} enableGroups={false} />,
+  render: fieldWithoutGroups,
   play: openList,
 };
 
@@ -165,10 +173,36 @@ export const OpenListWithoutResult: Story = {
     const page = within(document.body);
 
     await openList(context);
+    await expect(page.getByRole("status")).toBeEmptyDOMElement();
+
+    await context.userEvent.type(page.getByRole("searchbox"), "No one");
+
+    await expect(page.getByRole("searchbox")).toHaveValue("No one");
+    await waitFor(() => expect(page.getByRole("status")).toHaveTextContent("No result"));
+    await expect(page.queryByRole("listbox")).toBeNull();
+  },
+};
+
+export const OpenListWithoutResultText: Story = {
+  parameters: withoutEnhancedContrast,
+  render: () => <EditableMultiSelect initialValues={selection} emptyResultText={undefined} />,
+  play: async context => {
+    const page = within(document.body);
+
+    await openList(context);
     await context.userEvent.type(page.getByRole("searchbox"), "Nobody");
 
-    await expect(await page.findByText("No result")).toBeVisible();
-    await expect(page.queryByRole("listbox")).toBeNull();
+    await within(page.getByRole("status")).findByRole("img", { name: "Empty result" });
+  },
+};
+
+export const OpenListWithoutALabel: Story = {
+  parameters: withoutEnhancedContrast,
+  render: () => <EditableMultiSelect initialValues={selection} withLabel={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Select people..." }));
+
+    await within(document.body).findByRole("listbox", { name: "Select people..." });
   },
 };
 
@@ -244,9 +278,26 @@ export const TagTextIsNotSelectable: Story = {
   parameters: { a11y: { test: "off" } },
   render: fieldWithValues,
   play: async ({ canvas }) => {
-    const box = getFieldBox(canvas.getByRole("button", { name: "People" }));
+    await expect(getComputedStyle(canvas.getByText("Camille")).userSelect).toBe("none");
+  },
+};
 
-    await expect(getComputedStyle(box).userSelect).toBe("none");
+export const PressingATagKeepsTheFocusedBorder: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithValues,
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByRole("button", { name: "People" });
+    const box = getFieldBox(field);
+    const tag = canvas.getByText("Camille");
+
+    field.focus();
+    await waitFor(() => expect(getComputedStyle(box).borderColor).toBe("rgb(115, 114, 118)"));
+
+    await userEvent.pointer({ keys: "[MouseLeft>]", target: tag });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await expect(getComputedStyle(box).borderColor).toBe("rgb(115, 114, 118)");
+
+    await userEvent.pointer({ keys: "[/MouseLeft]", target: tag });
   },
 };
 
@@ -306,12 +357,14 @@ export const ClearTheSelection: Story = {
   },
 };
 
-const openFromATag: Play = async ({ canvas, userEvent }) => {
+const openFromATag = async ({ canvas, userEvent }: Parameters<Play>[0]) => {
   await userEvent.click(canvas.getByText("Camille"));
 
   const search = await within(document.body).findByRole("searchbox");
 
   await waitFor(() => expect(search).toHaveFocus());
+
+  return search;
 };
 
 const clickOutside: Play = ({ userEvent }) =>
@@ -322,17 +375,6 @@ const expectClosedWithFocusOnTheField: Play = async ({ canvas }) => {
 
   await waitFor(() => expect(field).toHaveAttribute("aria-expanded", "false"));
   await expect(field).toHaveFocus();
-};
-
-export const EscapeReturnsFocusToTheField: Story = {
-  parameters: { a11y: { test: "off" } },
-  render: fieldWithValues,
-  play: async context => {
-    await openFromATag(context);
-    await context.userEvent.keyboard("{Escape}");
-
-    await expectClosedWithFocusOnTheField(context);
-  },
 };
 
 export const ClickOutsideReturnsFocusToTheField: Story = {
@@ -358,7 +400,166 @@ export const ClosingTheBottomPanelReturnsFocusToTheField: Story = {
   },
 };
 
-export const ClosingTheListDoesNotScrollThePage: Story = {
+const closeBeforeTheListTakesFocus: Play = async context => {
+  await fireEvent.click(context.canvas.getByText("Camille"));
+  const search = await within(document.body).findByRole("searchbox");
+  await expect(search).not.toHaveFocus();
+
+  await fireEvent.click(
+    document.querySelector("[aria-hidden='true'][tabindex='-1']") as HTMLElement,
+  );
+  await new Promise(resolve => setTimeout(resolve, 100));
+
+  await expectClosedWithFocusOnTheField(context);
+};
+
+export const ClosingBeforeTheListTakesFocus: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithValues,
+  play: closeBeforeTheListTakesFocus,
+};
+
+export const ClosingTheBottomPanelBeforeItTakesFocus: Story = {
+  parameters: { a11y: { test: "off" } },
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  render: fieldWithValues,
+  play: closeBeforeTheListTakesFocus,
+};
+
+export const ReopenRightAfterClosing: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithValues,
+  play: async context => {
+    const search = await openFromATag(context);
+
+    await context.userEvent.keyboard("{Escape}{Enter}");
+    await waitFor(() => expect(search).toHaveFocus());
+
+    await context.userEvent.keyboard("{Escape}");
+    await expectClosedWithFocusOnTheField(context);
+  },
+};
+
+export const MoveThroughTheOptionsWithArrowKeys: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithoutGroups,
+  play: async context => {
+    const page = within(document.body);
+
+    const search = await openFromATag(context);
+    await context.userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    await expect(search).toHaveFocus();
+
+    await context.userEvent.keyboard("{ArrowDown}");
+    await expect(page.getByRole("option", { name: "Charlotte" })).toHaveFocus();
+
+    await context.userEvent.keyboard("{ArrowDown}");
+    await expect(page.getByRole("option", { name: "Francis" })).toHaveFocus();
+
+    await context.userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    await expect(search).toHaveFocus();
+  },
+};
+
+export const SelectOptionsWithTheKeyboard: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithoutGroups,
+  play: async context => {
+    const page = within(document.body);
+
+    await openFromATag(context);
+    await context.userEvent.keyboard("{ArrowDown} ");
+    await context.canvas.findByRole("button", { name: "Remove Charlotte" });
+    await waitFor(() => expect(page.getByRole("option", { name: "Francis" })).toHaveFocus());
+
+    await expect(
+      await fireEvent.keyDown(page.getByRole("option", { name: "Francis" }), {
+        key: " ",
+        repeat: true,
+      }),
+    ).toBe(false);
+    await expect(context.canvas.queryByRole("button", { name: "Remove Francis" })).toBeNull();
+
+    await context.userEvent.keyboard("{Enter}");
+    await context.canvas.findByRole("button", { name: "Remove Francis" });
+    await waitFor(() => expect(page.getByRole("option", { name: "Émilie" })).toHaveFocus());
+  },
+};
+
+export const SelectingTheLastOptionsKeepsFocusInTheList: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithoutGroups,
+  play: async context => {
+    const search = await openFromATag(context);
+
+    await context.userEvent.type(search, "Fran");
+    await context.userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    await context.canvas.findByRole("button", { name: "Remove François" });
+    await waitFor(() =>
+      expect(within(document.body).getByRole("option", { name: "Francis" })).toHaveFocus(),
+    );
+
+    await context.userEvent.keyboard("{Enter}");
+    await context.canvas.findByRole("button", { name: "Remove Francis" });
+    await waitFor(() => expect(search).toHaveFocus());
+  },
+};
+
+export const SelectTheLastItemOfAGroupWithTheKeyboard: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithValues,
+  play: async context => {
+    await openFromATag(context);
+    await context.userEvent.keyboard("{ArrowDown>5/}{Enter}");
+
+    await context.canvas.findByRole("button", { name: "Remove François" });
+    await waitFor(() =>
+      expect(within(document.body).getByRole("option", { name: "Émilie" })).toHaveFocus(),
+    );
+  },
+};
+
+export const SelectAGroupWithTheKeyboard: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithValues,
+  play: async context => {
+    await openFromATag(context);
+    await context.userEvent.keyboard("{ArrowDown} ");
+
+    await context.canvas.findByRole("button", { name: "Remove Charlotte" });
+    await waitFor(() =>
+      expect(within(document.body).getByRole("option", { name: "F" })).toHaveFocus(),
+    );
+  },
+};
+
+export const SelectingWithALateParentDoesNotMoveFocusAfterClosing: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: () => (
+    <EditableMultiSelect initialValues={selection} enableGroups={false} updateDelay={50} />
+  ),
+  play: async context => {
+    await openFromATag(context);
+    await context.userEvent.keyboard("{ArrowDown}{Enter}{Escape}");
+
+    await context.canvas.findByRole("button", { name: "Remove Charlotte" });
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await expectClosedWithFocusOnTheField(context);
+  },
+};
+
+export const EnterInTheSearchFieldKeepsFocusInTheList: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithValues,
+  play: async context => {
+    await openFromATag(context);
+    await context.userEvent.keyboard("{Enter}{Escape}");
+
+    await expectClosedWithFocusOnTheField(context);
+  },
+};
+
+export const OpeningAndClosingTheListDoesNotScrollThePage: Story = {
   parameters: { a11y: { test: "off" } },
   render: () => (
     <View style={styles.tallPage}>
@@ -368,10 +569,14 @@ export const ClosingTheListDoesNotScrollThePage: Story = {
   play: async context => {
     const field = context.canvas.getByRole("button", { name: "People" });
 
-    await openFromATag(context);
     window.scrollTo(0, window.scrollY + getFieldBox(field).getBoundingClientRect().bottom - 20);
     const scrollY = window.scrollY;
     await expect(field.getBoundingClientRect().bottom).toBeLessThan(0);
+
+    await fireEvent.click(context.canvas.getByText("Pierre"));
+    const search = await within(document.body).findByRole("searchbox");
+    await waitFor(() => expect(search).toHaveFocus());
+    await expect(window.scrollY).toBe(scrollY);
 
     await context.userEvent.keyboard("{Escape}");
 
