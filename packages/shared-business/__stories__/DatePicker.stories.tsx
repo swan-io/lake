@@ -15,6 +15,7 @@ import {
   DatePickerProps,
   isDateInRange,
 } from "../src/components/DatePicker";
+import { validateAdultBirthdate } from "../src/utils/validation";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
 const styles = StyleSheet.create({
@@ -119,6 +120,7 @@ export const Inline = () => {
   const initialValue = "";
 
   const [birthdate, setBirthdate] = useState<string | undefined>(initialValue);
+  const [adultBirthdate, setAdultBirthdate] = useState<string | undefined>(initialValue);
 
   return (
     <WithPartnerAccentColor color="#0F6FDE">
@@ -157,6 +159,21 @@ export const Inline = () => {
               value={initialValue}
               onValueChange={setBirthdate}
               responsive={false}
+            />
+          </View>
+        </StoryPart>
+
+        <StoryPart title="Adults only">
+          <View style={styles.container}>
+            {isNotNullishOrEmpty(adultBirthdate) && (
+              <LakeText>Selected date: {adultBirthdate}</LakeText>
+            )}
+
+            <BirthdatePicker
+              label={"Birthdate"}
+              value={initialValue}
+              onValueChange={setAdultBirthdate}
+              validate={validateAdultBirthdate}
             />
           </View>
         </StoryPart>

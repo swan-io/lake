@@ -497,6 +497,7 @@
   "transactionStatement.type.SepaInstantCreditTransferIn": "Transferência de crédito instantânea SEPA recebida",
   "transactionStatement.type.SepaInstantCreditTransferOut": "Transferência de crédito instantânea SEPA enviada",
   "validation.birthdateCannotBeFuture": "A data de nascimento não pode estar no futuro",
+  "validation.birthdateMustBeAdult": "Deve ter pelo menos 18 anos",
   "validation.invalidBirthDate": "Por favor, introduza uma data de nascimento válida.",
   "validation.invalidDate": "Por favor, introduza uma data válida."
 }

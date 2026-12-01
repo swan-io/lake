@@ -497,6 +497,7 @@
   "transactionStatement.type.SepaInstantCreditTransferIn": "Bonifico istantaneo SEPA ricevuto",
   "transactionStatement.type.SepaInstantCreditTransferOut": "Bonifico istantaneo SEPA inviato",
   "validation.birthdateCannotBeFuture": "La data di nascita non può essere nel futuro",
+  "validation.birthdateMustBeAdult": "L'età minima è di 18 anni",
   "validation.invalidBirthDate": "Inserisci una data di nascita valida.",
   "validation.invalidDate": "Inserire una data valida."
 }

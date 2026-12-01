@@ -497,6 +497,7 @@
   "transactionStatement.type.SepaInstantCreditTransferIn": "SEPA Instant -tilisiirto vastaanotettu",
   "transactionStatement.type.SepaInstantCreditTransferOut": "SEPA Instant -tilisiirto lähetetty",
   "validation.birthdateCannotBeFuture": "Syntymäaika ei voi olla tulevaisuudessa",
+  "validation.birthdateMustBeAdult": "Vähimmäisikä on 18 vuotta",
   "validation.invalidBirthDate": "Syötä syntymäaika oikeassa muodossa.",
   "validation.invalidDate": "Anna kelvollinen päivämäärä."
 }

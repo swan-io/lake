@@ -1,4 +1,4 @@
-import { isNullish } from "@swan-io/lake/src/utils/nullish";
+import { isNotNullishOrEmpty, isNullish } from "@swan-io/lake/src/utils/nullish";
 import { Validator } from "@swan-io/use-form";
 import dayjs from "dayjs";
 import { isValid as isValidIban } from "iban";
@@ -8,7 +8,7 @@ import {
   IndividualCountryCCA3,
   TaxNumberValidation,
 } from "../constants/countries";
-import { ExtractedDate, formatExtractedDate } from "./date";
+import { ExtractedDate, extractDate, formatExtractedDate } from "./date";
 import { locale, t } from "./i18n";
 
 const EMAIL_REGEX = /^[A-Z0-9_+.-]*[A-Z0-9_+-]@([A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i;
@@ -266,23 +266,37 @@ export const validateDate = (value: ExtractedDate | undefined) => {
   }
 };
 
-export const validateBirthdate = (value: ExtractedDate | undefined) => {
+const MAX_AGE = 150;
+const ADULT_AGE = 18;
+
+const getBirthdateError = (value: ExtractedDate | undefined, adultsOnly: boolean) => {
   if (isNullish(value)) {
     return t("validation.invalidBirthDate");
   }
   const date = dayjs.utc(formatExtractedDate(value), "YYYY-MM-DD", true);
+  const today = dayjs.utc().startOf("day");
 
-  const isBirthdateOver150years = date.isBefore(dayjs.utc().subtract(100, "years"));
-  const isBirthdateWithin4years = date.isAfter(dayjs.utc().subtract(4, "years"));
-
-  if (!date.isValid() || isBirthdateOver150years || isBirthdateWithin4years) {
+  if (!date.isValid() || date.isBefore(today.subtract(MAX_AGE, "years"))) {
     return t("validation.invalidBirthDate");
   }
 
-  if (date.isAfter(dayjs.utc().add(1, "day"))) {
+  if (date.isAfter(today)) {
     return t("validation.birthdateCannotBeFuture");
   }
+
+  if (adultsOnly && today.diff(date, "years") < ADULT_AGE) {
+    return t("validation.birthdateMustBeAdult");
+  }
 };
+
+export const validateBirthdate = (value: ExtractedDate | undefined) =>
+  getBirthdateError(value, false);
+
+export const validateAdultBirthdate = (value: ExtractedDate | undefined) =>
+  getBirthdateError(value, true);
+
+export const validateAdultBirthdateString = (value: string | undefined) =>
+  isNotNullishOrEmpty(value) ? validateAdultBirthdate(extractDate(value)) : undefined;
 
 /*
  * Translation helpers for tax validation

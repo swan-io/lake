@@ -1,6 +1,6 @@
 import { StyleProp, ViewStyle } from "react-native";
 import { validateBirthdate } from "../utils/validation";
-import { InlineDatePicker } from "./InlineDatePicker";
+import { InlineDatePicker, InlineDatePickerProps } from "./InlineDatePicker";
 
 export type BirthdatePickerProps = {
   label: string;
@@ -10,6 +10,7 @@ export type BirthdatePickerProps = {
   style?: StyleProp<ViewStyle>;
   readOnly?: boolean;
   responsive?: boolean;
+  validate?: InlineDatePickerProps["validate"];
 };
 
 export const BirthdatePicker = ({
@@ -20,6 +21,7 @@ export const BirthdatePicker = ({
   error: externalError,
   style,
   responsive = true,
+  validate = validateBirthdate,
 }: BirthdatePickerProps) => {
   return (
     <InlineDatePicker
@@ -29,7 +31,7 @@ export const BirthdatePicker = ({
       onValueChange={onValueChange}
       error={externalError}
       style={style}
-      validate={validateBirthdate}
+      validate={validate}
       responsive={responsive}
     />
   );
