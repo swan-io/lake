@@ -21,12 +21,12 @@ const international = createFakeTransaction(
 const internal = createFakeTransaction("transfer-internal", "InternalCreditTransferOut");
 
 const rows: FraudReportPickerRow[] = [
-  { transaction: victimCard, cardAccountMembershipId: "member-victim" },
-  { transaction: otherCard, cardAccountMembershipId: "member-other" },
-  { transaction: sepa, cardAccountMembershipId: null },
-  { transaction: instant, cardAccountMembershipId: null },
-  { transaction: international, cardAccountMembershipId: null },
-  { transaction: internal, cardAccountMembershipId: null },
+  { transaction: victimCard, cardAccountMembershipId: "member-victim", alreadyReported: false },
+  { transaction: otherCard, cardAccountMembershipId: "member-other", alreadyReported: false },
+  { transaction: sepa, cardAccountMembershipId: null, alreadyReported: false },
+  { transaction: instant, cardAccountMembershipId: null, alreadyReported: false },
+  { transaction: international, cardAccountMembershipId: null, alreadyReported: false },
+  { transaction: internal, cardAccountMembershipId: null, alreadyReported: false },
 ];
 
 describe("getPickerTransactions", () => {
@@ -59,7 +59,7 @@ describe("getPickerTransactions", () => {
   test("leaves out a card transaction whose card has no known account membership", () => {
     expect(
       getPickerTransactions(
-        [{ transaction: victimCard, cardAccountMembershipId: null }],
+        [{ transaction: victimCard, cardAccountMembershipId: null, alreadyReported: false }],
         "member-victim",
       ),
     ).toEqual([]);
@@ -69,13 +69,34 @@ describe("getPickerTransactions", () => {
     expect(
       getPickerTransactions(
         [
-          { transaction: sepa, cardAccountMembershipId: null },
-          { transaction: victimCard, cardAccountMembershipId: "member-victim" },
-          { transaction: sepa, cardAccountMembershipId: null },
+          { transaction: sepa, cardAccountMembershipId: null, alreadyReported: false },
+          {
+            transaction: victimCard,
+            cardAccountMembershipId: "member-victim",
+            alreadyReported: false,
+          },
+          { transaction: sepa, cardAccountMembershipId: null, alreadyReported: false },
         ],
         "member-victim",
       ),
     ).toEqual([sepa, victimCard]);
+  });
+
+  test("leaves out a transaction already in a submitted case", () => {
+    expect(
+      getPickerTransactions(
+        [
+          { transaction: sepa, cardAccountMembershipId: null, alreadyReported: true },
+          {
+            transaction: victimCard,
+            cardAccountMembershipId: "member-victim",
+            alreadyReported: true,
+          },
+          { transaction: instant, cardAccountMembershipId: null, alreadyReported: false },
+        ],
+        "member-victim",
+      ),
+    ).toEqual([instant]);
   });
 });
 
