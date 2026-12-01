@@ -475,6 +475,12 @@ describe("toUpdateInput", () => {
   const savedCase = { id: "case-1" };
   const disputeCaseId = savedCase.id;
 
+  const cardGroups = { fraudCardDetails: expect.any(Object) };
+  const mixedGroups = {
+    ...cardGroups,
+    fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
+  };
+
   test("sends the card details and no victim on a card-only case", () => {
     expect(
       toUpdateInput({
@@ -585,20 +591,17 @@ describe("toUpdateInput", () => {
   });
 
   test.each([
-    ["a transaction was added", [card1, card2], ["card-1"]],
-    ["a transaction was removed", [card1], ["card-1", "card-2"]],
-    ["a transaction was swapped", [card1, transfer1], ["card-1", "card-2"]],
-    ["a transaction is there twice", [card1, card1], ["card-1", "card-2"]],
-  ])("sends the whole selection when %s", (_, transactions, savedTransactionIds) => {
+    ["a transaction was added", [card1, card2], ["card-1"], cardGroups],
+    ["a transaction was removed", [card1], ["card-1", "card-2"], cardGroups],
+    ["a transaction was swapped", [card1, transfer1], ["card-1", "card-2"], mixedGroups],
+    ["a transaction is there twice", [card1, card1], ["card-1", "card-2"], cardGroups],
+  ])("sends the whole selection when %s", (_, transactions, savedTransactionIds, groups) => {
     expect(
       toUpdateInput({ disputeCaseId: savedCase.id, values: { transactions }, savedTransactionIds }),
     ).toStrictEqual({
       disputeCaseId,
       transactionIds: transactions.map(({ id }) => id),
-      fraudCardDetails: expect.any(Object),
-      ...(transactions.includes(transfer1)
-        ? { fraudTransferDetails: { hasContactedBankOrBeneficiary: null } }
-        : undefined),
+      ...groups,
     });
   });
 
