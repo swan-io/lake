@@ -196,7 +196,7 @@ export const RemoveAction: StoryObj<typeof CardDetailsStep> = {
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getAllByRole("button", { name: "dismiss" })[0] as HTMLElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Remove Merchant" }));
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));

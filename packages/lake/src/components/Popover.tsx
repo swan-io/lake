@@ -31,7 +31,7 @@ type Props = {
   label?: string;
   placement?: Placement;
   verticalPlacement?: VerticalPlacement;
-  role?: "listbox" | "combobox" | "dialog";
+  role?: "listbox" | "combobox" | "dialog" | "group";
   describedBy?: string;
   matchReferenceWidth?: boolean;
   matchReferenceMinWidth?: boolean;
