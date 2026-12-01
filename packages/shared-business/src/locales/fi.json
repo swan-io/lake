@@ -137,6 +137,8 @@
   "fileInput.browse": "selaa",
   "fileInput.clickToModify": "Napsauta muokkkaaksesi",
   "fileInput.dropFile": "Pudota tiedostosi tähän tai {browse}",
+  "fileInput.error.invalidType": "Tiedostotyyppiä ei tueta. Lataa tiedosto muodossa {formats}.",
+  "fileInput.error.tooLarge": "Tiedosto on liian suuri. Lataa tiedosto, jonka koko on enintään {maxSizeMB} MT.",
   "fileInput.noFile": "Ei tiedostoa",
   "fileTile.deleteModal.delete": "Poista",
   "fileTile.deleteModal.title": "Haluatko varmasti poistaa tämän asiakirjan?",

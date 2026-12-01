@@ -1,4 +1,4 @@
-import { Option, Result } from "@bloodyowl/boxed";
+import { Array, Option, Result } from "@bloodyowl/boxed";
 import { Icon, IconName } from "@swan-io/lake/src/components/Icon";
 import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { LakeHeading } from "@swan-io/lake/src/components/LakeHeading";
@@ -15,11 +15,11 @@ import {
 import { useBoolean } from "@swan-io/lake/src/hooks/useBoolean";
 import { getIconNameFromFilename } from "@swan-io/lake/src/utils/file";
 import { isNotNullish } from "@swan-io/lake/src/utils/nullish";
-import { useMemo } from "react";
-import { Accept, useDropzone } from "react-dropzone";
+import { useId, useMemo } from "react";
+import { Accept, ErrorCode, useDropzone } from "react-dropzone";
 import { StyleSheet, Text, View } from "react-native";
 import { match, P } from "ts-pattern";
-import { formatNestedMessage, t } from "../utils/i18n";
+import { formatNestedMessage, locale, t } from "../utils/i18n";
 
 const styles = StyleSheet.create({
   container: {
@@ -103,6 +103,8 @@ const styles = StyleSheet.create({
 
 type DistFile = { url: string; name?: string };
 
+const getFormatName = (type: string) => (type.split("/")[1] ?? type).split("+")[0]?.toUpperCase();
+
 type Props = {
   id?: string;
   accept: string[];
@@ -167,14 +169,31 @@ export const FileInput = ({
     maxSize,
   });
 
+  const errorMessage =
+    error ??
+    match(fileRejections[0]?.errors[0]?.code)
+      .with(ErrorCode.FileTooLarge, () =>
+        isNotNullish(maxSize)
+          ? t("fileInput.error.tooLarge", { maxSizeMB: maxSize / 1_000_000 })
+          : undefined,
+      )
+      .with(ErrorCode.FileInvalidType, () =>
+        t("fileInput.error.invalidType", {
+          formats: new Intl.ListFormat(locale.language, { type: "disjunction" }).format(
+            Array.filterMap(accept, type => Option.fromUndefined(getFormatName(type))),
+          ),
+        }),
+      )
+      .otherwise(() => undefined);
+
+  const errorId = useId();
+  const showsError = isNotNullish(errorMessage) && file.isNone();
+
   return (
     <View style={commonStyles.fill}>
       {/** biome-ignore lint/a11y/noStaticElementInteractions: use interation for dropzone */}
       <div {...getRootProps()} onMouseEnter={setIsHovered.on} onMouseLeave={setIsHovered.off}>
         <View
-          aria-errormessage={
-            error ?? fileRejections[0]?.errors.map(error => error.message).join(", ")
-          }
           style={[
             styles.container,
             disabled && styles.disabled,
@@ -184,7 +203,13 @@ export const FileInput = ({
             (error != null || fileRejections.length > 0) && styles.errorContainer,
           ]}
         >
-          <input {...getInputProps({ id })} />
+          <input
+            {...getInputProps({
+              id,
+              "aria-describedby": showsError ? errorId : undefined,
+              "aria-invalid": showsError,
+            })}
+          />
 
           {match({ file, isImageOnly })
             .with({ file: Option.Some(P.select()), isImageOnly: true }, ({ url }) => (
@@ -219,7 +244,7 @@ export const FileInput = ({
 
                 <View style={styles.browseBlock}>
                   <LakeHeading
-                    level={5}
+                    level="none"
                     variant="h5"
                     align={layout === "horizontal" ? "left" : "center"}
                   >
@@ -287,7 +312,7 @@ export const FileInput = ({
 
                 <View style={styles.browseBlock}>
                   <LakeHeading
-                    level={5}
+                    level="none"
                     variant="h5"
                     align={layout === "horizontal" ? "left" : "center"}
                     color={disabled ? colors.gray[200] : undefined}
@@ -299,15 +324,17 @@ export const FileInput = ({
                         })}
                   </LakeHeading>
 
-                  {isNotNullish(error) ? (
+                  {isNotNullish(errorMessage) ? (
                     <>
                       <Space height={4} />
 
                       <LakeText
+                        id={errorId}
+                        role="alert"
                         color={colors.negative[400]}
                         align={layout === "horizontal" ? "left" : "center"}
                       >
-                        {error}
+                        {errorMessage}
                       </LakeText>
                     </>
                   ) : (

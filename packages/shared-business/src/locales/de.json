@@ -137,6 +137,8 @@
   "fileInput.browse": "Durchsuchen",
   "fileInput.clickToModify": "Zum Ändern hier klicken",
   "fileInput.dropFile": "Legen Sie Ihre Datei ab, oder {browse}",
+  "fileInput.error.invalidType": "Dieser Dateityp wird nicht unterstützt. Laden Sie eine Datei im Format {formats} hoch.",
+  "fileInput.error.tooLarge": "Diese Datei ist zu groß. Laden Sie eine Datei mit höchstens {maxSizeMB} MB hoch.",
   "fileInput.noFile": "Keine Datei",
   "fileTile.deleteModal.delete": "Löschen",
   "fileTile.deleteModal.title": "Sind Sie sicher, dass Sie dieses Dokument löschen möchten?",

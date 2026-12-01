@@ -137,6 +137,8 @@
   "fileInput.browse": "parcourir",
   "fileInput.clickToModify": "Cliquez pour modifier",
   "fileInput.dropFile": "Déposez votre fichier, ou {browse}",
+  "fileInput.error.invalidType": "Ce type de fichier n'est pas pris en charge. Ajoutez un fichier {formats}.",
+  "fileInput.error.tooLarge": "Ce fichier est trop volumineux. Ajoutez un fichier de {maxSizeMB} Mo maximum.",
   "fileInput.noFile": "Aucun fichier",
   "fileTile.deleteModal.delete": "Supprimer",
   "fileTile.deleteModal.title": "Êtes-vous sûr de vouloir supprimer ce document ?",

@@ -137,6 +137,8 @@
   "fileInput.browse": "sfoglia",
   "fileInput.clickToModify": "Clicchi per modificare",
   "fileInput.dropFile": "Carica i file, o {browse}",
+  "fileInput.error.invalidType": "Questo tipo di file non è supportato. Carica un file {formats}.",
+  "fileInput.error.tooLarge": "Questo file è troppo grande. Carica un file fino a {maxSizeMB} MB.",
   "fileInput.noFile": "Nessun file",
   "fileTile.deleteModal.delete": "Elimina",
   "fileTile.deleteModal.title": "Sei sicuro di voler eliminare questo documento?",

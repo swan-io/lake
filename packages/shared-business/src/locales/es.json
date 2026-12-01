@@ -137,6 +137,8 @@
   "fileInput.browse": "usa el explorador",
   "fileInput.clickToModify": "Haz clic para modificar",
   "fileInput.dropFile": "Suelta el archivo o {browse}",
+  "fileInput.error.invalidType": "Este tipo de archivo no es compatible. Sube un archivo {formats}.",
+  "fileInput.error.tooLarge": "Este archivo es demasiado grande. Sube un archivo de hasta {maxSizeMB} MB.",
   "fileInput.noFile": "No hay ningún archivo",
   "fileTile.deleteModal.delete": "Eliminar",
   "fileTile.deleteModal.title": "¿Estás seguro de que quieres eliminar este documento?",

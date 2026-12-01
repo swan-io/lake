@@ -137,6 +137,8 @@
   "fileInput.browse": "browsen",
   "fileInput.clickToModify": "Klik om te bewerken",
   "fileInput.dropFile": "Sleep uw bestand hiernaartoe, of {browse}",
+  "fileInput.error.invalidType": "Dit bestandstype wordt niet ondersteund. Upload een bestand van het type {formats}.",
+  "fileInput.error.tooLarge": "Dit bestand is te groot. Upload een bestand van maximaal {maxSizeMB} MB.",
   "fileInput.noFile": "Geen bestand",
   "fileTile.deleteModal.delete": "Verwijderen",
   "fileTile.deleteModal.title": "Weet u zeker dat u dit document wilt verwijderen?",
