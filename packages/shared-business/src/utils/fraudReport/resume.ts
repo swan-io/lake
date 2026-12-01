@@ -14,7 +14,8 @@ export type FraudReportResumeStep = Exclude<FraudReportLayoutStep, "Victim" | "S
 const isDetailsStepAnswered = (step: FraudReportDetailsStep, values: FraudReportFormValues) =>
   match(step)
     .with("Card", () => values.isLostOrStolen != null || values.hasContactedMerchant != null)
-    .with("Transfer", () => values.hasContactedBankOrBeneficiary != null)
+    // Its only answer has no "No", so an empty one can't tell skipped from seen
+    .with("Transfer", () => true)
     .with(
       "Fraudster",
       () =>
