@@ -1,6 +1,7 @@
 export type SwanFileStatusInfo =
   | { status: "Uploading"; progress: number }
   | { status: "Uploaded" }
+  | { status: "UploadFailed" }
   | { status: "Pending" }
   | { status: "Validated" }
   | {
