@@ -20,7 +20,7 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - `utils/__tests__/fraudReport.<file>.test.ts`: unit tests of `utils/fraudReport/`. The flow hook's tests: `hooks/__tests__/useFraudReportFlow.test.ts`, on the fake adapter.
 - A screen's own interactions (a button calling its prop) are tested with a `play` function in its story, run by `pnpm test-a11y`. Turn the a11y check off on that story when another story of the screen already runs it.
 - Strings: `locales/`, keys prefixed `fraudReport.`.
-- Rejection messages: `rejection.<__typename>` keys, shown with `translateError(error.rejection)`. Passing the whole `FraudReportApiError` shows the generic error. `fraudReport.types.test.ts` checks that every rejection in `types.ts` has one.
+- Rejection messages: `rejection.<__typename>` keys, shown with `translateError(error.rejection)`. One exception: `DisputeCaseTransactionsLimitExceededRejection` is shown with `getTransactionsLimitMessage` (`messages.ts`), so the message gives the limit. Passing the whole `FraudReportApiError` shows the generic error. `fraudReport.types.test.ts` checks that every rejection in `types.ts` has one.
 
 ## Adapter contract
 

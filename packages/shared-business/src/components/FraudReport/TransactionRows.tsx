@@ -42,7 +42,7 @@ const highlightWith = (color: string) => (chunks: ReactNode) => (
 
 // Both dark enough for AAA contrast on a modal's background as well as on a tile.
 const highlight = highlightWith(colors.current[600]);
-const negativeHighlight = highlightWith(colors.negative[600]);
+const negativeHighlight = highlightWith(colors.negative[700]);
 
 // The total and the count of a selection. The parent lays them out in a row or a column.
 export const TransactionsTotals = ({
