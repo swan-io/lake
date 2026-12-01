@@ -57,6 +57,7 @@
   "common.noResult": "Résultat vide",
   "common.open": "Ouvrir",
   "common.optional": "Facultatif",
+  "common.options": "Options",
   "common.previous": "Précédent",
   "common.rejectionReason.BadDocumentQuality": "La qualité du document est trop médiocre pour permettre sa lecture. Veuillez télécharger un scan ou une photo en meilleure résolution.",
   "common.rejectionReason.CompanyNameMismatch": "Le nom de la société ne correspond pas aux informations figurant dans les registres de Swan. Veuillez télécharger un document indiquant le nom correct de la société.",

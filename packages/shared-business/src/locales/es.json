@@ -57,6 +57,7 @@
   "common.noResult": "No hay resultados",
   "common.open": "Abrir",
   "common.optional": "Opcional",
+  "common.options": "Opciones",
   "common.previous": "Anterior",
   "common.rejectionReason.BadDocumentQuality": "La calidad del documento es demasiado baja para leerlo. Súbelo como foto o documento escaneado de mayor resolución.",
   "common.rejectionReason.CompanyNameMismatch": "El nombre de la empresa no coincide con los registros de Swan. Sube un documento con la razón social correcta.",

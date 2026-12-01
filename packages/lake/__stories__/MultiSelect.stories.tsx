@@ -206,6 +206,16 @@ export const OpenListWithoutALabel: Story = {
   },
 };
 
+export const OpenListWithoutALabelOrPlaceholder: Story = {
+  parameters: withoutEnhancedContrast,
+  render: () => <EditableMultiSelect initialValues={selection} withLabel={false} placeholder="" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Open" }));
+
+    await within(document.body).findByRole("listbox", { name: "Options" });
+  },
+};
+
 export const OpenWithKeyboard: Story = {
   parameters: { a11y: { test: "off" } },
   render: fieldWithValues,
@@ -367,8 +377,10 @@ const openFromATag = async ({ canvas, userEvent }: Parameters<Play>[0]) => {
   return search;
 };
 
-const clickOutside: Play = ({ userEvent }) =>
-  userEvent.click(document.querySelector("[aria-hidden='true'][tabindex='-1']") as HTMLElement);
+const getOverlay = () =>
+  document.querySelector("[aria-hidden='true'][tabindex='-1']") as HTMLElement;
+
+const clickOutside: Play = ({ userEvent }) => userEvent.click(getOverlay());
 
 const expectClosedWithFocusOnTheField: Play = async ({ canvas }) => {
   const field = canvas.getByRole("button", { name: "People" });
@@ -405,9 +417,7 @@ const closeBeforeTheListTakesFocus: Play = async context => {
   const search = await within(document.body).findByRole("searchbox");
   await expect(search).not.toHaveFocus();
 
-  await fireEvent.click(
-    document.querySelector("[aria-hidden='true'][tabindex='-1']") as HTMLElement,
-  );
+  await fireEvent.click(getOverlay());
   await new Promise(resolve => setTimeout(resolve, 100));
 
   await expectClosedWithFocusOnTheField(context);

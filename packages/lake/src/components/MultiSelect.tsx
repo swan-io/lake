@@ -1,5 +1,5 @@
 import { Array, Dict, Option } from "@bloodyowl/boxed";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { StyleProp, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from "react-native";
 import { t } from "../../../shared-business/src/utils/i18n";
 import { backgroundColor, ColorVariants, colors, radii, shadows, texts } from "../constants/design";
@@ -199,7 +199,10 @@ export const MultiSelect = <Value,>({
   const [visible, { on: open, off: close }] = useBoolean(false);
   const [triggerFocused, setTriggerFocused] = useBoolean(false);
   const visibleRef = useRef(visible);
-  visibleRef.current = visible;
+
+  useLayoutEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
 
   const focusTrigger = () => triggerRef.current?.focus({ preventScroll: true });
 
@@ -477,7 +480,7 @@ export const MultiSelect = <Value,>({
             <View
               role="listbox"
               aria-labelledby={labelledBy}
-              aria-label={label}
+              aria-label={label ?? t("common.options")}
               aria-multiselectable={true}
               style={styles.options}
             >

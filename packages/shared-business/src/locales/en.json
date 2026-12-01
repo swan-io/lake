@@ -57,6 +57,7 @@
   "common.noResult": "Empty result",
   "common.open": "Open",
   "common.optional": "Optional",
+  "common.options": "Options",
   "common.previous": "Previous",
   "common.rejectionReason.BadDocumentQuality": "The document quality is too low to read. Upload a higher-resolution scan or photo.",
   "common.rejectionReason.CompanyNameMismatch": "The company name doesn't match Swan's records. Upload a document with the correct company name.",

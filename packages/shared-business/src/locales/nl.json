@@ -57,6 +57,7 @@
   "common.noResult": "Leeg resultaat",
   "common.open": "Openen",
   "common.optional": "Optioneel",
+  "common.options": "Opties",
   "common.previous": "Vorige",
   "common.rejectionReason.BadDocumentQuality": "De kwaliteit van het document is te slecht om te kunnen lezen. Upload een scan of foto met een hogere resolutie.",
   "common.rejectionReason.CompanyNameMismatch": "De bedrijfsnaam komt niet overeen met de gegevens die bij Swan bekend zijn. Upload een document met de juiste bedrijfsnaam.",
