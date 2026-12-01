@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { createFakeTransaction } from "../fraudReport/fakeApi";
-import { getTransactionsTotal, removeDuplicateTransactions } from "../fraudReport/transactions";
+import {
+  getTransactionsOverLimit,
+  getTransactionsTotal,
+  MAX_TRANSACTIONS,
+  removeDuplicateTransactions,
+} from "../fraudReport/transactions";
 
 const withAmount = (value: string, currency = "EUR") =>
   createFakeTransaction(`card-${value}`, "CardOutDebit", { amount: { value, currency } });
@@ -33,5 +38,17 @@ describe("removeDuplicateTransactions", () => {
     expect(
       removeDuplicateTransactions([card, transfer, { ...card, counterparty: "Lidl" }]),
     ).toEqual([card, transfer]);
+  });
+});
+
+describe("getTransactionsOverLimit", () => {
+  test("is 0 up to the limit", () => {
+    expect(getTransactionsOverLimit(0)).toBe(0);
+    expect(getTransactionsOverLimit(MAX_TRANSACTIONS)).toBe(0);
+  });
+
+  test("is the number of transactions to remove over the limit", () => {
+    expect(getTransactionsOverLimit(MAX_TRANSACTIONS + 1)).toBe(1);
+    expect(getTransactionsOverLimit(MAX_TRANSACTIONS + 2)).toBe(2);
   });
 });

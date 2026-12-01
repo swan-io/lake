@@ -4,6 +4,7 @@ import { noop } from "@swan-io/lake/src/utils/function";
 import { StyleSheet } from "react-native";
 import { expect, fn } from "storybook/test";
 import { IntroStep } from "../src/components/FraudReport/IntroStep";
+import { MAX_TRANSACTIONS } from "../src/utils/fraudReport/transactions";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
 export default {
@@ -41,6 +42,8 @@ export const Start: StoryObj<typeof IntroStep> = {
     </WithCurrentColor>
   ),
   play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByText(`${MAX_TRANSACTIONS} transactions`)).toBeVisible();
+
     await userEvent.click(canvas.getByRole("button", { name: "Start" }));
     await expect(args.onStart).toHaveBeenCalledTimes(1);
   },

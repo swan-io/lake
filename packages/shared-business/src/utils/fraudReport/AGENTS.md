@@ -20,7 +20,7 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - `utils/__tests__/fraudReport.<file>.test.ts`: unit tests of `utils/fraudReport/`. The flow hook's tests: `hooks/__tests__/useFraudReportFlow.test.ts`, on the fake adapter.
 - A screen's own interactions (a button calling its prop) are tested with a `play` function in its story, run by `pnpm test-a11y`. Turn the a11y check off on that story when another story of the screen already runs it.
 - Strings: `locales/`, keys prefixed `fraudReport.`.
-- Rejection messages: `rejection.<__typename>` keys, shown with `translateError(error.rejection)`. Passing the whole `FraudReportApiError` shows the generic error. `fraudReport.types.test.ts` checks that every rejection in `types.ts` has one.
+- Rejection messages: `rejection.<__typename>` keys, shown with `translateError(error.rejection)`. One exception: `DisputeCaseTransactionsLimitExceededRejection` is shown with `getTransactionsLimitMessage` (`messages.ts`), so the message gives the limit. Passing the whole `FraudReportApiError` shows the generic error. `fraudReport.types.test.ts` checks that every rejection in `types.ts` has one.
 
 ## Adapter contract
 
@@ -45,6 +45,7 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - Where a rejection sends the user is decided only in `getRejectionStep` (`rejections.ts`): back to a step where the user can fix it, or `Rejected` for the final screen. An incomplete case goes to the earliest step of its missing fields. A field with no input in the form can't be fixed: if nothing else can, the report is rejected. A field whose sub-step isn't in the flow goes to the step that adds it (Incident for Fraudster, Transactions for Card). A wrong status on a case that is already submitted goes to the submitted screen.
 - A new victim removes the card transactions from the selection, since they were made with the previous victim's cards, even when the previous victim isn't known; transfers stay (`getVictimChange`, `victim.ts`). The card answers (`isLostOrStolen`, `lostOrStolenNoticedAt`, `hasContactedMerchant`) go with them. The victim step warns before it. The flow exposes the victim only in `values`, and the case ID as `disputeCaseId` once the draft exists.
 - The transaction picker shows only the victim's cards, filtered on the client from the card's account membership.
+- A report takes at most `MAX_TRANSACTIONS` transactions (`transactions.ts`): never write the number elsewhere, in code or in a string (`{max}`). The picker lets the user tick more, then says how many to remove and doesn't confirm; the whole selection counts, with the transactions that aren't listed. Build the message with `getTransactionsLimitMessage` (`messages.ts`), also for `DisputeCaseTransactionsLimitExceededRejection`, with its `maxTransactionCount` as `max`.
 - `victimAccountMembershipId` is sent only on transfer-only cases. `fraudCardDetails` is sent only with card transactions, `fraudTransferDetails` only with transfers.
 - Analytics: `FraudReport` emits flow events through an `onEvent` prop, with no personal data (no names or free text). Lake doesn't know which analytics tool the app uses.
 

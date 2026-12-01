@@ -34,18 +34,24 @@ export const formatTransactionDate = ({ executionDate }: FraudReportTransaction)
 export const formatTransactionAmount = ({ amount }: FraudReportTransaction) =>
   formatCurrencySymbol(Number(amount.value), amount.currency);
 
-// Dark enough for AAA contrast on a modal's background as well as on a tile.
-const highlight = (chunks: ReactNode) => (
-  <LakeText variant="medium" color={colors.current[600]}>
+const highlightWith = (color: string) => (chunks: ReactNode) => (
+  <LakeText variant="medium" color={color}>
     {chunks}
   </LakeText>
 );
 
+// Both dark enough for AAA contrast on a modal's background as well as on a tile.
+const highlight = highlightWith(colors.current[600]);
+const negativeHighlight = highlightWith(colors.negative[700]);
+
 // The total and the count of a selection. The parent lays them out in a row or a column.
 export const TransactionsTotals = ({
   transactions,
+  overLimit = false,
 }: {
   transactions: FraudReportTransaction[];
+  // The selection holds more transactions than a report takes.
+  overLimit?: boolean;
 }) => {
   const total = getTransactionsTotal(transactions);
 
@@ -63,7 +69,7 @@ export const TransactionsTotals = ({
       <LakeText color={colors.gray[700]}>
         {formatNestedMessage("fraudReport.transactions.selectedCount", {
           count: transactions.length,
-          highlight,
+          highlight: overLimit ? negativeHighlight : highlight,
         })}
       </LakeText>
     </>

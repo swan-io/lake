@@ -1,10 +1,12 @@
 import type { Validator } from "@swan-io/use-form";
 import dayjs from "dayjs";
+import { MAX_TRANSACTIONS } from "./transactions";
 import type { SharedInformationWithFraudster } from "./types";
 
 export type FraudReportValidationError =
   | "Required"
   | "Duplicates"
+  | "TooMany"
   | "InvalidDate"
   | "DateInFuture"
   | "NoneWithOtherValues"
@@ -24,6 +26,9 @@ export const validateTransactionIds: FraudReportValidator<string[]> = transactio
   }
   if (new Set(transactionIds).size !== transactionIds.length) {
     return "Duplicates";
+  }
+  if (transactionIds.length > MAX_TRANSACTIONS) {
+    return "TooMany";
   }
 };
 

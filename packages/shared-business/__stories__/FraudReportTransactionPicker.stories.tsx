@@ -14,6 +14,7 @@ import {
   FraudReportPickerFilters,
   toExecutionDateBounds,
 } from "../src/utils/fraudReport/pickerFilters";
+import { MAX_TRANSACTIONS } from "../src/utils/fraudReport/transactions";
 import { FraudReportTransactionType } from "../src/utils/fraudReport/types";
 
 export default {
@@ -168,7 +169,9 @@ export const Default: Story = {
     const modal = within(document.body);
 
     await waitFor(() => expect(modal.getByText("Select transactions")).toBeVisible());
-    await expect(modal.getByText("Select up to 100 transactions for this report.")).toBeVisible();
+    await expect(
+      modal.getByText(`Select up to ${MAX_TRANSACTIONS} transactions for this report.`),
+    ).toBeVisible();
     await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
       "aria-checked",
       "mixed",
@@ -241,7 +244,8 @@ export const PagesWithoutRows: Story = {
     const modal = within(document.body);
     const loadMore = await modal.findByRole("button", { name: "Load more transactions" });
 
-    await expect(modal.getByText("No transactions found yet")).toBeVisible();
+    // The modal may still be fading in.
+    await waitFor(() => expect(modal.getByText("No transactions found yet")).toBeVisible());
     await expect(modal.queryByText("REWE")).toBeNull();
 
     await userEvent.click(loadMore);
@@ -502,6 +506,123 @@ export const InTransactionsStep: StoryObj<typeof InStep> = {
     await expect(args.onNext).toHaveBeenCalledWith({
       transactions: [edeka.transaction, lidl.transaction],
     });
+  },
+};
+
+// Two more transactions than a report takes.
+const manyRows = Array.from({ length: MAX_TRANSACTIONS + 2 }, (_, index) =>
+  transfer(`many-${index}`, `Shop ${index + 1}`),
+);
+
+const LIMIT_MESSAGE = `You can report up to ${MAX_TRANSACTIONS} transactions at a time.`;
+
+// Over the limit, the picker says how many transactions to remove and doesn't confirm.
+export const OverLimit: Story = {
+  args: {
+    onConfirm: fn(),
+    rows: manyRows,
+    selected: manyRows.map(({ transaction }) => transaction),
+  },
+  render,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+    const confirm = await modal.findByRole("button", { name: "Confirm selection" });
+
+    await waitFor(() =>
+      expect(modal.getByText(`${LIMIT_MESSAGE} Remove 2 to continue.`)).toBeVisible(),
+    );
+    await expect(modal.getByRole("alert")).toHaveTextContent(
+      `${LIMIT_MESSAGE} Remove 2 to continue.`,
+    );
+    await expect(confirm).toBeDisabled();
+
+    const overLimitColor = getComputedStyle(modal.getByText(String(MAX_TRANSACTIONS + 2))).color;
+
+    await userEvent.click(confirm);
+
+    await expect(args.onConfirm).not.toHaveBeenCalled();
+
+    await userEvent.click(getRowCheckbox("Select Shop 1, €10.00, 01/09/2026"));
+
+    await expect(modal.getByText(`${LIMIT_MESSAGE} Remove 1 to continue.`)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+
+    await userEvent.click(getRowCheckbox("Select Shop 2, €10.00, 01/09/2026"));
+
+    await expect(modal.queryByRole("alert")).toBeNull();
+    await expect(confirm).toBeEnabled();
+    // The count is no longer in the colour of an error.
+    await expect(getComputedStyle(modal.getByText(String(MAX_TRANSACTIONS))).color).not.toBe(
+      overLimitColor,
+    );
+
+    await userEvent.click(confirm);
+
+    await expect(args.onConfirm).toHaveBeenCalledWith(
+      manyRows.slice(2).map(({ transaction }) => transaction),
+    );
+  },
+};
+
+export const OverLimitMobile: Story = {
+  args: OverLimit.args,
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  render,
+  play: async () => {
+    const modal = within(document.body);
+
+    await waitFor(() =>
+      expect(modal.getByText(`${LIMIT_MESSAGE} Remove 2 to continue.`)).toBeVisible(),
+    );
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeDisabled();
+  },
+};
+
+// "Select all" can go over the limit: the user then unticks the rows to leave out.
+export const SelectAllOverLimit: Story = {
+  args: { onConfirm: fn(), rows: manyRows, selected: [] },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+    const confirm = await modal.findByRole("button", { name: "Confirm selection" });
+
+    await expect(confirm).toBeEnabled();
+
+    await userEvent.click(await modal.findByRole("checkbox", { name: "Select all transactions" }));
+
+    await expect(modal.getByText(`${LIMIT_MESSAGE} Remove 2 to continue.`)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+  },
+};
+
+// The step already holds as many transactions as a report takes, none of them listed here:
+// they count, so one more is one too many.
+export const StepRowsCountInTheLimit: Story = {
+  args: {
+    onConfirm: fn(),
+    rows: [rewe, lidl],
+    selected: manyRows.slice(0, MAX_TRANSACTIONS).map(({ transaction }) => transaction),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+    const confirm = await modal.findByRole("button", { name: "Confirm selection" });
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await expect(confirm).toBeEnabled();
+    await expect(modal.queryByText(LIMIT_MESSAGE, { exact: false })).toBeNull();
+
+    await userEvent.click(getRowCheckbox("Select REWE, €3,010.99, 04/11/2026"));
+
+    await expect(modal.getByText(`${LIMIT_MESSAGE} Remove 1 to continue.`)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+
+    await userEvent.click(getRowCheckbox("Select REWE, €3,010.99, 04/11/2026"));
+
+    await expect(modal.queryByRole("alert")).toBeNull();
+    await expect(confirm).toBeEnabled();
   },
 };
 
@@ -860,7 +981,15 @@ export const FiltersEndWithThePicker: StoryObj<typeof FilteredOpener> = {
     const modal = within(document.body);
 
     await userEvent.click(canvas.getByRole("button", { name: "Open" }));
-    await userEvent.type(await modal.findByRole("searchbox", { name: "Search" }), "lidl");
+    const search = await modal.findByRole("searchbox", { name: "Search" });
+
+    // The modal moves the focus inside itself shortly after it opens: typing waits for that,
+    // or the focus would leave the search box under the keys.
+    await waitFor(() =>
+      expect(search.closest('[role="dialog"]')?.contains(document.activeElement)).toBe(true),
+    );
+    await userEvent.type(search, "lidl");
+    await waitFor(() => expect(search).toHaveValue("lidl"));
     await waitFor(() => expect(args.onFiltersChange).toHaveBeenLastCalledWith({ search: "lidl" }), {
       timeout: 3000,
     });
