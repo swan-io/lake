@@ -199,6 +199,8 @@ export const UploadDocuments: StoryObj<typeof DocumentsStep> = {
       ]),
     );
 
+    await expect(args.onDocumentsChange).toHaveBeenCalledTimes(2);
+
     const reportedStatuses = mocked(args.onDocumentsChange).mock.calls.flatMap(([documents]) =>
       documents.map(({ file }) => file.statusInfo.status),
     );
@@ -299,9 +301,7 @@ export const Errors: StoryObj<typeof DocumentsStep> = {
     await user.click(await within(document.body).findByRole("button", { name: "Delete" }));
     await expect(await canvas.findByText("We couldn't remove this file. Try again.")).toBeVisible();
 
-    await waitFor(() =>
-      expect(args.onDocumentsChange).toHaveBeenLastCalledWith(documents.slice(0, 1)),
-    );
+    await expect(args.onDocumentsChange).not.toHaveBeenCalled();
   },
 };
 

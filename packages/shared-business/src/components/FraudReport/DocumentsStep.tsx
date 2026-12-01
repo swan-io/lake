@@ -32,6 +32,12 @@ type Props = FraudReportStepProps<never> & {
   loading?: boolean;
 };
 
+const isSameDocuments = (documents: FraudReportDocument[], others: FraudReportDocument[]) =>
+  documents.length === others.length &&
+  documents.every(document =>
+    others.some(({ file, purpose }) => file === document.file && purpose === document.purpose),
+  );
+
 const getGroupText = (group: FraudReportDocumentGroup) =>
   match(group)
     .with("PoliceReport", () => ({
@@ -100,12 +106,16 @@ export const DocumentsStep = ({
                         ...groups,
                         [group]: files.some(({ statusInfo }) => statusInfo.status === "Uploading"),
                       }));
-                      documentsRef.current = setGroupFiles(
+                      const documents = setGroupFiles(
                         documentsRef.current,
                         group,
                         files.filter(({ statusInfo }) => statusInfo.status !== "Uploading"),
                       );
-                      onDocumentsChange(documentsRef.current);
+
+                      if (!isSameDocuments(documents, documentsRef.current)) {
+                        documentsRef.current = documents;
+                        onDocumentsChange(documents);
+                      }
                     }}
                   />
                 )}
