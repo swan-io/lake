@@ -182,14 +182,21 @@ describe("validateIndividualTaxNumber", () => {
   describe("FIN (Finland)", () => {
     const validator = validateIndividualTaxNumber("FIN");
 
-    test("accepts valid 11-character tax numbers", () => {
-      expect(validator("12345678901")).toBeUndefined();
-      expect(validator("A234567890B")).toBeUndefined();
+    test("accepts personal identity codes with their separator", () => {
+      expect(validator("131052-308T")).toBeUndefined();
+      expect(validator("131052+308T")).toBeUndefined();
+      expect(validator("131052A308T")).toBeUndefined();
+      expect(validator("010594Y9032")).toBeUndefined();
+      expect(validator("131052-308t")).toBeUndefined();
     });
 
     test("rejects invalid formats", () => {
-      expect(validator("1234567890")).toBeDefined(); // 10 characters
-      expect(validator("123456789012")).toBeDefined(); // 12 characters
+      expect(validator("131052308T")).toBeDefined();
+      expect(validator("12345678901")).toBeDefined();
+      expect(validator("131052G308T")).toBeDefined();
+      expect(validator("131052-308G")).toBeDefined();
+      expect(validator("131052-3089T")).toBeDefined();
+      expect(validator("3368725-9")).toBeDefined();
     });
   });
 
