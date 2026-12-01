@@ -5,6 +5,7 @@ export const toFormValues = ({
   transactions,
   fraudDetails,
   fraudCardDetails,
+  fraudTransferDetails,
   victimAccountMembershipId,
   externalReference,
 }: Pick<
@@ -12,6 +13,7 @@ export const toFormValues = ({
   | "transactions"
   | "fraudDetails"
   | "fraudCardDetails"
+  | "fraudTransferDetails"
   | "victimAccountMembershipId"
   | "externalReference"
 >): FraudReportFormValues => ({
@@ -28,5 +30,6 @@ export const toFormValues = ({
   isLostOrStolen: fraudCardDetails?.isLostOrStolen ?? undefined,
   lostOrStolenNoticedAt: fraudCardDetails?.lostOrStolenNoticedAt ?? undefined,
   hasContactedMerchant: fraudCardDetails?.hasContactedMerchant ?? undefined,
+  hasContactedBankOrBeneficiary: fraudTransferDetails?.hasContactedBankOrBeneficiary ?? undefined,
   externalReference: externalReference ?? undefined,
 });

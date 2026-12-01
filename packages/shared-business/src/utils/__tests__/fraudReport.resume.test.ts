@@ -52,8 +52,11 @@ describe("getResumeStep", () => {
     ).toBe("Card");
   });
 
-  test("skips the transfer sub-step, which has no answer to give", () => {
+  test("skips the transfer sub-step, answered or not", () => {
     expect(getResumeStep({ transactions: [transfer], ...incident })).toBe("Documents");
+    expect(
+      getResumeStep({ transactions: [transfer], ...incident, hasContactedBankOrBeneficiary: true }),
+    ).toBe("Documents");
   });
 
   test.each<{ name: string; values: Partial<FraudReportFormValues> }>([

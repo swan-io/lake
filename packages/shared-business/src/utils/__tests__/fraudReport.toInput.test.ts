@@ -360,11 +360,25 @@ describe("toDraftInput", () => {
     });
   });
 
-  test("never sends transfer details", () => {
+  test("leaves the transfer details out until they are answered", () => {
     expect(toDraftInput({ ...filled, transactions: [transfer1] })).not.toHaveProperty(
       "fraudTransferDetails",
     );
     expect(toDraftInput({ ...filled, transactions: [transfer1, card1] })).not.toHaveProperty(
+      "fraudTransferDetails",
+    );
+  });
+
+  test("sends the transfer details once answered, only on a case with transfers", () => {
+    const answered = { ...filled, hasContactedBankOrBeneficiary: true };
+
+    expect(toDraftInput({ ...answered, transactions: [transfer1] }).fraudTransferDetails).toEqual({
+      hasContactedBankOrBeneficiary: true,
+    });
+    expect(
+      toDraftInput({ ...answered, transactions: [transfer1, card1] }).fraudTransferDetails,
+    ).toEqual({ hasContactedBankOrBeneficiary: true });
+    expect(toDraftInput({ ...answered, transactions: [card1] })).not.toHaveProperty(
       "fraudTransferDetails",
     );
   });
@@ -469,6 +483,12 @@ describe("toUpdateInput", () => {
   const savedCase = { id: "case-1" };
   const disputeCaseId = savedCase.id;
 
+  const cardGroups = { fraudCardDetails: expect.any(Object) };
+  const mixedGroups = {
+    ...cardGroups,
+    fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
+  };
+
   test("sends the card details and no victim on a card-only case", () => {
     expect(
       toUpdateInput({
@@ -496,6 +516,7 @@ describe("toUpdateInput", () => {
       disputeCaseId,
       transactionIds: ["transfer-1"],
       fraudDetails,
+      fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
       victimAccountMembershipId: "member-1",
       externalReference: "REF-42",
     });
@@ -513,16 +534,36 @@ describe("toUpdateInput", () => {
       transactionIds: ["transfer-1", "card-1"],
       fraudDetails,
       fraudCardDetails,
+      fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
       externalReference: "REF-42",
     });
   });
 
-  test("never sends transfer details", () => {
+  test("sends the transfer details from the form on a case with transfers", () => {
+    const values = { ...filled, hasContactedBankOrBeneficiary: true };
+
     expect(
       toUpdateInput({
         disputeCaseId: savedCase.id,
-        values: { ...filled, transactions: [transfer1] },
-        savedTransactionIds: [],
+        values: { ...values, transactions: [transfer1] },
+        savedTransactionIds: ["transfer-1"],
+      }).fraudTransferDetails,
+    ).toStrictEqual({ hasContactedBankOrBeneficiary: true });
+    expect(
+      toUpdateInput({
+        disputeCaseId: savedCase.id,
+        values: { ...values, transactions: [transfer1, card1] },
+        savedTransactionIds: ["transfer-1", "card-1"],
+      }).fraudTransferDetails,
+    ).toStrictEqual({ hasContactedBankOrBeneficiary: true });
+  });
+
+  test("never sends transfer details on a card-only case", () => {
+    expect(
+      toUpdateInput({
+        disputeCaseId: savedCase.id,
+        values: { ...filled, hasContactedBankOrBeneficiary: true, transactions: [card1] },
+        savedTransactionIds: ["card-1"],
       }),
     ).not.toHaveProperty("fraudTransferDetails");
   });
@@ -553,32 +594,36 @@ describe("toUpdateInput", () => {
       disputeCaseId,
       fraudDetails: expect.any(Object),
       fraudCardDetails: expect.any(Object),
+      fraudTransferDetails: expect.any(Object),
     });
   });
 
   test.each([
-    ["a transaction was added", [card1, card2], ["card-1"]],
-    ["a transaction was removed", [card1], ["card-1", "card-2"]],
-    ["a transaction was swapped", [card1, transfer1], ["card-1", "card-2"]],
-    ["a transaction is there twice", [card1, card1], ["card-1", "card-2"]],
-  ])("sends the whole selection when %s", (_, transactions, savedTransactionIds) => {
+    ["a transaction was added", [card1, card2], ["card-1"], cardGroups],
+    ["a transaction was removed", [card1], ["card-1", "card-2"], cardGroups],
+    ["a transaction was swapped", [card1, transfer1], ["card-1", "card-2"], mixedGroups],
+    ["a transaction is there twice", [card1, card1], ["card-1", "card-2"], cardGroups],
+  ])("sends the whole selection when %s", (_, transactions, savedTransactionIds, groups) => {
     expect(
       toUpdateInput({ disputeCaseId: savedCase.id, values: { transactions }, savedTransactionIds }),
     ).toStrictEqual({
       disputeCaseId,
       transactionIds: transactions.map(({ id }) => id),
-      fraudCardDetails: expect.any(Object),
+      ...groups,
     });
   });
 
-  test("leaves every group out when nothing is filled", () => {
+  test("sends the transfer details even when empty, so removed answers are cleared", () => {
     expect(
       toUpdateInput({
         disputeCaseId: savedCase.id,
         values: { transactions: [transfer1] },
         savedTransactionIds: ["transfer-1"],
       }),
-    ).toStrictEqual({ disputeCaseId });
+    ).toStrictEqual({
+      disputeCaseId,
+      fraudTransferDetails: { hasContactedBankOrBeneficiary: null },
+    });
   });
 
   test("sends the card details even when empty, so removed answers are cleared", () => {
@@ -602,10 +647,18 @@ describe("toUpdateInput", () => {
     expect(
       toUpdateInput({
         disputeCaseId: savedCase.id,
-        values: { externalReference: "", transactions: [transfer1] },
-        savedTransactionIds: ["transfer-1"],
+        values: { externalReference: "", transactions: [card1] },
+        savedTransactionIds: ["card-1"],
       }),
-    ).toStrictEqual({ disputeCaseId, externalReference: null });
+    ).toStrictEqual({
+      disputeCaseId,
+      fraudCardDetails: {
+        isLostOrStolen: null,
+        lostOrStolenNoticedAt: null,
+        hasContactedMerchant: null,
+      },
+      externalReference: null,
+    });
   });
 
   test("keeps the stored external reference when the form has none", () => {
@@ -753,6 +806,50 @@ describe("inputs sent to the API", () => {
     );
 
     expect(updated.fraudCardDetails?.hasContactedMerchant).toBeNull();
+  });
+
+  test("a transfer answer is accepted and stored, and not sent once only cards are left", async () => {
+    const api = createApi();
+    const values = { ...filled, hasContactedBankOrBeneficiary: true };
+    const savedCase = getCase(
+      await api.draft(toDraftInput({ ...values, transactions: [transfer1, card1] })),
+    );
+
+    expect(savedCase.fraudTransferDetails).toStrictEqual({ hasContactedBankOrBeneficiary: true });
+
+    const updated = getCase(
+      await api.update(
+        toUpdateInput({
+          disputeCaseId: savedCase.id,
+          values: { ...values, transactions: [card1] },
+          savedTransactionIds: ["transfer-1", "card-1"],
+        }),
+      ),
+    );
+
+    expect(updated.fraudTransferDetails).toBeNull();
+  });
+
+  test("an update clears a transfer action the user removed", async () => {
+    const api = createApi();
+    const savedCase = getCase(
+      await api.draft({
+        transactionIds: ["transfer-1"],
+        fraudTransferDetails: { hasContactedBankOrBeneficiary: true },
+      }),
+    );
+
+    const updated = getCase(
+      await api.update(
+        toUpdateInput({
+          disputeCaseId: savedCase.id,
+          values: { ...toFormValues(savedCase), hasContactedBankOrBeneficiary: undefined },
+          savedTransactionIds: ["transfer-1"],
+        }),
+      ),
+    );
+
+    expect(updated.fraudTransferDetails?.hasContactedBankOrBeneficiary).toBeNull();
   });
 
   test("an update keeps the details another client stored on a resumed draft", async () => {
