@@ -567,6 +567,7 @@ describe("birth date rules", () => {
 
     test("leaves an empty value to the required validator", () => {
       expect(validateAdultBirthdateString(undefined)).toBeUndefined();
+      expect(validateAdultBirthdateString("")).toBeUndefined();
     });
   });
 });

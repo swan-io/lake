@@ -1,4 +1,4 @@
-import { isNotNullish, isNullish } from "@swan-io/lake/src/utils/nullish";
+import { isNotNullishOrEmpty, isNullish } from "@swan-io/lake/src/utils/nullish";
 import { Validator } from "@swan-io/use-form";
 import dayjs from "dayjs";
 import { isValid as isValidIban } from "iban";
@@ -296,7 +296,7 @@ export const validateAdultBirthdate = (value: ExtractedDate | undefined) =>
   getBirthdateError(value, true);
 
 export const validateAdultBirthdateString = (value: string | undefined) =>
-  isNotNullish(value) ? validateAdultBirthdate(extractDate(value)) : undefined;
+  isNotNullishOrEmpty(value) ? validateAdultBirthdate(extractDate(value)) : undefined;
 
 /*
  * Translation helpers for tax validation
