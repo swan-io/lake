@@ -114,7 +114,7 @@ export const RemoveAction: StoryObj<typeof TransferDetailsStep> = {
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByText("Bank or recipient")).toBeVisible();
 
-    await userEvent.click(canvas.getAllByRole("button", { name: "dismiss" })[0] as HTMLElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Remove Bank or recipient" }));
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
