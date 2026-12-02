@@ -1,0 +1,66 @@
+import { getSharedInformationChoice } from "./fraudster";
+import { getDetailsSteps } from "./stepper";
+import { type FraudReportFormValues, toFilled, toFilledList } from "./toInput";
+
+export type FraudReportReviewField =
+  | "reportedReason"
+  | "reportedTypology"
+  | "discoveredAt"
+  | "fraudsterChannels"
+  | "sharedInformation"
+  | "isLostOrStolen"
+  | "lostOrStolenNoticedAt"
+  | "sharedAnswer"
+  | "informedParties";
+
+export type FraudReportInformedParty = "Merchant" | "BankOrBeneficiary" | "Police";
+
+export const getInformedParties = (values: FraudReportFormValues): FraudReportInformedParty[] => {
+  const steps = getDetailsSteps(values);
+  const hasCard = steps.includes("Card");
+  const hasTransfer = steps.includes("Transfer");
+
+  return [
+    ...(hasCard && values.hasContactedMerchant === true ? ["Merchant" as const] : []),
+    ...(hasTransfer && values.hasContactedBankOrBeneficiary === true
+      ? ["BankOrBeneficiary" as const]
+      : []),
+    ...((hasCard || hasTransfer) && values.hasFiledPoliceComplaint === true
+      ? ["Police" as const]
+      : []),
+  ];
+};
+
+export const getReviewFields = (values: FraudReportFormValues): FraudReportReviewField[] => {
+  const steps = getDetailsSteps(values);
+  const hasCard = steps.includes("Card");
+  const hasFraudster = steps.includes("Fraudster");
+  const shared = getSharedInformationChoice(values.sharedInformationWithFraudster);
+
+  const shown: Record<FraudReportReviewField, boolean> = {
+    reportedReason: values.reportedReason !== undefined,
+    reportedTypology: values.reportedTypology !== undefined,
+    discoveredAt: toFilled(values.discoveredAt).isSome(),
+    fraudsterChannels: hasFraudster && toFilledList(values.fraudsterChannels).isSome(),
+    sharedInformation: hasFraudster && shared.items.length > 0,
+    isLostOrStolen: hasCard && values.isLostOrStolen !== undefined,
+    lostOrStolenNoticedAt:
+      hasCard && values.isLostOrStolen === true && toFilled(values.lostOrStolenNoticedAt).isSome(),
+    sharedAnswer: hasFraudster && shared.answer !== undefined,
+    informedParties: getInformedParties(values).length > 0,
+  };
+
+  const order: FraudReportReviewField[] = [
+    "reportedReason",
+    "reportedTypology",
+    "discoveredAt",
+    "fraudsterChannels",
+    "sharedInformation",
+    "isLostOrStolen",
+    "lostOrStolenNoticedAt",
+    "sharedAnswer",
+    "informedParties",
+  ];
+
+  return order.filter(field => shown[field]);
+};
