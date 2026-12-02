@@ -553,6 +553,31 @@ describe("rejections", () => {
       rejection: { __typename: "DisputeCaseTransactionsNotReportableRejection" },
     },
     {
+      name: "a transaction is outside its reporting window",
+      transactions: [
+        {
+          id: "card-1",
+          accountId: "account-1",
+          type: "CardOutDebit",
+          cardholderAccountMembershipId: "member-1",
+        },
+        {
+          id: "transfer-1",
+          accountId: "account-1",
+          type: "SepaCreditTransferOut",
+          reportingWindowEndsAt: "2020-01-01T00:00:00.000Z",
+        },
+      ],
+      selection: [card, transfer],
+      fixedSelection: [card],
+      rejection: {
+        __typename: "DisputeCaseTransactionsOutsideReportingWindowRejection",
+        transactions: [
+          { transactionId: "transfer-1", reportingWindowEndedAt: "2020-01-01T00:00:00.000Z" },
+        ],
+      },
+    },
+    {
       name: "the transactions belong to several accounts",
       transactions: [
         ...seededTransactions(),

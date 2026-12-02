@@ -122,7 +122,10 @@ export const getRejectionStep = (
     )
     .with(
       {
-        __typename: "DisputeCaseTransactionsAlreadyReportedRejection",
+        __typename: P.union(
+          "DisputeCaseTransactionsAlreadyReportedRejection",
+          "DisputeCaseTransactionsOutsideReportingWindowRejection",
+        ),
         transactions: P.when(transactions => canRemoveFromSelection(transactions, context)),
       },
       () => "Transactions",
