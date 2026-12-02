@@ -1,19 +1,11 @@
 import { Array, Dict, Option } from "@bloodyowl/boxed";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Pressable,
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextStyle,
-  View,
-  ViewStyle,
-} from "react-native";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { StyleProp, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from "react-native";
+import { t } from "../../../shared-business/src/utils/i18n";
 import { backgroundColor, ColorVariants, colors, radii, shadows, texts } from "../constants/design";
 import { useBoolean } from "../hooks/useBoolean";
-import { getLabelId } from "../utils/a11y";
-import { groupBy } from "../utils/array";
+import { getFocusableElements, getLabelId } from "../utils/a11y";
+import { first, groupBy, last } from "../utils/array";
 import { isNotNullish, isNotNullishOrEmpty } from "../utils/nullish";
 import { safeSplitAround } from "../utils/string";
 import { Box } from "./Box";
@@ -21,7 +13,7 @@ import { FlatList } from "./FlatList";
 import { Icon } from "./Icon";
 import { InputError } from "./InputError";
 import { Popover } from "./Popover";
-import { PressableText } from "./Pressable";
+import { Pressable, PressableText } from "./Pressable";
 import { SectionList } from "./SectionList";
 import { Space } from "./Space";
 import { Tag } from "./Tag";
@@ -41,6 +33,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     transitionDuration: "150ms",
     transitionProperty: "border-color, box-shadow",
+    userSelect: "none",
   },
   errored: {
     borderColor: colors.negative[500],
@@ -68,6 +61,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     top: 0,
     right: 20,
+    zIndex: 1,
+  },
+  trigger: {
+    cursor: "inherit",
+    outlineStyle: "none",
   },
   placeholder: {
     ...texts.regular,
@@ -79,9 +77,11 @@ const styles = StyleSheet.create({
     maxHeight: ITEM_ELEMENT_HEIGHT * NB_SUGGESTION_DISPLAYED,
     minHeight: 224,
   },
-  filterContainer: {
+  options: {
     flexGrow: 1,
     flexShrink: 1,
+  },
+  filterContainer: {
     margin: 16,
   },
   filterInput: {
@@ -190,9 +190,21 @@ export const MultiSelect = <Value,>({
   const [filterFocused, setFilterFocused] = useBoolean(false);
 
   const shouldScrollToBottomRef = useRef(false);
+  const focusRestoreRef = useRef<{ index: number; skipGroupHeaders: boolean } | null>(null);
+  const reopenedRef = useRef(false);
   const selectedTagListRef = useRef<View & Element>(null);
   const inputRef = useRef<View>(null);
+  const triggerRef = useRef<View & HTMLElement>(null);
+  const listRef = useRef<View & HTMLElement>(null);
   const [visible, { on: open, off: close }] = useBoolean(false);
+  const [triggerFocused, setTriggerFocused] = useBoolean(false);
+  const visibleRef = useRef(visible);
+
+  useLayoutEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
+
+  const focusTrigger = () => triggerRef.current?.focus({ preventScroll: true });
 
   const tint50 = colors[color][50];
   const tint100 = colors[color][100];
@@ -200,8 +212,15 @@ export const MultiSelect = <Value,>({
   useEffect(() => {
     if (!visible) {
       setFilter("");
+    } else if (reopenedRef.current && listRef.current != null) {
+      first(getFocusableElements(listRef.current))?.focus();
     }
   }, [visible]);
+
+  const openList = () => {
+    reopenedRef.current = listRef.current != null;
+    open();
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies(values): rerun effect only when values change
   useEffect(() => {
@@ -210,24 +229,54 @@ export const MultiSelect = <Value,>({
       selectedTagListRef.current?.scrollTo({ top });
     }
 
+    const list = listRef.current;
+    const restore = focusRestoreRef.current;
+
+    if (
+      list != null &&
+      restore != null &&
+      visibleRef.current &&
+      !list.contains(document.activeElement)
+    ) {
+      const elements = getFocusableElements(list);
+      const next = elements
+        .slice(restore.index)
+        .find(element => !restore.skipGroupHeaders || element.dataset.groupHeader == null);
+
+      (next ?? last(elements))?.focus();
+    }
+
     shouldScrollToBottomRef.current = false;
+    focusRestoreRef.current = null;
   }, [values]);
+
+  const rememberFocusedIndex = ({ skipGroupHeaders }: { skipGroupHeaders: boolean }) => {
+    const list = listRef.current;
+    const index =
+      list != null ? getFocusableElements(list).indexOf(document.activeElement as HTMLElement) : -1;
+
+    focusRestoreRef.current = index >= 0 ? { index, skipGroupHeaders } : null;
+  };
 
   const handleSelectItem = (item: MultiSelectItem<Value>) => {
     shouldScrollToBottomRef.current = true;
+    rememberFocusedIndex({ skipGroupHeaders: true });
     onValueChange([...values, item.value]);
   };
 
   const handleRemoveItem = (item: MultiSelectItem<Value>) => {
+    focusTrigger();
     onValueChange(values.filter(index => index !== item.value));
   };
 
   const handleClearAll = () => {
+    focusTrigger();
     onValueChange([]);
   };
 
   const handleSelectGroup = (groupItems: readonly MultiSelectItem<Value>[]) => {
     shouldScrollToBottomRef.current = true;
+    rememberFocusedIndex({ skipGroupHeaders: false });
     const items = groupItems.map(item => item.value);
     const newValue = [...new Set([...values, ...items])];
     onValueChange(newValue);
@@ -264,68 +313,66 @@ export const MultiSelect = <Value,>({
     );
   }, [filteredItems]);
 
-  const ListHeaderComponent = useMemo(
-    () => (
-      <Box direction="row" alignItems="center" style={styles.filterContainer}>
-        <TextInput
-          autoComplete="off"
-          inputMode="search"
-          multiline={false}
-          rows={1}
-          onChangeText={filterValue => setFilter(filterValue)}
-          placeholder={filterPlaceholder}
-          value={filter}
-          onFocus={setFilterFocused.on}
-          onBlur={setFilterFocused.off}
-          style={[styles.filterInput, filterFocused && styles.filterFocused]}
-        />
-
-        <Icon
-          name="search-filled"
-          color={colors[color].primary}
-          size={20}
-          style={styles.searchIcon}
-        />
-      </Box>
-    ),
-    [filter, filterFocused, setFilterFocused, filterPlaceholder, color],
-  );
-
-  const ListEmptyComponent = useMemo(
-    () => (
-      <Box justifyContent="center" alignItems="center" style={styles.emptyList}>
-        <Icon name="clipboard-search-regular" size={24} color={colors.gray.primary} />
-
-        {isNotNullishOrEmpty(emptyResultText) && (
-          <>
-            <Space height={8} />
-            <Text style={styles.emptyListText}>{emptyResultText}</Text>
-          </>
-        )}
-      </Box>
-    ),
-    [emptyResultText],
-  );
+  const labelledBy = id != null ? getLabelId(id) : undefined;
+  const label = isNotNullishOrEmpty(placeholder) ? placeholder : undefined;
 
   return (
     <View style={style}>
       <Pressable
-        id={id}
         ref={inputRef}
-        aria-labelledby={id != null ? `${getLabelId(id)} ${id}` : undefined}
-        role="button"
-        aria-haspopup="listbox"
-        aria-expanded={visible}
+        tabIndex={-1}
         disabled={disabled}
-        onPress={open}
+        onPress={openList}
         style={({ hovered, focused }) => [
           styles.base,
           hovered && styles.hovered,
-          (focused || visible) && styles.focused,
+          ((focused && !disabled) || triggerFocused || visible) && styles.focused,
           disabled && styles.disabled,
           isNotNullish(error) && styles.errored,
         ]}
       >
+        <Box direction="rowReverse" alignItems="center" style={styles.actions}>
+          <Pressable
+            id={id}
+            ref={triggerRef}
+            role="button"
+            aria-labelledby={labelledBy}
+            aria-label={label ?? t("common.open")}
+            aria-haspopup="listbox"
+            aria-expanded={visible}
+            disabled={disabled}
+            onPress={openList}
+            onKeyDown={event => {
+              if (event.nativeEvent.repeat && ["Enter", " "].includes(event.nativeEvent.key)) {
+                event.preventDefault();
+              }
+            }}
+            onFocus={setTriggerFocused.on}
+            onBlur={setTriggerFocused.off}
+            style={styles.trigger}
+          >
+            <Icon
+              color={colors.gray.primary}
+              name={visible ? "chevron-up-filled" : "chevron-down-filled"}
+              size={20}
+            />
+          </Pressable>
+
+          {selectedTags.length >= 1 && !disabled && (
+            <>
+              <Space width={8} />
+
+              <Pressable
+                role="button"
+                aria-label={t("common.clearSelection")}
+                onPress={handleClearAll}
+              >
+                <Icon name="dismiss-filled" color={colors.gray.primary} size={15} />
+              </Pressable>
+            </>
+          )}
+        </Box>
+
         <Box ref={selectedTagListRef} alignItems="center" direction="row" style={styles.tagsList}>
           {selectedTags.length > 0 ? (
             selectedTags.map(item => (
@@ -333,6 +380,7 @@ export const MultiSelect = <Value,>({
                 key={String(item.value)}
                 color={color}
                 onPressRemove={disabled ? undefined : () => handleRemoveItem(item)}
+                removeAriaLabel={t("common.removeItem", { item: item.label })}
                 style={styles.tag}
               >
                 {item.label}
@@ -344,88 +392,150 @@ export const MultiSelect = <Value,>({
             </Text>
           ) : null}
         </Box>
-
-        <Box direction="row" alignItems="center" style={styles.actions}>
-          {selectedTags.length >= 1 && !disabled && (
-            <>
-              <Pressable role="button" onPress={handleClearAll}>
-                <Icon name="dismiss-filled" color={colors.gray.primary} size={15} />
-              </Pressable>
-
-              <Space width={8} />
-            </>
-          )}
-
-          <Icon
-            color={colors.gray.primary}
-            name={visible ? "chevron-up-filled" : "chevron-down-filled"}
-            size={20}
-          />
-        </Box>
       </Pressable>
 
       <Popover
-        role="listbox"
+        role="group"
         matchReferenceWidth={true}
-        onDismiss={close}
+        onDismiss={() => {
+          close();
+          focusTrigger();
+        }}
         referenceRef={inputRef}
-        returnFocus={true}
+        returnFocus={false}
         visible={visible}
       >
-        <View style={styles.list}>
-          {enableGroups ? (
-            <SectionList
-              role="listbox"
-              aria-multiselectable={true}
-              keyExtractor={(item, index) => `group-field-${String(item.value)}-${index}`}
-              ListHeaderComponent={ListHeaderComponent}
-              ListEmptyComponent={ListEmptyComponent}
-              ListFooterComponent={<Space height={16} />}
-              sections={sections}
-              renderSectionHeader={({ title, data }) => (
-                <Pressable
-                  role="listitem"
-                  onPress={() => handleSelectGroup(data)}
-                  style={({ hovered, pressed, focused }) => [
-                    styles.groupTitleBase,
-                    (hovered || focused) && { backgroundColor: tint50 },
-                    pressed && { backgroundColor: tint100 },
-                  ]}
-                >
-                  <Text numberOfLines={1} style={styles.groupTitle}>
-                    {title}
-                  </Text>
+        <View
+          ref={listRef}
+          style={styles.list}
+          onKeyDownCapture={event => {
+            const { key, altKey, ctrlKey, metaKey, shiftKey } = event.nativeEvent;
+            const target = event.target as unknown as HTMLElement;
+            const isArrow = key === "ArrowDown" || key === "ArrowUp";
 
-                  {isNotNullish(renderTagGroup) && <Tag color={color}>{renderTagGroup(data)}</Tag>}
-                </Pressable>
-              )}
-              renderItem={({ item }) => (
-                <LineItem
-                  color={color}
-                  filter={filter}
-                  item={item}
-                  handleSelectItem={handleSelectItem}
-                  style={styles.lineInGroup}
+            if (isArrow && !altKey && !ctrlKey && !metaKey && !shiftKey) {
+              const elements = getFocusableElements(event.currentTarget as unknown as HTMLElement);
+              const index = elements.indexOf(target);
+
+              if (index !== -1) {
+                event.preventDefault();
+                elements[index + (key === "ArrowDown" ? 1 : -1)]?.focus();
+              }
+            }
+
+            if (key === " " && target.getAttribute("role") === "option") {
+              event.preventDefault();
+
+              if (!event.nativeEvent.repeat) {
+                target.click();
+              }
+            }
+          }}
+        >
+          <Box direction="row" alignItems="center" style={styles.filterContainer}>
+            <TextInput
+              autoComplete="off"
+              inputMode="search"
+              multiline={false}
+              rows={1}
+              onChangeText={filterValue => setFilter(filterValue)}
+              aria-label={
+                isNotNullishOrEmpty(filterPlaceholder) ? filterPlaceholder : t("common.search")
+              }
+              placeholder={filterPlaceholder}
+              value={filter}
+              blurOnSubmit={false}
+              onFocus={() => (visibleRef.current ? setFilterFocused.on() : focusTrigger())}
+              onBlur={setFilterFocused.off}
+              style={[styles.filterInput, filterFocused && styles.filterFocused]}
+            />
+
+            <Icon
+              name="search-filled"
+              color={colors[color].primary}
+              size={20}
+              style={styles.searchIcon}
+            />
+          </Box>
+
+          <View role="status">
+            {filteredItems.length === 0 && (
+              <Box justifyContent="center" alignItems="center" style={styles.emptyList}>
+                {isNotNullishOrEmpty(emptyResultText) ? (
+                  <>
+                    <Icon name="clipboard-search-regular" size={24} color={colors.gray.primary} />
+                    <Space height={8} />
+                    <Text style={styles.emptyListText}>{emptyResultText}</Text>
+                  </>
+                ) : (
+                  <View role="img" aria-label={t("common.noResult")}>
+                    <Icon name="clipboard-search-regular" size={24} color={colors.gray.primary} />
+                  </View>
+                )}
+              </Box>
+            )}
+          </View>
+
+          {filteredItems.length > 0 && (
+            <View
+              role="listbox"
+              aria-labelledby={labelledBy}
+              aria-label={label ?? t("common.options")}
+              aria-multiselectable={true}
+              style={styles.options}
+            >
+              {enableGroups ? (
+                <SectionList
+                  keyExtractor={(item, index) => `group-field-${String(item.value)}-${index}`}
+                  ListFooterComponent={<Space height={16} />}
+                  sections={sections}
+                  renderSectionHeader={({ title, data }) => (
+                    <Pressable
+                      role="option"
+                      aria-selected={false}
+                      data-group-header="true"
+                      onPress={() => handleSelectGroup(data)}
+                      style={({ hovered, pressed, focused }) => [
+                        styles.groupTitleBase,
+                        (hovered || focused) && { backgroundColor: tint50 },
+                        pressed && { backgroundColor: tint100 },
+                      ]}
+                    >
+                      <Text numberOfLines={1} style={styles.groupTitle}>
+                        {title}
+                      </Text>
+
+                      {isNotNullish(renderTagGroup) && (
+                        <Tag color={color}>{renderTagGroup(data)}</Tag>
+                      )}
+                    </Pressable>
+                  )}
+                  renderItem={({ item }) => (
+                    <LineItem
+                      color={color}
+                      filter={filter}
+                      item={item}
+                      handleSelectItem={handleSelectItem}
+                      style={styles.lineInGroup}
+                    />
+                  )}
+                />
+              ) : (
+                <FlatList
+                  data={filteredItems}
+                  keyExtractor={item => `field-${String(item.value)}`}
+                  ListFooterComponent={<Space height={8} />}
+                  renderItem={({ item }) => (
+                    <LineItem
+                      color={color}
+                      filter={filter}
+                      item={item}
+                      handleSelectItem={handleSelectItem}
+                    />
+                  )}
                 />
               )}
-            />
-          ) : (
-            <FlatList
-              role="list"
-              data={filteredItems}
-              keyExtractor={item => `field-${String(item.value)}`}
-              ListHeaderComponent={ListHeaderComponent}
-              ListEmptyComponent={ListEmptyComponent}
-              ListFooterComponent={<Space height={8} />}
-              renderItem={({ item }) => (
-                <LineItem
-                  color={color}
-                  filter={filter}
-                  item={item}
-                  handleSelectItem={handleSelectItem}
-                />
-              )}
-            />
+            </View>
           )}
         </View>
       </Popover>
@@ -463,7 +573,8 @@ const LineItem = <Value,>({
 
   return (
     <PressableText
-      role="listitem"
+      role="option"
+      aria-selected={false}
       disabled={disabled}
       numberOfLines={1}
       onPress={() => handleSelectItem(item)}

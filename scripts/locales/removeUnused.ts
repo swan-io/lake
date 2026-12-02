@@ -74,7 +74,8 @@ const removeUnusedKeysInClient = (client: (typeof packages)[number]) => {
   const keys = Object.keys(englishTranslations);
 
   const codeSrc = path.resolve(__dirname, `../../packages/${client}/src`);
-  const filePaths = glob.sync(`${codeSrc}/**/*.{ts,tsx}`);
+  const lakeSrc = path.resolve(__dirname, "../../packages/lake/src");
+  const filePaths = glob.sync([`${codeSrc}/**/*.{ts,tsx}`, `${lakeSrc}/**/*.{ts,tsx}`]);
 
   let unusedKeys = [...keys].filter(
     key => !key.startsWith("error.network.") && !key.startsWith("rejection."),
