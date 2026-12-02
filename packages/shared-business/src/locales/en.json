@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Incident",
   "fraudReport.step.transactions": "Transactions",
   "fraudReport.step.victim": "Victim",
+  "fraudReport.submitted.description": "We've received your report. We'll review it and let you know whether you'll get a refund.\nIf we need more information, we'll contact you. For card payments, we'll send a declaration for the cardholder to sign.\nIf your card or account is still at risk, contact your banking service provider now.",
+  "fraudReport.submitted.title": "Report submitted",
   "fraudReport.transactions.amount": "Amount",
   "fraudReport.transactions.date": "Date",
   "fraudReport.transactions.description": "Select the transactions linked to the fraud you're reporting.",

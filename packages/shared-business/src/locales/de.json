@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Vorfall",
   "fraudReport.step.transactions": "Transaktionen",
   "fraudReport.step.victim": "Opfer",
+  "fraudReport.submitted.description": "Wir haben Ihre Meldung erhalten. Wir prüfen sie und teilen Ihnen mit, ob Sie eine Erstattung erhalten.\nWenn wir weitere Informationen benötigen, kontaktieren wir Sie. Bei Kartenzahlungen senden wir dem Karteninhaber eine Erklärung zur Unterschrift.\nWenn Ihre Karte oder Ihr Konto noch gefährdet ist, wenden Sie sich jetzt an Ihren Bankdienstleister.",
+  "fraudReport.submitted.title": "Meldung abgesendet",
   "fraudReport.transactions.amount": "Betrag",
   "fraudReport.transactions.date": "Datum",
   "fraudReport.transactions.description": "Wählen Sie die Transaktionen aus, die mit dem gemeldeten Betrug zusammenhängen.",

@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Tapaus",
   "fraudReport.step.transactions": "Tapahtumat",
   "fraudReport.step.victim": "Uhri",
+  "fraudReport.submitted.description": "Olemme vastaanottaneet ilmoituksesi. Käsittelemme sen ja kerromme, saatko hyvityksen.\nJos tarvitsemme lisätietoja, otamme sinuun yhteyttä. Korttimaksuista lähetämme kortinhaltijalle allekirjoitettavan selvityksen.\nJos korttisi tai tilisi on yhä vaarassa, ota heti yhteyttä pankkipalvelujesi tarjoajaan.",
+  "fraudReport.submitted.title": "Ilmoitus lähetetty",
   "fraudReport.transactions.amount": "Summa",
   "fraudReport.transactions.date": "Päivämäärä",
   "fraudReport.transactions.description": "Valitse petokseen liittyvät tapahtumat, joista ilmoitat.",
