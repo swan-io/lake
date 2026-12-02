@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Incidente",
   "fraudReport.step.transactions": "Transações",
   "fraudReport.step.victim": "Vítima",
+  "fraudReport.submitted.description": "Recebemos a sua comunicação. Vamos analisá-la e dir-lhe-emos se vai receber um reembolso.\nSe precisarmos de mais informações, entraremos em contacto consigo. Para pagamentos com cartão, enviaremos ao titular do cartão uma declaração para assinar.\nSe o seu cartão ou a sua conta ainda estiverem em risco, contacte já o seu prestador de serviços bancários.",
+  "fraudReport.submitted.title": "Comunicação enviada",
   "fraudReport.transactions.amount": "Montante",
   "fraudReport.transactions.date": "Data",
   "fraudReport.transactions.description": "Selecione as transações relacionadas com a fraude que está a comunicar.",

@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Incident",
   "fraudReport.step.transactions": "Transactions",
   "fraudReport.step.victim": "Victime",
+  "fraudReport.submitted.description": "Nous avons bien reçu votre signalement. Nous allons l'examiner et vous indiquer si vous obtiendrez un remboursement.\nSi nous avons besoin de plus d'informations, nous vous contacterons. Pour les paiements par carte, nous enverrons au titulaire de la carte une déclaration à signer.\nSi votre carte ou votre compte est toujours menacé, contactez dès maintenant votre prestataire de services bancaires.",
+  "fraudReport.submitted.title": "Signalement envoyé",
   "fraudReport.transactions.amount": "Montant",
   "fraudReport.transactions.date": "Date",
   "fraudReport.transactions.description": "Sélectionnez les transactions liées à la fraude que vous signalez.",

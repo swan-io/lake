@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Incidente",
   "fraudReport.step.transactions": "Transacciones",
   "fraudReport.step.victim": "Víctima",
+  "fraudReport.submitted.description": "Hemos recibido su notificación. La revisaremos y le diremos si recibirá un reembolso.\nSi necesitamos más información, nos pondremos en contacto con usted. Para los pagos con tarjeta, enviaremos al titular una declaración para que la firme.\nSi su tarjeta o su cuenta siguen en riesgo, póngase en contacto ahora con su proveedor de servicios bancarios.",
+  "fraudReport.submitted.title": "Notificación enviada",
   "fraudReport.transactions.amount": "Importe",
   "fraudReport.transactions.date": "Fecha",
   "fraudReport.transactions.description": "Seleccione las transacciones relacionadas con el fraude que notifica.",

@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Incident",
   "fraudReport.step.transactions": "Transacties",
   "fraudReport.step.victim": "Slachtoffer",
+  "fraudReport.submitted.description": "We hebben je melding ontvangen. We bekijken die en laten je weten of je een terugbetaling krijgt.\nAls we meer informatie nodig hebben, nemen we contact met je op. Voor kaartbetalingen sturen we de kaarthouder een verklaring om te ondertekenen.\nIs je kaart of rekening nog in gevaar? Neem dan nu contact op met je bankdienstverlener.",
+  "fraudReport.submitted.title": "Melding verstuurd",
   "fraudReport.transactions.amount": "Bedrag",
   "fraudReport.transactions.date": "Datum",
   "fraudReport.transactions.description": "Selecteer de transacties die horen bij de fraude die je meldt.",

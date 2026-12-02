@@ -249,6 +249,8 @@
   "fraudReport.step.incident": "Incidente",
   "fraudReport.step.transactions": "Transazioni",
   "fraudReport.step.victim": "Vittima",
+  "fraudReport.submitted.description": "Abbiamo ricevuto la sua segnalazione. La esamineremo e le faremo sapere se riceverà un rimborso.\nSe avremo bisogno di altre informazioni, la contatteremo. Per i pagamenti con carta, invieremo al titolare della carta una dichiarazione da firmare.\nSe la sua carta o il suo conto sono ancora a rischio, contatti subito il suo fornitore di servizi bancari.",
+  "fraudReport.submitted.title": "Segnalazione inviata",
   "fraudReport.transactions.amount": "Importo",
   "fraudReport.transactions.date": "Data",
   "fraudReport.transactions.description": "Selezioni le transazioni collegate alla frode che sta segnalando.",
