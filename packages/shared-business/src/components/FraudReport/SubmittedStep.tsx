@@ -4,7 +4,6 @@ import { LakeHeading } from "@swan-io/lake/src/components/LakeHeading";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
-import { colors } from "@swan-io/lake/src/constants/design";
 import { t } from "../../utils/i18n";
 import { useFraudReportSmallLayout } from "./FraudReportLayout";
 
@@ -17,7 +16,7 @@ export const SubmittedStep = () => {
         <BorderedIcon name="lake-check" color="positive" size={100} padding={16} />
         <Space height={24} />
 
-        <LakeHeading level={3} variant="h3" color={colors.gray[700]} align="center">
+        <LakeHeading level={3} variant="h3" align="center">
           {t("fraudReport.submitted.title")}
         </LakeHeading>
 
