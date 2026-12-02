@@ -16,6 +16,7 @@ import { StoryBlock, StoryPart } from "./_StoriesComponents";
 export default {
   title: "Fraud report/FraudReportVictimStep",
   component: VictimStep,
+  args: { canReportForOthers: true },
 } as Meta<typeof VictimStep>;
 
 const styles = StyleSheet.create({
@@ -41,16 +42,19 @@ const asOperator = Option.None<FraudReportAccountMembership>();
 
 const Step = ({
   currentAccountMembership,
+  canReportForOthers = true,
   victimAccountMembershipId,
   onNext = noop,
 }: {
   currentAccountMembership: Option<FraudReportAccountMembership>;
+  canReportForOthers?: boolean;
   victimAccountMembershipId?: string;
   onNext?: ComponentProps<typeof VictimStep>["onNext"];
 }) => (
   <FraudReportLayout activeStep="Victim" detailsSteps={[]}>
     <VictimStep
       currentAccountMembership={currentAccountMembership}
+      canReportForOthers={canReportForOthers}
       accountMemberships={accountMemberships}
       transactions={[]}
       values={{ victimAccountMembershipId }}
@@ -62,9 +66,11 @@ const Step = ({
 const InteractivePart = ({
   title,
   currentAccountMembership,
+  canReportForOthers,
 }: {
   title: string;
   currentAccountMembership: Option<FraudReportAccountMembership>;
+  canReportForOthers?: boolean;
 }) => {
   const [sent, setSent] = useState<string>();
 
@@ -72,6 +78,7 @@ const InteractivePart = ({
     <StoryPart title={title}>
       <Step
         currentAccountMembership={currentAccountMembership}
+        canReportForOthers={canReportForOthers}
         onNext={values => setSent(JSON.stringify(values))}
       />
       <Space height={16} />
@@ -84,6 +91,11 @@ export const Interactive = () => (
   <WithCurrentColor variant="live">
     <StoryBlock title="Victim step" description={["Who the fraud was committed against"]}>
       <InteractivePart title="Member" currentAccountMembership={asMember} />
+      <InteractivePart
+        title="Member who can only report for themselves"
+        currentAccountMembership={asMember}
+        canReportForOthers={false}
+      />
       <InteractivePart title="Operator" currentAccountMembership={asOperator} />
     </StoryBlock>
   </WithCurrentColor>
@@ -108,6 +120,10 @@ export const States = () => (
         <Step currentAccountMembership={asMember} victimAccountMembershipId="member-9" />
       </StoryPart>
 
+      <StoryPart title="Member who can only report for themselves">
+        <Step currentAccountMembership={asMember} canReportForOthers={false} />
+      </StoryPart>
+
       <StoryPart title="Operator, no member picked">
         <Step currentAccountMembership={asOperator} />
       </StoryPart>
@@ -122,6 +138,10 @@ export const States = () => (
 
       <StoryPart title="Member, reporting for another member, mobile" style={styles.mobile}>
         <Step currentAccountMembership={asMember} victimAccountMembershipId="member-2" />
+      </StoryPart>
+
+      <StoryPart title="Member who can only report for themselves, mobile" style={styles.mobile}>
+        <Step currentAccountMembership={asMember} canReportForOthers={false} />
       </StoryPart>
 
       <StoryPart title="Operator, a member picked, mobile" style={styles.mobile}>
@@ -158,9 +178,7 @@ const pickNicolas = async ({
   userEvent: { click: (element: Element) => Promise<void> };
 }) => {
   await userEvent.click(canvas.getByText("No"));
-  await userEvent.click(
-    await canvas.findByRole("button", { name: /For whom are you reporting for\?/ }),
-  );
+  await userEvent.click(await canvas.findByRole("button", { name: /Who are you reporting for\?/ }));
   await userEvent.click(within(document.body).getByRole("option", { name: /Nicolas Saison/ }));
 };
 
@@ -242,6 +260,11 @@ export const KeepVictim: StoryObj<typeof VictimStep> = {
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("heading", { name: "Choose who this report is for" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("Are you reporting for yourself?")).toBeVisible();
+
     await pickNicolas({ canvas, userEvent });
     await userEvent.click(canvas.getByText("Yes"));
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
@@ -263,7 +286,7 @@ export const SearchMembers: StoryObj<typeof VictimStep> = {
   render,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
-      await canvas.findByRole("button", { name: /For whom are you reporting for\?/ }),
+      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
     );
 
     const list = within(document.body);
@@ -283,5 +306,87 @@ export const SearchMembers: StoryObj<typeof VictimStep> = {
     await userEvent.type(list.getByPlaceholderText("Search for a member"), "+33698765432");
 
     await expect(await list.findByRole("option", { name: /Nicolas Saison/ })).toBeVisible();
+  },
+};
+
+const reportingForThemselvesOnly = {
+  currentAccountMembership: asMember,
+  canReportForOthers: false,
+  accountMemberships,
+};
+
+export const ReportForThemselvesOnly: StoryObj<typeof VictimStep> = {
+  args: { ...reportingForThemselvesOnly, transactions: [], values: {}, onNext: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("heading", { name: "Confirm who this report is for" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("You are reporting for")).toBeVisible();
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
+    await expect(
+      canvas.getByRole("img", { name: "You can only report for yourself." }),
+    ).toBeVisible();
+    await expect(canvas.queryByText("Are you reporting for yourself?")).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /Who are you reporting for\?/ })).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
+  },
+};
+
+export const ReportForThemselvesOnlyAfterAnotherVictim: StoryObj<typeof VictimStep> = {
+  args: {
+    ...reportingForThemselvesOnly,
+    transactions: [card],
+    values: { victimAccountMembershipId: "member-2" },
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    const modal = within(document.body);
+    await userEvent.click(await modal.findByRole("button", { name: "Cancel" }));
+
+    await waitFor(() =>
+      expect(modal.queryByRole("heading", { name: "Change the victim?" })).toBeNull(),
+    );
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
+    await expect(args.onNext).not.toHaveBeenCalled();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await modal.findByRole("button", { name: "Change victim" }));
+
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
+  },
+};
+
+export const OperatorWithoutTheRight: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asOperator,
+    canReportForOthers: false,
+    accountMemberships,
+    transactions: [],
+    values: {},
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("heading", { name: "Choose who this report is for" }),
+    ).toBeVisible();
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
+    );
+    await userEvent.click(within(document.body).getByRole("option", { name: /Nicolas Saison/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-2" });
   },
 };

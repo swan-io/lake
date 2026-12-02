@@ -62,10 +62,12 @@ export const getSelectedAccountMembershipId = ({
 export const getVictimAccountMembershipId = ({
   currentAccountMembership,
   accountMemberships,
+  canReportForOthers,
   choice,
 }: {
   currentAccountMembership: CurrentAccountMembership;
   accountMemberships: FraudReportAccountMembership[];
+  canReportForOthers: boolean;
   choice: VictimChoice;
 }): Option<string> => {
   const selectedId = getSelectedAccountMembershipId({
@@ -77,12 +79,14 @@ export const getVictimAccountMembershipId = ({
   return currentAccountMembership.match({
     None: () => selectedId,
     Some: current =>
-      choice.answer.flatMap(answer =>
-        match(answer)
-          .with("Myself", () => Option.Some(current.id))
-          .with("SomeoneElse", () => selectedId)
-          .exhaustive(),
-      ),
+      canReportForOthers
+        ? choice.answer.flatMap(answer =>
+            match(answer)
+              .with("Myself", () => Option.Some(current.id))
+              .with("SomeoneElse", () => selectedId)
+              .exhaustive(),
+          )
+        : Option.Some(current.id),
   });
 };
 
