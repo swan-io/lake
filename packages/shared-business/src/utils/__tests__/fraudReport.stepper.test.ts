@@ -112,4 +112,28 @@ describe("getFraudReportStepper", () => {
 
     expect(stepper.activeStepId).toBe(activeStep);
   });
+
+  test("marks only the last step in error on the rejected step", () => {
+    const stepper = getFraudReportStepper({
+      activeStep: "Rejected",
+      detailsSteps: ["Card"],
+      getLabel,
+    });
+
+    expect(stepper.activeStepId).toBe("Submitted");
+    expect(stepper.steps).toEqual([
+      { id: "Victim", label: "VICTIM" },
+      { id: "Transactions", label: "TRANSACTIONS" },
+      { id: "Incident", label: "INCIDENT" },
+      { label: "DETAILS", children: [{ id: "Card", label: "DETAILS" }] },
+      { id: "Documents", label: "DOCUMENTS" },
+      { id: "Submitted", label: "SUBMITTED", hasErrors: true },
+    ]);
+  });
+
+  test("keeps the last step out of error on the submitted step", () => {
+    const stepper = getFraudReportStepper({ activeStep: "Submitted", detailsSteps: [], getLabel });
+
+    expect(stepper.steps[5]).toEqual({ id: "Submitted", label: "SUBMITTED" });
+  });
 });

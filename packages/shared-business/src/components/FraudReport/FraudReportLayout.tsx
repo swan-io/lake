@@ -42,7 +42,7 @@ const getStepLabel = (step: FraudReportStepperStep) =>
     .exhaustive();
 
 type Props = {
-  activeStep: FraudReportLayoutStep;
+  activeStep: FraudReportLayoutStep | "Rejected";
   detailsSteps: readonly FraudReportDetailsStep[];
   children: ReactNode;
 };
