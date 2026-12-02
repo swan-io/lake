@@ -30,7 +30,8 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-let escapeListenerCount = 0;
+let lastTrapId = 0;
+const mountedTrapIds = new Set<number>();
 
 export const FocusTrap = ({
   ref,
@@ -52,14 +53,15 @@ export const FocusTrap = ({
     },
   }));
 
-  const [initialEscapeListenerCount] = useState(escapeListenerCount);
+  const [trapId] = useState(() => ++lastTrapId);
 
   useEffect(() => {
-    ++escapeListenerCount;
+    mountedTrapIds.add(trapId);
+
     return () => {
-      --escapeListenerCount;
+      mountedTrapIds.delete(trapId);
     };
-  });
+  }, [trapId]);
 
   // The reason we're listening to the capturing phase instead of the bubbling one is that React Native Web
   // uses a static preventDefault in its TextInput implementation, which we cannot control.
@@ -68,7 +70,7 @@ export const FocusTrap = ({
     ({ nativeEvent }: NativeSyntheticEvent<React.KeyboardEvent>) => {
       match(nativeEvent.key)
         .with("Escape", () => {
-          if (escapeListenerCount === initialEscapeListenerCount + 1) {
+          if (trapId === Math.max(...mountedTrapIds)) {
             onEscapeKey?.();
           }
         })
@@ -98,7 +100,7 @@ export const FocusTrap = ({
         })
         .otherwise(() => {});
     },
-    [focusLock, onEscapeKey, initialEscapeListenerCount],
+    [focusLock, onEscapeKey, trapId],
   );
 
   useEffect(() => {

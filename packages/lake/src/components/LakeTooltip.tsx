@@ -156,9 +156,20 @@ const Tooltip = memo(
         }
       };
 
+      const onActivate = (event: Event) => {
+        const activated =
+          event.type === "click" || (event instanceof KeyboardEvent && event.key === "Enter");
+
+        if (activated && node.contains(document.activeElement)) {
+          setVisible(true);
+        }
+      };
+
       if (togglableOnFocus) {
         node.addEventListener("focusin", onFocus);
         node.addEventListener("focusout", onBlur);
+        node.addEventListener("click", onActivate);
+        node.addEventListener("keydown", onActivate);
       }
 
       node.addEventListener("mousedown", onPress);
@@ -167,11 +178,35 @@ const Tooltip = memo(
         if (togglableOnFocus) {
           node.removeEventListener("focusin", onFocus);
           node.removeEventListener("focusout", onBlur);
+          node.removeEventListener("click", onActivate);
+          node.removeEventListener("keydown", onActivate);
         }
 
         node.removeEventListener("mousedown", onPress);
       };
     }, [referenceRef, togglableOnFocus, onHide]);
+
+    useEffect(() => {
+      const node = referenceRef.current;
+
+      if (!togglableOnFocus || !visible || disabled || !(node instanceof Element)) {
+        return;
+      }
+
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && node.contains(document.activeElement)) {
+          event.stopPropagation();
+          onHide?.();
+          setVisible(false);
+        }
+      };
+
+      document.addEventListener("keydown", onKeyDown, true);
+
+      return () => {
+        document.removeEventListener("keydown", onKeyDown, true);
+      };
+    }, [referenceRef, togglableOnFocus, visible, disabled, onHide]);
 
     useEffect(() => {
       return () => clearTimeout(timeoutRef.current);
