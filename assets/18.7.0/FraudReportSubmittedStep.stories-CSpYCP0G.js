@@ -1,0 +1,12 @@
+import{i as e}from"./preload-helper-CCSz8wUY.js";import{Bt as t,Et as n,J as r,g as i,h as a,i as o,m as s,o as c,p as l,r as u,s as d}from"./ScrollView-DZ95tUKi.js";import{n as f,t as p}from"./BorderedIcon-4lvXWj_E.js";import{a as m,s as h}from"./i18n-DWn_0ylk.js";import{n as g,t as _}from"./LakeHeading-BH-OxSen.js";import{i as v,t as y}from"./Tile-B7Q2ijI8.js";import{n as b,r as x,t as S}from"./_StoriesComponents-wIIvGpPf.js";import{i as C,n as w,r as T}from"./FraudReportLayout-14oQThdx.js";var E,D,O=e((()=>{f(),i(),g(),d(),o(),v(),m(),T(),E=r(),D=()=>(0,E.jsx)(y,{paddingVertical:C()?32:48,children:(0,E.jsxs)(a,{alignItems:`center`,children:[(0,E.jsx)(p,{name:`lake-check`,color:`positive`,size:100,padding:16}),(0,E.jsx)(u,{height:24}),(0,E.jsx)(_,{level:3,variant:`h3`,align:`center`,children:h(`fraudReport.submitted.title`)}),(0,E.jsx)(u,{height:4}),(0,E.jsx)(c,{align:`center`,variant:`smallRegular`,children:h(`fraudReport.submitted.description`)})]})}),D.__docgenInfo={description:``,methods:[],displayName:`SubmittedStep`}})),k,A,j,M,N,P;e((()=>{s(),n(),T(),O(),x(),k=r(),A={title:`Fraud report/FraudReportSubmittedStep`,component:D},j=t.create({mobile:{maxWidth:390}}),M=()=>(0,k.jsx)(w,{activeStep:`Submitted`,detailsSteps:[`Card`],children:(0,k.jsx)(D,{})}),N=()=>(0,k.jsx)(l,{variant:`live`,children:(0,k.jsxs)(S,{title:`Submitted step`,description:[`What the user sees once the report is sent`],children:[(0,k.jsx)(b,{title:`Desktop`,children:(0,k.jsx)(M,{})}),(0,k.jsx)(b,{title:`Mobile`,style:j.mobile,children:(0,k.jsx)(M,{})})]})}),N.__docgenInfo={description:``,methods:[],displayName:`States`},N.parameters={...N.parameters,docs:{...N.parameters?.docs,source:{originalSource:`() => <WithCurrentColor variant="live">
+    <StoryBlock title="Submitted step" description={["What the user sees once the report is sent"]}>
+      <StoryPart title="Desktop">
+        <Step />
+      </StoryPart>
+
+      <StoryPart title="Mobile" style={styles.mobile}>
+        <Step />
+      </StoryPart>
+    </StoryBlock>
+  </WithCurrentColor>`,...N.parameters?.docs?.source}}},P=[`States`]}))();export{N as States,P as __namedExportsOrder,A as default};
+//# sourceMappingURL=FraudReportSubmittedStep.stories-CSpYCP0G.js.map
