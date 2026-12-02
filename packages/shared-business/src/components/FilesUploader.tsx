@@ -3,6 +3,7 @@ import { Box } from "@swan-io/lake/src/components/Box";
 import { IconName } from "@swan-io/lake/src/components/Icon";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Fragment, Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { match } from "ts-pattern";
 import { Config, useFilesUploader } from "../hooks/useFilesUploader";
 import { SwanFile } from "../utils/SwanFile";
 import { FileInput } from "./FileInput";
@@ -45,7 +46,7 @@ export const FilesUploader = <UploadInput, UploadOutput, GenerateUploadError, Up
   showIds = false,
   ...config
 }: Props<UploadInput, UploadOutput, GenerateUploadError, UploadFileError>) => {
-  const { files, upload, remove, add } = useFilesUploader(config);
+  const { files, upload, remove, retry, add } = useFilesUploader(config);
 
   // Keep the `onChange` callback as a ref to avoid running the effect
   // every time the function updates
@@ -65,7 +66,7 @@ export const FilesUploader = <UploadInput, UploadOutput, GenerateUploadError, Up
     }
     const onChange = onChangeRef.current;
     if (onChange != null) {
-      onChange(files);
+      onChange(files.filter(file => file.statusInfo.status !== "UploadFailed"));
     }
   }, [files]);
 
@@ -98,14 +99,21 @@ export const FilesUploader = <UploadInput, UploadOutput, GenerateUploadError, Up
           <FileTile
             file={file}
             showId={showIds}
-            onRemove={
-              onRemoveFile != null && file.statusInfo.status === "Uploaded"
-                ? () =>
-                    onRemoveFile(file).tapOk(() => {
-                      remove(file.id);
-                    })
-                : undefined
-            }
+            onRetry={() => retry(file.id)}
+            onRemove={match(file.statusInfo.status)
+              .with("UploadFailed", () => () => {
+                remove(file.id);
+                return Future.value(Result.Ok<unknown, unknown>(undefined));
+              })
+              .with("Uploaded", () =>
+                onRemoveFile != null
+                  ? () =>
+                      onRemoveFile(file).tapOk(() => {
+                        remove(file.id);
+                      })
+                  : undefined,
+              )
+              .otherwise(() => undefined)}
           />
         </Fragment>
       ))}

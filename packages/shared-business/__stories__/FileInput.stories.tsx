@@ -1,7 +1,8 @@
-import { Meta } from "@storybook/react";
+import { Meta, StoryObj } from "@storybook/react";
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
+import { expect, userEvent, waitFor } from "storybook/test";
 import { FileInput } from "../src/components/FileInput";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
@@ -259,4 +260,54 @@ export const WithOneFile = ({ layout }: StoryArgs) => {
       </StoryPart>
     </StoryBlock>
   );
+};
+
+export const RejectedFile: StoryObj<typeof FileInput> = {
+  parameters: { a11y: { test: "off" } },
+  render: () => (
+    <StoryBlock title="Rejected file">
+      <StoryPart title="Too large, or of an unsupported type" style={styles.storyPart}>
+        <LakeLabel
+          label="Document"
+          render={id => (
+            <FileInput
+              id={id}
+              icon="document-regular"
+              layout="horizontal"
+              accept={ACCEPTED_FORMATS}
+              maxSize={20_000_000}
+              description="20MB max"
+            />
+          )}
+        />
+      </StoryPart>
+    </StoryBlock>
+  ),
+  play: async ({ canvas }) => {
+    const user = userEvent.setup({ applyAccept: false });
+    const input = canvas.getByLabelText("Document");
+
+    const largeFile = new File(["file"], "large.pdf", { type: "application/pdf" });
+    Object.defineProperty(largeFile, "size", { value: 20_000_001 });
+    await user.upload(input, largeFile);
+    await expect(
+      await canvas.findByText("This file is too large. Upload a file up to 20 MB."),
+    ).toBeVisible();
+    await expect(input).toHaveAccessibleDescription(
+      "This file is too large. Upload a file up to 20 MB.",
+    );
+    await expect(input).toBeInvalid();
+
+    await user.upload(input, new File(["file"], "notes.txt", { type: "text/plain" }));
+    await expect(
+      await canvas.findByText(
+        "This file type isn't supported. Upload a PDF, PNG, JPEG, or SVG file.",
+      ),
+    ).toBeVisible();
+
+    await user.upload(input, new File(["file"], "valid.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(canvas.queryByText(/This file type/)).toBeNull());
+    await expect(input).toBeValid();
+    await expect(canvas.getByText("20MB max")).toBeVisible();
+  },
 };

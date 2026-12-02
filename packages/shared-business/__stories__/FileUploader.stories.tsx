@@ -1,8 +1,10 @@
 import { Future, Result } from "@bloodyowl/boxed";
-import { Meta } from "@storybook/react";
+import { Meta, StoryObj } from "@storybook/react";
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
 import { StyleSheet } from "react-native";
+import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 import { FilesUploader } from "../src/components/FilesUploader";
+import { UploadOutputWithId } from "../src/hooks/useFilesUploader";
 import { SwanFile } from "../src/utils/SwanFile";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
@@ -92,4 +94,87 @@ export const WithSeveralDocuments = () => {
       </StoryPart>
     </StoryBlock>
   );
+};
+
+type FailuresArgs = {
+  generateUpload: () => Future<Result<UploadOutputWithId<object>, unknown>>;
+  uploadFile: () => Future<Result<unknown, unknown>>;
+  onRemoveFile: (file: SwanFile) => Future<Result<unknown, unknown>>;
+};
+
+const networkError = <Value,>() => Future.value(Result.Error<Value, unknown>("network"));
+
+export const UploadAndRemovalFailures: StoryObj<FailuresArgs> = {
+  args: {
+    generateUpload: fn(() => Future.value(Result.Ok({ id: crypto.randomUUID(), upload: {} }))),
+    uploadFile: fn(() => Future.value(Result.Ok<unknown, unknown>(undefined))),
+    onRemoveFile: fn(() => Future.value(Result.Ok<unknown, unknown>(undefined))),
+  },
+  parameters: { a11y: { test: "off" } },
+  render: ({ generateUpload, uploadFile, onRemoveFile }) => (
+    <StoryBlock title="Upload and removal failures">
+      <StoryPart title="" style={styles.storyPart}>
+        <LakeLabel
+          label="Documents"
+          render={id => (
+            <FilesUploader
+              id={id}
+              maxSize={20_000_000}
+              icon="document-regular"
+              accept={ACCEPTED_FORMATS}
+              initialFiles={[
+                { id: "saved", name: "saved.pdf", statusInfo: { status: "Uploaded" } },
+              ]}
+              getUploadConfig={() => {}}
+              generateUpload={generateUpload}
+              uploadFile={uploadFile}
+              onRemoveFile={onRemoveFile}
+              formatAndSizeDescription="20MB max"
+            />
+          )}
+        />
+      </StoryPart>
+    </StoryBlock>
+  ),
+  play: async ({ args, canvas }) => {
+    const user = userEvent.setup();
+    const input = canvas.getByLabelText("Documents");
+    const uploadFailed = "We couldn't upload this file. Try again.";
+
+    mocked(args.uploadFile).mockImplementationOnce(networkError);
+    await user.upload(input, new File(["file"], "report.pdf", { type: "application/pdf" }));
+    await expect(await canvas.findByText(uploadFailed)).toBeVisible();
+    await expect(canvas.getByText("report.pdf")).toBeVisible();
+
+    await user.upload(input, new File(["file"], "later.pdf", { type: "application/pdf" }));
+    await expect(await canvas.findByText("later.pdf")).toBeVisible();
+
+    await user.click(canvas.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(canvas.queryByText(uploadFailed)).toBeNull());
+    await expect(
+      canvas.getAllByText(/^(saved|report|later)\.pdf$/).map(({ textContent }) => textContent),
+    ).toEqual(["saved.pdf", "report.pdf", "later.pdf"]);
+    await expect(args.generateUpload).toHaveBeenCalledTimes(3);
+
+    mocked(args.generateUpload).mockImplementationOnce(networkError);
+    await user.upload(input, new File(["file"], "draft.pdf", { type: "application/pdf" }));
+    await expect(await canvas.findByText(uploadFailed)).toBeVisible();
+
+    const removeButtons = canvas.getAllByRole("button", { name: "Remove" });
+    await user.click(removeButtons[removeButtons.length - 1] as HTMLElement);
+    await waitFor(() => expect(canvas.queryByText("draft.pdf")).toBeNull());
+    await expect(canvas.queryByText(uploadFailed)).toBeNull();
+    await expect(args.onRemoveFile).not.toHaveBeenCalled();
+
+    const removeFailed = "We couldn't remove this file. Try again.";
+    mocked(args.onRemoveFile).mockImplementationOnce(networkError);
+    await user.click(canvas.getAllByRole("button", { name: "Remove" })[0] as HTMLElement);
+    await user.click(await within(document.body).findByRole("button", { name: "Delete" }));
+    await expect(await canvas.findByText(removeFailed)).toBeVisible();
+    await expect(canvas.getByText("saved.pdf")).toBeVisible();
+
+    await user.click(canvas.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(canvas.queryByText("saved.pdf")).toBeNull());
+    await expect(args.onRemoveFile).toHaveBeenCalledTimes(2);
+  },
 };

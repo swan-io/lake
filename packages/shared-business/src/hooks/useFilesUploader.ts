@@ -1,5 +1,6 @@
 import { Future, Result } from "@bloodyowl/boxed";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { v4 as uuid } from "uuid";
 import { SwanFile } from "../utils/SwanFile";
 
 export type UploadFileInput<UploadOutput> = {
@@ -27,6 +28,7 @@ export const useFilesUploader = <UploadInput, UploadOutput, GenerateUploadError,
   config: Config<UploadInput, UploadOutput, GenerateUploadError, UploadFileError>,
 ) => {
   const [files, setFiles] = useState(config.initialFiles);
+  const failedUploads = useRef(new Map<string, { uploadInput: UploadInput; file: File }>());
 
   const add = useCallback((fileToAdd: SwanFile) => {
     setFiles(files => {
@@ -38,24 +40,38 @@ export const useFilesUploader = <UploadInput, UploadOutput, GenerateUploadError,
     });
   }, []);
 
+  const setFailed = useCallback(
+    (id: string, uploadInput: UploadInput, file: File) => {
+      failedUploads.current.set(id, { uploadInput, file });
+      add({ id, name: file.name, statusInfo: { status: "UploadFailed" } });
+    },
+    [add],
+  );
+
   const upload = useCallback(
-    (uploadInput: UploadInput, file: File) => {
+    (uploadInput: UploadInput, file: File, placeholderId: string = uuid()) => {
+      add({ id: placeholderId, name: file.name, statusInfo: { status: "Uploading", progress: 0 } });
+
       return config
         .generateUpload(uploadInput)
         .tapError(error => {
           if (config.onError != null) {
             config.onError(error);
           }
+          setFailed(placeholderId, uploadInput, file);
         })
         .flatMapOk(({ upload, id }) => {
-          setFiles(files => [
-            ...files.filter(file => file.id !== id),
-            {
+          setFiles(files => {
+            const uploadingFile: SwanFile = {
               id,
               statusInfo: { status: "Uploading", progress: 0 },
               name: file.name,
-            },
-          ]);
+            };
+
+            return files
+              .filter(file => file.id !== id || file.id === placeholderId)
+              .map(file => (file.id === placeholderId ? uploadingFile : file));
+          });
 
           const onProgress = (progress: number) => {
             setFiles(files =>
@@ -97,21 +113,34 @@ export const useFilesUploader = <UploadInput, UploadOutput, GenerateUploadError,
               if (config.onError != null) {
                 config.onError(error);
               }
-              setFiles(files => files.filter(file => file.id !== id));
+              setFailed(id, uploadInput, file);
             });
         });
     },
-    [config],
+    [add, config, setFailed],
   );
 
   const remove = useCallback((id: string) => {
+    failedUploads.current.delete(id);
     setFiles(files => files.filter(file => file.id !== id));
   }, []);
+
+  const retry = useCallback(
+    (id: string) => {
+      const failedUpload = failedUploads.current.get(id);
+      if (failedUpload != null) {
+        failedUploads.current.delete(id);
+        upload(failedUpload.uploadInput, failedUpload.file, id);
+      }
+    },
+    [upload],
+  );
 
   return {
     files,
     upload,
     remove,
+    retry,
     add,
   };
 };

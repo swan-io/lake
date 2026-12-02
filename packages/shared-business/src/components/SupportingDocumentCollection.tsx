@@ -65,6 +65,23 @@ export const toDocumentPurposes = <Purpose extends string>(
 
 export type UploadOutput = { url: string; fields: { key: string; value: string }[] };
 
+export const uploadSupportingDocumentFile = ({
+  upload,
+  file,
+  onProgress,
+}: UploadFileInput<UploadOutput>) => {
+  const body = new FormData();
+  upload.fields.forEach(({ key, value }) => body.append(key, value));
+  body.append("file", file);
+  setTimeout(() => onProgress(0.8), 100);
+  return Request.make({
+    url: upload.url,
+    method: "POST",
+    body,
+    type: "text",
+  }).mapOkToResult(badStatusToError);
+};
+
 type SupportingDocumentCollectionStatus =
   | "WaitingForDocument"
   | "PendingReview"
@@ -390,22 +407,7 @@ export const SupportingDocumentCollection = <Purpose extends string>({
                       initialFiles={files}
                       generateUpload={generateUpload}
                       getUploadConfig={file => ({ fileName: file.name, purpose })}
-                      uploadFile={
-                        isNotNullish(uploadFile)
-                          ? uploadFile
-                          : ({ upload, file, onProgress }) => {
-                              const body = new FormData();
-                              upload.fields.forEach(({ key, value }) => body.append(key, value));
-                              body.append("file", file);
-                              setTimeout(() => onProgress(0.8), 100);
-                              return Request.make({
-                                url: upload.url,
-                                method: "POST",
-                                body,
-                                type: "text",
-                              }).mapOkToResult(badStatusToError);
-                            }
-                      }
+                      uploadFile={uploadFile ?? uploadSupportingDocumentFile}
                       formatAndSizeDescription={t("supportingDocuments.documentTypes", {
                         maxSizeMB: 20_000_000 / 1_000_000,
                       })}

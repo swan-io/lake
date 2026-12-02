@@ -1,4 +1,4 @@
-import { Future } from "@bloodyowl/boxed";
+import { Future, Result } from "@bloodyowl/boxed";
 import { Box } from "@swan-io/lake/src/components/Box";
 import { Icon } from "@swan-io/lake/src/components/Icon";
 import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
@@ -54,23 +54,29 @@ const styles = StyleSheet.create({
 type Props = {
   file: SwanFile;
   showId?: boolean;
-  onRemove?: () => Future<unknown>;
+  onRemove?: () => Future<Result<unknown, unknown>>;
+  onRetry?: () => void;
 };
 
 export const FileTile = ({
   file: { id, statusInfo, name, url },
   showId = false,
   onRemove,
+  onRetry,
 }: Props) => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
+  const [removeFailures, setRemoveFailures] = useState(0);
 
   const onPressRemove = useCallback(() => {
     if (onRemove != null) {
       setIsDeleting(true);
-      onRemove().tap(() => {
+      onRemove().tap(result => {
         setIsDeleting(false);
         setIsDeleteModalVisible(false);
+        if (result.isError()) {
+          setRemoveFailures(count => count + 1);
+        }
       });
     }
   }, [onRemove]);
@@ -86,7 +92,7 @@ export const FileTile = ({
             .with("Uploaded", "Uploading", () => colors.gray[100])
             .with("Pending", () => colors.shakespear[100])
             .with("Validated", () => colors.positive[500])
-            .with("Refused", () => colors.negative[100])
+            .with("Refused", "UploadFailed", () => colors.negative[100])
             .exhaustive(),
         },
       ]}
@@ -114,7 +120,7 @@ export const FileTile = ({
                 iconSize={20}
                 color={match(statusInfo)
                   .with({ status: P.union("Uploaded", "Pending") }, () => "shakespear" as const)
-                  .with({ status: "Refused" }, () => "negative" as const)
+                  .with({ status: P.union("Refused", "UploadFailed") }, () => "negative" as const)
                   .exhaustive()}
               />
             )}
@@ -126,7 +132,7 @@ export const FileTile = ({
                 {name}
               </LakeText>
 
-              {showId ? (
+              {showId && statusInfo.status !== "UploadFailed" ? (
                 <View style={styles.id}>
                   <LakeTooltip
                     describedBy="copy"
@@ -180,7 +186,11 @@ export const FileTile = ({
                 size="small"
                 icon="delete-regular"
                 color="negative"
-                onPress={() => setIsDeleteModalVisible(true)}
+                onPress={
+                  statusInfo.status === "UploadFailed"
+                    ? onPressRemove
+                    : () => setIsDeleteModalVisible(true)
+                }
                 ariaLabel={t("common.remove")}
               />
             )}
@@ -216,7 +226,38 @@ export const FileTile = ({
             {isNotNullishOrEmpty(reason) ? <LakeText>{reason}</LakeText> : null}
           </LakeAlert>
         ))
-        .otherwise(() => null)}
+        .with({ status: "UploadFailed" }, () => (
+          <View role="alert">
+            <LakeAlert anchored={true} variant="error" title={t("fileTile.error.upload")}>
+              {isNotNullish(onRetry) ? (
+                <Box alignItems="start">
+                  <LakeButton size="small" mode="secondary" color="gray" onPress={onRetry}>
+                    {t("fileTile.tryAgain")}
+                  </LakeButton>
+                </Box>
+              ) : null}
+            </LakeAlert>
+          </View>
+        ))
+        .otherwise(() =>
+          removeFailures > 0 ? (
+            <View key={removeFailures} role="alert">
+              <LakeAlert anchored={true} variant="error" title={t("fileTile.error.remove")}>
+                <Box alignItems="start">
+                  <LakeButton
+                    size="small"
+                    mode="secondary"
+                    color="gray"
+                    loading={isDeleting}
+                    onPress={onPressRemove}
+                  >
+                    {t("fileTile.tryAgain")}
+                  </LakeButton>
+                </Box>
+              </LakeAlert>
+            </View>
+          ) : null,
+        )}
     </Box>
   );
 };

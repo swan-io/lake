@@ -74,9 +74,16 @@ type FooterProps = {
   onNext: () => void;
   loading?: boolean;
   nextDisabled?: boolean;
+  nextLabel?: string;
 };
 
-export const FraudReportFooter = ({ onPrevious, onNext, loading, nextDisabled }: FooterProps) => {
+export const FraudReportFooter = ({
+  onPrevious,
+  onNext,
+  loading,
+  nextDisabled,
+  nextLabel = t("fraudReport.continue"),
+}: FooterProps) => {
   const small = useFraudReportSmallLayout();
 
   return (
@@ -92,12 +99,12 @@ export const FraudReportFooter = ({ onPrevious, onNext, loading, nextDisabled }:
 
         <LakeButton
           color="current"
-          ariaLabel={loading === true ? t("fraudReport.continue") : undefined}
+          ariaLabel={loading === true ? nextLabel : undefined}
           loading={loading}
           disabled={nextDisabled}
           onPress={onNext}
         >
-          {t("fraudReport.continue")}
+          {nextLabel}
         </LakeButton>
       </LakeButtonGroup>
     </>
