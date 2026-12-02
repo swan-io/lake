@@ -6,6 +6,7 @@ import {
 } from "../fraudReport/rejections";
 import {
   type DisputeCaseIncompleteRejection,
+  type DisputeCaseTransactionsAlreadyReportedRejection,
   type FraudReportRejection,
   fraudReportDetailsSteps,
 } from "../fraudReport/types";
@@ -100,8 +101,17 @@ const incomplete = (...paths: string[][]): DisputeCaseIncompleteRejection => ({
   missingFields: paths.map(path => ({ path })),
 });
 
+const alreadyReported = (
+  ...transactionIds: string[]
+): DisputeCaseTransactionsAlreadyReportedRejection => ({
+  __typename: "DisputeCaseTransactionsAlreadyReportedRejection",
+  message: "",
+  transactions: transactionIds.map(transactionId => ({ transactionId, disputeCaseId: null })),
+});
+
 const context: FraudReportRejectionContext = {
   detailsSteps: fraudReportDetailsSteps,
+  selectedTransactionIds: ["card-1"],
 };
 
 describe("getRejectionStep", () => {
@@ -116,6 +126,33 @@ describe("getRejectionStep", () => {
         context,
       ),
     ).toBe("Submitted");
+  });
+});
+
+describe("getRejectionStep: transactions at fault", () => {
+  const twoSelected = { ...context, selectedTransactionIds: ["card-1", "transfer-1"] };
+
+  test("goes back to the transactions when another selected transaction can be reported", () => {
+    expect(getRejectionStep(alreadyReported("card-1"), twoSelected)).toBe("Transactions");
+  });
+
+  test("rejects the report when every selected transaction is already reported", () => {
+    expect(getRejectionStep(alreadyReported("card-1", "transfer-1", "card-2"), twoSelected)).toBe(
+      "Rejected",
+    );
+  });
+
+  test("rejects the report when no reported transaction is in the selection", () => {
+    expect(getRejectionStep(alreadyReported("card-2"), twoSelected)).toBe("Rejected");
+  });
+
+  test("rejects a report outside its reporting window whatever the selection", () => {
+    expect(
+      getRejectionStep(
+        rejections.DisputeCaseTransactionsOutsideReportingWindowRejection,
+        twoSelected,
+      ),
+    ).toBe("Rejected");
   });
 });
 

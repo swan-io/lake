@@ -15,6 +15,7 @@ export type FraudReportRejectionStep = FixingStep | "Submitted" | "Rejected";
 export type FraudReportRejectionContext = {
   // The Details sub-steps the user's flow goes through
   detailsSteps: readonly FraudReportDetailsStep[];
+  selectedTransactionIds: readonly string[];
 };
 
 const fixingSteps: FixingStep[] = [
@@ -78,6 +79,18 @@ const getEarliestStep = (
   return fixingSteps.find(step => steps.includes(step)) ?? "Rejected";
 };
 
+const canRemoveFromSelection = (
+  transactions: { transactionId: string }[],
+  { selectedTransactionIds }: FraudReportRejectionContext,
+) => {
+  const ids = new Set(transactions.map(({ transactionId }) => transactionId));
+
+  return (
+    selectedTransactionIds.some(id => ids.has(id)) &&
+    selectedTransactionIds.some(id => !ids.has(id))
+  );
+};
+
 export const getRejectionStep = (
   rejection: FraudReportRejection,
   context: FraudReportRejectionContext,
@@ -106,6 +119,13 @@ export const getRejectionStep = (
     .with(
       { __typename: "DisputeCaseWrongStatusRejection", currentStatus: "Submitted" },
       () => "Submitted",
+    )
+    .with(
+      {
+        __typename: "DisputeCaseTransactionsAlreadyReportedRejection",
+        transactions: P.when(transactions => canRemoveFromSelection(transactions, context)),
+      },
+      () => "Transactions",
     )
     .with(
       {

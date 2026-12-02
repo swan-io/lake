@@ -76,6 +76,7 @@ const getErrorChange = (
     .with({ kind: "rejection" }, ({ rejection }) =>
       getRejectionStep(rejection, {
         detailsSteps: getDetailsSteps(values),
+        selectedTransactionIds: toTransactionIds(values),
       }),
     )
     .with({ kind: "error" }, () => state.step)

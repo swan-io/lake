@@ -767,6 +767,35 @@ describe("rejections", () => {
     expectRejection(flow, rejection);
   });
 
+  test("goes back to the transactions step when one of the selected transactions is already reported", () => {
+    const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
+    startReport(flow, { victim: "member-1", transactions: [card, transfer] });
+    flow.next(incident);
+    flow.next();
+
+    const { update } = flow.fake;
+    vi.spyOn(flow.fake, "update").mockImplementationOnce(input =>
+      update(input).mapOk(saved => ({ ...saved, transactions: [] })),
+    );
+    flow.next();
+    flow.next();
+
+    expect(flow.callNames().at(-1)).toBe("submit");
+    expect(flow.result.current.step).toBe("Transactions");
+    expectRejection(flow, {
+      __typename: "DisputeCaseTransactionsAlreadyReportedRejection",
+      transactions: [{ transactionId: "card-1", disputeCaseId: null }],
+    });
+    expect(flow.result.current.values.transactions).toEqual([card, transfer]);
+
+    flow.next({ transactions: [transfer] });
+    flow.next();
+    flow.next();
+    flow.next();
+
+    expect(flow.result.current.step).toBe("Submitted");
+  });
+
   test("goes back to the victim step when the victim isn't found once the draft exists", () => {
     const flow = setup({
       transactions: [
