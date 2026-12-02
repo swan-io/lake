@@ -30,6 +30,16 @@ type Props = FraudReportStepProps<
   loading?: boolean;
 };
 
+export const getTypologyLabels = (): Record<FraudTypology, string> => ({
+  FakeAdvisor: t("fraudReport.incident.typology.FakeAdvisor"),
+  ImpersonationOrPhishing: t("fraudReport.incident.typology.ImpersonationOrPhishing"),
+  FakeWebsite: t("fraudReport.incident.typology.FakeWebsite"),
+  FakeSupplierOrInvoice: t("fraudReport.incident.typology.FakeSupplierOrInvoice"),
+  InvestmentScam: t("fraudReport.incident.typology.InvestmentScam"),
+  RomanceScam: t("fraudReport.incident.typology.RomanceScam"),
+  Other: t("fraudReport.incident.typology.Other"),
+});
+
 export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => {
   const small = useFraudReportSmallLayout();
 
@@ -53,15 +63,7 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
     { name: t("common.no"), value: "Unauthorized" },
   ];
 
-  const typologyLabels: Record<FraudTypology, string> = {
-    FakeAdvisor: t("fraudReport.incident.typology.FakeAdvisor"),
-    ImpersonationOrPhishing: t("fraudReport.incident.typology.ImpersonationOrPhishing"),
-    FakeWebsite: t("fraudReport.incident.typology.FakeWebsite"),
-    FakeSupplierOrInvoice: t("fraudReport.incident.typology.FakeSupplierOrInvoice"),
-    InvestmentScam: t("fraudReport.incident.typology.InvestmentScam"),
-    RomanceScam: t("fraudReport.incident.typology.RomanceScam"),
-    Other: t("fraudReport.incident.typology.Other"),
-  };
+  const typologyLabels = getTypologyLabels();
 
   const typologyItems = Dict.entries(typologyLabels).map(([value, name]) => ({ name, value }));
 

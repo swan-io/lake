@@ -1,5 +1,8 @@
+import { Cell, CopyableTextCell, HeaderCell, TextCell } from "@swan-io/lake/src/components/Cells";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
+import type { ColumnConfig } from "@swan-io/lake/src/components/PlainListView";
 import { Space } from "@swan-io/lake/src/components/Space";
+import { Tag } from "@swan-io/lake/src/components/Tag";
 import { colors } from "@swan-io/lake/src/constants/design";
 import dayjs from "dayjs";
 import { ReactNode } from "react";
@@ -75,3 +78,77 @@ export const TransactionsTotals = ({
     </>
   );
 };
+
+export const getTransactionColumns = <ExtraInfo,>(): ColumnConfig<
+  FraudReportTransaction,
+  ExtraInfo
+>[] => [
+  {
+    id: "date",
+    width: 120,
+    title: t("fraudReport.transactions.date"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => <TextCell text={formatTransactionDate(item)} />,
+  },
+  {
+    id: "counterparty",
+    width: "grow",
+    title: t("fraudReport.transactions.paidTo"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => <TextCell text={item.counterparty} />,
+  },
+  {
+    id: "amount",
+    width: 130,
+    title: t("fraudReport.transactions.amount"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => <TextCell text={formatTransactionAmount(item)} />,
+  },
+  {
+    id: "paymentMethod",
+    width: 240,
+    title: t("fraudReport.transactions.paymentMethod"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => (
+      <Cell>
+        <Tag color="gray">{getPaymentMethodLabel(item.type)}</Tag>
+      </Cell>
+    ),
+  },
+  {
+    id: "transactionId",
+    width: "grow",
+    title: t("fraudReport.transactions.transactionId"),
+    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderCell: ({ item }) => (
+      <CopyableTextCell
+        text={item.id}
+        copyWording={t("copyButton.copyTooltip")}
+        copiedWording={t("copyButton.copiedTooltip")}
+      />
+    ),
+  },
+];
+
+export const getTransactionSmallColumns = <ExtraInfo,>(): ColumnConfig<
+  FraudReportTransaction,
+  ExtraInfo
+>[] => [
+  {
+    id: "summary",
+    width: "grow",
+    title: "",
+    renderTitle: () => null,
+    renderCell: ({ item }) => (
+      <Cell direction="column">
+        <LakeText numberOfLines={1} color={colors.gray[700]}>
+          {item.counterparty}
+        </LakeText>
+
+        <LakeText variant="medium" color={colors.gray[900]}>
+          {formatTransactionAmount(item)}
+        </LakeText>
+      </Cell>
+    ),
+  },
+];

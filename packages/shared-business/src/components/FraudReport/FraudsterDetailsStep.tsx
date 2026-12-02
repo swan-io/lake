@@ -23,6 +23,25 @@ type Props = FraudReportStepProps<"fraudsterChannels" | "sharedInformationWithFr
   loading?: boolean;
 };
 
+export const getSharedInformationLabels = (): Record<SharedInformationItem, string> => ({
+  SwanPasscode: t("fraudReport.fraudster.shared.SwanPasscode"),
+  VerificationCode: t("fraudReport.fraudster.shared.VerificationCode"),
+  PartnerPassword: t("fraudReport.fraudster.shared.PartnerPassword"),
+  CardDetails: t("fraudReport.fraudster.shared.CardDetails"),
+  BankDetails: t("fraudReport.fraudster.shared.BankDetails"),
+  PersonalInformation: t("fraudReport.fraudster.shared.PersonalInformation"),
+  Other: t("fraudReport.fraudster.shared.Other"),
+});
+
+export const getChannelLabels = (): Record<FraudsterChannel, string> => ({
+  Phone: t("fraudReport.fraudster.channel.Phone"),
+  Sms: t("fraudReport.fraudster.channel.Sms"),
+  Email: t("fraudReport.fraudster.channel.Email"),
+  Website: t("fraudReport.fraudster.channel.Website"),
+  Application: t("fraudReport.fraudster.channel.Application"),
+  Other: t("fraudReport.fraudster.channel.Other"),
+});
+
 export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Props) => {
   const small = useFraudReportSmallLayout();
   const sharedInformation = getSharedInformationChoice(values.sharedInformationWithFraudster);
@@ -37,24 +56,9 @@ export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Pr
     sharedInformationItems: { initialValue: sharedInformation.items },
   });
 
-  const channelLabels: Record<FraudsterChannel, string> = {
-    Phone: t("fraudReport.fraudster.channel.Phone"),
-    Sms: t("fraudReport.fraudster.channel.Sms"),
-    Email: t("fraudReport.fraudster.channel.Email"),
-    Website: t("fraudReport.fraudster.channel.Website"),
-    Application: t("fraudReport.fraudster.channel.Application"),
-    Other: t("fraudReport.fraudster.channel.Other"),
-  };
+  const channelLabels = getChannelLabels();
 
-  const sharedLabels: Record<SharedInformationItem, string> = {
-    SwanPasscode: t("fraudReport.fraudster.shared.SwanPasscode"),
-    VerificationCode: t("fraudReport.fraudster.shared.VerificationCode"),
-    PartnerPassword: t("fraudReport.fraudster.shared.PartnerPassword"),
-    CardDetails: t("fraudReport.fraudster.shared.CardDetails"),
-    BankDetails: t("fraudReport.fraudster.shared.BankDetails"),
-    PersonalInformation: t("fraudReport.fraudster.shared.PersonalInformation"),
-    Other: t("fraudReport.fraudster.shared.Other"),
-  };
+  const sharedLabels = getSharedInformationLabels();
 
   const channelItems: MultiSelectItem<FraudsterChannel>[] = Dict.entries(channelLabels).map(
     ([value, label]) => ({ label, value, group: "" }),
