@@ -16,6 +16,8 @@ export type FraudReportLayoutStep =
   | Exclude<FraudReportStepperStep, "Details">
   | FraudReportDetailsStep;
 
+export type FraudReportLayoutActiveStep = FraudReportLayoutStep | "Rejected";
+
 const stepperSteps = fraudReportSteps.filter(
   (step): step is FraudReportStepperStep => step !== "Intro",
 );
@@ -43,10 +45,12 @@ export const getFraudReportStepper = ({
   detailsSteps,
   getLabel,
 }: {
-  activeStep: FraudReportLayoutStep;
+  activeStep: FraudReportLayoutActiveStep;
   detailsSteps: readonly FraudReportDetailsStep[];
   getLabel: (step: FraudReportStepperStep) => string;
 }) => {
+  const rejected = activeStep === "Rejected";
+
   const subSteps = fraudReportDetailsSteps.filter(
     step => step === activeStep || detailsSteps.includes(step),
   );
@@ -56,8 +60,12 @@ export const getFraudReportStepper = ({
       (step): TopLevelStep =>
         step === "Details" && subSteps.length > 0
           ? { label: getLabel(step), children: subSteps.map(id => ({ id, label: getLabel(step) })) }
-          : { id: step, label: getLabel(step) },
+          : {
+              id: step,
+              label: getLabel(step),
+              ...(rejected && step === "Submitted" && { hasErrors: true }),
+            },
     ),
-    activeStepId: activeStep,
+    activeStepId: rejected ? "Submitted" : activeStep,
   };
 };
