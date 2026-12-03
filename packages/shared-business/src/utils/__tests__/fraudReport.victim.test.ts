@@ -78,6 +78,7 @@ describe("getInitialVictimChoice", () => {
         getVictimAccountMembershipId({
           currentAccountMembership: asMember,
           accountMemberships,
+          canReportForOthers: true,
           choice,
         }).toUndefined(),
       ).toBe(victim);
@@ -102,6 +103,7 @@ describe("getInitialVictimChoice", () => {
         getVictimAccountMembershipId({
           currentAccountMembership: asOperator,
           accountMemberships,
+          canReportForOthers: true,
           choice,
         }).toUndefined(),
       ).toBe(victim);
@@ -171,10 +173,28 @@ describe("getVictimAccountMembershipId", () => {
       getVictimAccountMembershipId({
         currentAccountMembership: asMember,
         accountMemberships,
+        canReportForOthers: true,
         choice: choiceOf(answer, selectedId),
       }).toUndefined(),
     ).toBe(victim);
   });
+
+  test.each([
+    { name: "no answer", answer: undefined, selectedId: undefined },
+    { name: "SomeoneElse with a member picked", answer: "SomeoneElse", selectedId: "member-2" },
+  ] as const)(
+    "gives the member themselves when they can't report for others, with $name",
+    ({ answer, selectedId }) => {
+      expect(
+        getVictimAccountMembershipId({
+          currentAccountMembership: asMember,
+          accountMemberships,
+          canReportForOthers: false,
+          choice: choiceOf(answer, selectedId),
+        }).toUndefined(),
+      ).toBe("member-1");
+    },
+  );
 
   test.each([
     { name: "a member picked", selectedId: "member-2", victim: "member-2" },
@@ -185,9 +205,21 @@ describe("getVictimAccountMembershipId", () => {
       getVictimAccountMembershipId({
         currentAccountMembership: asOperator,
         accountMemberships,
+        canReportForOthers: true,
         choice: choiceOf(undefined, selectedId),
       }).toUndefined(),
     ).toBe(victim);
+  });
+
+  test("lets an operator pick a member even without the right to report for others", () => {
+    expect(
+      getVictimAccountMembershipId({
+        currentAccountMembership: asOperator,
+        accountMemberships,
+        canReportForOthers: false,
+        choice: choiceOf(undefined, "member-2"),
+      }).toUndefined(),
+    ).toBe("member-2");
   });
 });
 
