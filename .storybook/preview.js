@@ -15,7 +15,6 @@ dayjs.extend(relativeTime);
 dayjs.extend(localizedFormat);
 
 export const parameters = {
-  chromatic: { pauseAnimationAtEnd: true },
   controls: {
     matchers: {
       color: /(background|color)$/i,
