@@ -191,7 +191,8 @@ export const ChangeVictim: StoryObj<typeof VictimStep> = {
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     const modal = within(document.body);
-    await expect(await modal.findByText("Change the victim?")).toBeVisible();
+    const title = await modal.findByText("Change the victim?");
+    await waitFor(() => expect(title).toBeVisible());
     await expect(
       modal.getByText(
         "The card transactions you selected belong to the previous victim and will be removed from this report. Transfers stay selected.",
@@ -214,11 +215,10 @@ export const ChangeVictimCardsOnly: StoryObj<typeof VictimStep> = {
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     const modal = within(document.body);
-    await expect(
-      await modal.findByText(
-        "The card transactions you selected belong to the previous victim and will be removed from this report.",
-      ),
-    ).toBeVisible();
+    const message = await modal.findByText(
+      "The card transactions you selected belong to the previous victim and will be removed from this report.",
+    );
+    await waitFor(() => expect(message).toBeVisible());
     await expect(modal.queryByText(/Transfers stay selected/)).toBeNull();
   },
 };
@@ -290,7 +290,8 @@ export const SearchMembers: StoryObj<typeof VictimStep> = {
     );
 
     const list = within(document.body);
-    await expect(await list.findByText("+33 6 98 76 54 32")).toBeVisible();
+    const phoneNumber = await list.findByText("+33 6 98 76 54 32");
+    await waitFor(() => expect(phoneNumber).toBeVisible());
 
     await userEvent.type(list.getByPlaceholderText("Search for a member"), "Ada");
 
