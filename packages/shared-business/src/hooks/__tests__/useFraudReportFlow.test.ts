@@ -792,7 +792,7 @@ describe("rejections", () => {
     expectRejection(flow, rejection);
   });
 
-  test("goes back to the transactions step when one of the selected transactions is already reported", () => {
+  test("goes back to the transactions step when one of the selected transactions is already reported, even if the saved case lists no transactions", () => {
     const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
     startReport(flow, { victim: "member-1", transactions: [card, transfer] });
     flow.next(incident);
