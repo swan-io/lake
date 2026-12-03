@@ -6,6 +6,8 @@ import {
 } from "../fraudReport/rejections";
 import {
   type DisputeCaseIncompleteRejection,
+  type DisputeCaseTransactionsAlreadyReportedRejection,
+  type DisputeCaseTransactionsOutsideReportingWindowRejection,
   type FraudReportRejection,
   fraudReportDetailsSteps,
 } from "../fraudReport/types";
@@ -100,8 +102,28 @@ const incomplete = (...paths: string[][]): DisputeCaseIncompleteRejection => ({
   missingFields: paths.map(path => ({ path })),
 });
 
+const alreadyReported = (
+  ...transactionIds: string[]
+): DisputeCaseTransactionsAlreadyReportedRejection => ({
+  __typename: "DisputeCaseTransactionsAlreadyReportedRejection",
+  message: "",
+  transactions: transactionIds.map(transactionId => ({ transactionId, disputeCaseId: null })),
+});
+
+const outsideReportingWindow = (
+  ...transactionIds: string[]
+): DisputeCaseTransactionsOutsideReportingWindowRejection => ({
+  __typename: "DisputeCaseTransactionsOutsideReportingWindowRejection",
+  message: "",
+  transactions: transactionIds.map(transactionId => ({
+    transactionId,
+    reportingWindowEndedAt: "2026-01-01T00:00:00.000Z",
+  })),
+});
+
 const context: FraudReportRejectionContext = {
   detailsSteps: fraudReportDetailsSteps,
+  selectedTransactionIds: ["card-1"],
 };
 
 describe("getRejectionStep", () => {
@@ -116,6 +138,27 @@ describe("getRejectionStep", () => {
         context,
       ),
     ).toBe("Submitted");
+  });
+});
+
+describe.each([
+  { name: "already reported", atFault: alreadyReported },
+  { name: "outside the reporting window", atFault: outsideReportingWindow },
+])("getRejectionStep: transactions $name", ({ atFault }) => {
+  const twoSelected = { ...context, selectedTransactionIds: ["card-1", "transfer-1"] };
+
+  test("goes back to the transactions when another selected transaction can be reported", () => {
+    expect(getRejectionStep(atFault("card-1"), twoSelected)).toBe("Transactions");
+  });
+
+  test("rejects the report when every selected transaction is at fault", () => {
+    expect(getRejectionStep(atFault("card-1", "transfer-1", "card-2"), twoSelected)).toBe(
+      "Rejected",
+    );
+  });
+
+  test("rejects the report when no transaction at fault is in the selection", () => {
+    expect(getRejectionStep(atFault("card-2"), twoSelected)).toBe("Rejected");
   });
 });
 
