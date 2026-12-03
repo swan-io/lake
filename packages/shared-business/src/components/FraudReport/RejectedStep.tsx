@@ -19,7 +19,7 @@ export const RejectedStep = ({ loading, onRetry }: Props) => {
   return (
     <Tile paddingVertical={small ? 32 : 48}>
       <Box alignItems="center">
-        <BorderedIcon name="lake-denied" color="negative" size={100} />
+        <BorderedIcon name="lake-denied" color="negative" size={100} padding={16} />
         <Space height={24} />
 
         <Box>
