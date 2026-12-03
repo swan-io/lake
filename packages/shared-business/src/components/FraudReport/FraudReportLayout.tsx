@@ -8,7 +8,7 @@ import { createContext, ReactNode, useContext } from "react";
 import { StyleSheet } from "react-native";
 import { match } from "ts-pattern";
 import {
-  FraudReportLayoutStep,
+  FraudReportLayoutActiveStep,
   FraudReportStepperStep,
   getFraudReportStepper,
 } from "../../utils/fraudReport/stepper";
@@ -42,7 +42,7 @@ const getStepLabel = (step: FraudReportStepperStep) =>
     .exhaustive();
 
 type Props = {
-  activeStep: FraudReportLayoutStep | "Rejected";
+  activeStep: FraudReportLayoutActiveStep;
   detailsSteps: readonly FraudReportDetailsStep[];
   children: ReactNode;
 };

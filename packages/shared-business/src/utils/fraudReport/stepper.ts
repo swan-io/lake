@@ -16,6 +16,8 @@ export type FraudReportLayoutStep =
   | Exclude<FraudReportStepperStep, "Details">
   | FraudReportDetailsStep;
 
+export type FraudReportLayoutActiveStep = FraudReportLayoutStep | "Rejected";
+
 const stepperSteps = fraudReportSteps.filter(
   (step): step is FraudReportStepperStep => step !== "Intro",
 );
@@ -43,7 +45,7 @@ export const getFraudReportStepper = ({
   detailsSteps,
   getLabel,
 }: {
-  activeStep: FraudReportLayoutStep | "Rejected";
+  activeStep: FraudReportLayoutActiveStep;
   detailsSteps: readonly FraudReportDetailsStep[];
   getLabel: (step: FraudReportStepperStep) => string;
 }) => {
