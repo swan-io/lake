@@ -33,6 +33,7 @@ const steps: FraudReportLayoutStep[] = [
   "Incident",
   ...detailsSteps,
   "Documents",
+  "Review",
   "Submitted",
 ];
 

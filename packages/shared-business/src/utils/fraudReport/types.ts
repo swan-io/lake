@@ -271,7 +271,7 @@ export type FraudReportRejection =
   | SubmitDisputeCaseRejection
   | CancelDisputeCaseRejection;
 
-// Steps in display order. "Details" groups the sub-steps that depend on the selection.
+// Steps in flow order. "Details" groups the sub-steps that depend on the selection.
 export const fraudReportSteps = [
   "Intro",
   "Victim",
@@ -279,6 +279,7 @@ export const fraudReportSteps = [
   "Incident",
   "Details",
   "Documents",
+  "Review",
   "Submitted",
 ] as const;
 

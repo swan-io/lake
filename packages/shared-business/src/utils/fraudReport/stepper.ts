@@ -10,16 +10,16 @@ import {
   fraudReportSteps,
 } from "./types";
 
-export type FraudReportStepperStep = Exclude<FraudReportStep, "Intro">;
+export type FraudReportStepperStep = Exclude<FraudReportStep, "Intro" | "Review">;
 
 export type FraudReportLayoutStep =
-  | Exclude<FraudReportStepperStep, "Details">
+  | Exclude<FraudReportStep, "Intro" | "Details">
   | FraudReportDetailsStep;
 
 export type FraudReportLayoutActiveStep = FraudReportLayoutStep | "Rejected";
 
 const stepperSteps = fraudReportSteps.filter(
-  (step): step is FraudReportStepperStep => step !== "Intro",
+  (step): step is FraudReportStepperStep => step !== "Intro" && step !== "Review",
 );
 
 export const getDetailsSteps = ({
@@ -66,6 +66,6 @@ export const getFraudReportStepper = ({
               ...(rejected && step === "Submitted" && { hasErrors: true }),
             },
     ),
-    activeStepId: rejected ? "Submitted" : activeStep,
+    activeStepId: rejected || activeStep === "Review" ? "Submitted" : activeStep,
   };
 };

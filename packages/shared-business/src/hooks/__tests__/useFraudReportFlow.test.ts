@@ -133,6 +133,7 @@ describe("step moves", () => {
       incident,
       { isLostOrStolen: true },
       undefined,
+      undefined,
     ]) {
       flow.next(values);
       steps.push(flow.result.current.step);
@@ -145,6 +146,7 @@ describe("step moves", () => {
       "Incident",
       "Card",
       "Documents",
+      "Review",
       "Submitted",
     ]);
   });
@@ -214,6 +216,9 @@ describe("API calls", () => {
     flow.next({ ...incident, reportedReason: "Manipulated" });
     flow.next();
     flow.next({ fraudsterChannels: ["Phone"] });
+    expect(flow.callNames()).toEqual(["draft", "update", "update", "update"]);
+
+    flow.next();
     expect(flow.callNames()).toEqual(["draft", "update", "update", "update"]);
 
     flow.next();
@@ -478,12 +483,53 @@ describe("victim", () => {
 });
 
 describe("submit", () => {
-  test("submits on the documents step and keeps the case ID for the submitted step", () => {
+  test("goes back from the review step to the documents step with the values kept, without calling the API", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next({ isLostOrStolen: true });
+    flow.next();
+    const { values } = flow.result.current;
+    const callsBefore = flow.callNames();
+
+    flow.previous();
+
+    expect(flow.result.current.step).toBe("Documents");
+    expect(flow.result.current.values).toEqual(values);
+    expect(flow.callNames()).toEqual(callsBefore);
+  });
+
+  test("stays on the review step and exposes an error when the submit fails, then retries on Next", () => {
+    const error = new Error("Network error");
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next();
+    flow.next();
+    vi.spyOn(flow.fake, "submit").mockReturnValueOnce(
+      Future.value(Result.Error({ kind: "error" as const, error })),
+    );
+
+    flow.next();
+
+    expect(flow.result.current.step).toBe("Review");
+    expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+
+    flow.next();
+
+    expect(flow.result.current.step).toBe("Submitted");
+    expect(flow.callNames()).toEqual(["draft", "update", "update", "submit", "submit"]);
+  });
+
+  test("submits on the review step and keeps the case ID for the submitted step", () => {
     const flow = setup();
     startReport(flow, { victim: "member-1", transactions: [card] });
     const disputeCaseId = flow.result.current.disputeCaseId.toUndefined();
     flow.next(incident);
     flow.next();
+    flow.next();
+    expect(flow.result.current.step).toBe("Review");
+
     flow.next();
 
     expect(flow.result.current.step).toBe("Submitted");
@@ -678,6 +724,7 @@ describe("rejections", () => {
     flow.next();
     flow.next();
     flow.next();
+    flow.next();
 
     expect(flow.callNames().at(-1)).toBe("submit");
     expect(flow.result.current.step).toBe("Incident");
@@ -704,7 +751,8 @@ describe("rejections", () => {
         expect(flow.result.current.step).toBe(detailsStep);
         flow.next();
       }
-      expect(flow.result.current.step).toBe("Documents");
+      flow.next();
+      expect(flow.result.current.step).toBe("Review");
       vi.spyOn(flow.fake, "submit").mockReturnValueOnce(
         rejected({
           __typename: "DisputeCaseIncompleteRejection",
@@ -766,6 +814,7 @@ describe("rejections", () => {
         flow.next(incident);
         flow.next();
         flow.next();
+        flow.next();
       },
       rejection: { __typename: "DisputeCaseTransactionsAlreadyReportedRejection" },
     },
@@ -804,6 +853,7 @@ describe("rejections", () => {
     );
     flow.next();
     flow.next();
+    flow.next();
 
     expect(flow.callNames().at(-1)).toBe("submit");
     expect(flow.result.current.step).toBe("Transactions");
@@ -814,6 +864,7 @@ describe("rejections", () => {
     expect(flow.result.current.values.transactions).toEqual([card, transfer]);
 
     flow.next({ transactions: [transfer] });
+    flow.next();
     flow.next();
     flow.next();
     flow.next();
@@ -855,6 +906,7 @@ describe("rejections", () => {
     const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
     startReport(flow, { victim: "member-1", transactions: [card] });
     flow.next(incident);
+    flow.next();
     flow.next();
     flow.next();
     const { values, error } = flow.result.current;
@@ -1128,6 +1180,7 @@ describe("cancel", () => {
     flow.next(incident);
     flow.next({ isLostOrStolen: true });
     flow.next();
+    flow.next();
     expect(flow.result.current.step).toBe(step);
     const callsBefore = flow.callNames();
 
@@ -1311,6 +1364,7 @@ describe("resume", () => {
     earlier.next({ isLostOrStolen: true });
     const disputeCaseId = earlier.result.current.disputeCaseId.toUndefined();
     const flow = setup({}, { fake: earlier.fake, resumeFrom: fromCard });
+    earlier.next();
     earlier.next();
     expect(getStatus(flow, disputeCaseId)).toBe("Submitted");
 

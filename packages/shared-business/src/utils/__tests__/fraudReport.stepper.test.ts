@@ -113,6 +113,15 @@ describe("getFraudReportStepper", () => {
     expect(stepper.activeStepId).toBe(activeStep);
   });
 
+  test("shows the review step on the last step, without a step of its own", () => {
+    const stepper = getFraudReportStepper({ activeStep: "Review", detailsSteps: [], getLabel });
+
+    expect(stepper.activeStepId).toBe("Submitted");
+    expect(stepper.steps).toEqual(
+      getFraudReportStepper({ activeStep: "Documents", detailsSteps: [], getLabel }).steps,
+    );
+  });
+
   test("marks only the last step in error on the rejected step", () => {
     const stepper = getFraudReportStepper({
       activeStep: "Rejected",

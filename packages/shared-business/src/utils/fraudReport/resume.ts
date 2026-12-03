@@ -9,7 +9,10 @@ import {
 } from "./toInput";
 import type { FraudReportDetailsStep } from "./types";
 
-export type FraudReportResumeStep = Exclude<FraudReportLayoutStep, "Victim" | "Submitted">;
+export type FraudReportResumeStep = Exclude<
+  FraudReportLayoutStep,
+  "Victim" | "Review" | "Submitted"
+>;
 
 const isDetailsStepAnswered = (step: FraudReportDetailsStep, values: FraudReportFormValues) =>
   match(step)
