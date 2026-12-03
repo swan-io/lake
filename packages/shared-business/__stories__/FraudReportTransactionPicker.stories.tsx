@@ -395,7 +395,9 @@ export const ToggleRows: Story = {
   render,
   play: async ({ args, userEvent }) => {
     const modal = within(document.body);
-    const lidlCheckbox = getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026");
+    const lidlCheckbox = await modal.findByRole("checkbox", {
+      name: "Select Lidl, €9,434.69, 03/11/2026",
+    });
 
     await userEvent.click(lidlCheckbox);
 
@@ -422,7 +424,7 @@ export const SelectAll: Story = {
   render,
   play: async ({ args, userEvent }) => {
     const modal = within(document.body);
-    const selectAll = modal.getByRole("checkbox", { name: "Select all transactions" });
+    const selectAll = await modal.findByRole("checkbox", { name: "Select all transactions" });
 
     await userEvent.click(selectAll);
 
@@ -473,7 +475,9 @@ export const Close: Story = {
   play: async ({ args, userEvent }) => {
     const modal = within(document.body);
 
-    await userEvent.click(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026"));
+    await userEvent.click(
+      await modal.findByRole("checkbox", { name: "Select Lidl, €9,434.69, 03/11/2026" }),
+    );
     await userEvent.click(modal.getByRole("button", { name: "Close" }));
 
     await expect(args.onClose).toHaveBeenCalledTimes(1);

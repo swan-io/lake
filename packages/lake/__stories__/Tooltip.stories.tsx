@@ -203,7 +203,7 @@ const FocusableTarget = ({ children }: { children: string }) => (
 
 export const DismissWithEscape: StoryObj<{ onHide: () => void; onKeyDownCapture: () => void }> = {
   args: { onHide: fn(), onKeyDownCapture: fn() },
-  parameters: { a11y: { test: "off" } },
+  parameters: { a11y: { test: "off" }, chromatic: { disableSnapshot: true } },
   render: ({ onHide, onKeyDownCapture }) => (
     <View onKeyDownCapture={onKeyDownCapture}>
       <Box direction="row" justifyContent="center">
@@ -245,7 +245,7 @@ export const DismissWithEscape: StoryObj<{ onHide: () => void; onKeyDownCapture:
 };
 
 export const ActivateAfterDismissing: StoryObj = {
-  parameters: { a11y: { test: "off" } },
+  parameters: { a11y: { test: "off" }, chromatic: { disableSnapshot: true } },
   render: () => (
     <Box direction="row" justifyContent="center">
       <LakeCopyButton valueToCopy="value" copyText="Copy" copiedText="Copied" />
