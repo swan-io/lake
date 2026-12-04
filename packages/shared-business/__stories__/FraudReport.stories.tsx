@@ -1,17 +1,369 @@
-import { Meta } from "@storybook/react";
-import { LakeText } from "@swan-io/lake/src/components/LakeText";
-import { colors } from "@swan-io/lake/src/constants/design";
-import { fraudReportSteps } from "../src/utils/fraudReport/types";
+import { Future, Option, Result } from "@bloodyowl/boxed";
+import { Meta, StoryObj } from "@storybook/react";
+import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor";
+import { useState } from "react";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { FraudReport } from "../src/components/FraudReport/FraudReport";
+import { TransactionPicker } from "../src/components/FraudReport/TransactionPicker";
+import type { FraudReportTransactionPickerProps } from "../src/components/FraudReport/TransactionsStep";
+import { useFraudReportFlow } from "../src/hooks/useFraudReportFlow";
+import type { FraudReportApi } from "../src/utils/fraudReport/api";
+import {
+  createFakeFraudReportApi,
+  createFakeTransaction,
+  FakeFraudReportApiConfig,
+} from "../src/utils/fraudReport/fakeApi";
+import type { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
+import type { FraudReportAccountMembership } from "../src/utils/fraudReport/victim";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
 export default {
   title: "Fraud report/FraudReport",
-} as Meta;
+  component: FraudReport,
+} as Meta<typeof FraudReport>;
 
-export const Steps = () => (
-  <StoryBlock title="Fraud report" description={["Report fraudulent transactions to Swan"]}>
-    <StoryPart title="Steps">
-      <LakeText color={colors.gray[900]}>{fraudReportSteps.join(" → ")}</LakeText>
+const ACCOUNT_ID = "account-1";
+
+const julia: FraudReportAccountMembership = { id: "member-1", name: "Julia Fox" };
+const nicolas: FraudReportAccountMembership = { id: "member-2", name: "Nicolas Martin" };
+
+const rewe = createFakeTransaction(
+  "abe8df9b-1877-46ac-8535-ed01d88be739",
+  "SepaCreditTransferOut",
+  {
+    counterparty: "REWE",
+    executionDate: "2026-11-04T12:00:00.000Z",
+    amount: { value: "3010.99", currency: "EUR" },
+  },
+);
+
+const lidl = createFakeTransaction(
+  "79a640cb-6223-423c-8321-4192f73f668b",
+  "SepaInstantCreditTransferOut",
+  {
+    counterparty: "Lidl",
+    executionDate: "2026-11-03T12:00:00.000Z",
+    amount: { value: "9434.69", currency: "EUR" },
+  },
+);
+
+const rows: FraudReportPickerRow[] = [rewe, lidl].map(transaction => ({
+  transaction,
+  cardAccountMembershipId: null,
+  alreadyReported: false,
+}));
+
+const createApi = (config: Partial<FakeFraudReportApiConfig> = {}) =>
+  createFakeFraudReportApi({
+    transactions: [
+      { id: rewe.id, type: "SepaCreditTransferOut", accountId: ACCOUNT_ID },
+      { id: lidl.id, type: "SepaInstantCreditTransferOut", accountId: ACCOUNT_ID },
+    ],
+    accountMemberships: [julia, nicolas].map(({ id }) => ({ id, accountId: ACCOUNT_ID })),
+    ...config,
+  });
+
+type ReportProps = {
+  // Called once per mount, so each run of a story starts from a fresh adapter
+  makeApi: () => FraudReportApi;
+  canReportForOthers?: boolean;
+};
+
+const Report = ({ makeApi, canReportForOthers = false }: ReportProps) => {
+  const [api] = useState(makeApi);
+  const [left, setLeft] = useState(false);
+  const flow = useFraudReportFlow({ api, onExit: () => setLeft(true), canReportForOthers });
+
+  const renderPicker = (props: FraudReportTransactionPickerProps) => (
+    <TransactionPicker
+      {...props}
+      rows={rows}
+      victimAccountMembershipId={flow.values.victimAccountMembershipId}
+    />
+  );
+
+  return left ? null : (
+    <WithCurrentColor variant="live">
+      <FraudReport
+        flow={flow}
+        api={api}
+        accountMemberships={[julia, nicolas]}
+        currentAccountMembership={Option.Some(julia)}
+        renderPicker={renderPicker}
+      />
+    </WithCurrentColor>
+  );
+};
+
+export const Flow = () => (
+  <StoryBlock
+    title="Fraud report"
+    description={["The whole flow, from the intro to the confirmation, on the fake adapter"]}
+  >
+    <StoryPart title="Report for yourself">
+      <Report makeApi={() => createApi({ delay: 300 })} />
     </StoryPart>
   </StoryBlock>
 );
+
+type Story = StoryObj<ReportProps>;
+
+const render = (args: ReportProps) => <Report {...args} />;
+
+type Canvas = ReturnType<typeof within>;
+type User = ReturnType<typeof userEvent.setup>;
+
+const findHeading = (canvas: Canvas, name: string) => canvas.findByRole("heading", { name });
+
+const continueTo = async (canvas: Canvas, user: User, heading: string, button = "Continue") => {
+  await user.click(canvas.getByRole("button", { name: button }));
+  return findHeading(canvas, heading);
+};
+
+const expectBusy = (canvas: Canvas, name: string) =>
+  waitFor(() => expect(canvas.getByRole("button", { name })).toHaveAttribute("aria-busy", "true"));
+
+// Walks a transfer-only report, for the member themselves, up to the review step. With
+// `checkLoading`, the adapter must answer slowly: Continue shows its loading state while it saves.
+const walkToReview = async (canvas: Canvas, { checkLoading = false, forNicolas = false } = {}) => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const modal = within(document.body);
+
+  await user.click(canvas.getByRole("button", { name: "Start" }));
+
+  const victimHeading = await findHeading(
+    canvas,
+    forNicolas ? "Choose who this report is for" : "Confirm who this report is for",
+  );
+  await waitFor(() => expect(victimHeading).toHaveFocus());
+
+  if (forNicolas) {
+    await user.click(canvas.getByText("No"));
+    await user.click(await canvas.findByRole("button", { name: /Who are you reporting for\?/ }));
+    await user.click(await modal.findByRole("option", { name: /Nicolas Martin/ }));
+  } else {
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
+  }
+
+  const transactionsHeading = await continueTo(canvas, user, "Select transactions to report");
+  await waitFor(() => expect(transactionsHeading).toHaveFocus());
+
+  await user.click(canvas.getByRole("button", { name: "Select transactions" }));
+  await user.click(await modal.findByRole("checkbox", { name: /^Select REWE/ }));
+  await user.click(modal.getByRole("button", { name: "Confirm selection" }));
+  await waitFor(() =>
+    expect(modal.queryByRole("button", { name: "Confirm selection" })).toBeNull(),
+  );
+
+  await user.click(canvas.getByRole("button", { name: "Continue" }));
+  if (checkLoading) {
+    await expectBusy(canvas, "Continue");
+  }
+  await findHeading(canvas, "Describe what happened");
+
+  await user.click(canvas.getByText("No"));
+  await user.type(canvas.getByRole("textbox", { name: "What happened" }), "Payments I didn't make");
+  await user.click(canvas.getByRole("button", { name: "Type of fraud" }));
+  const [typology] = modal.getAllByRole("option");
+  if (typology != null) {
+    await user.click(typology);
+  }
+
+  await continueTo(canvas, user, "Select who you informed about the fraud");
+  await continueTo(canvas, user, "Add supporting documents");
+
+  await user.upload(
+    canvas.getByLabelText(/Police report/),
+    new File(["file"], "police_report.pdf", { type: "application/pdf" }),
+  );
+  await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
+
+  const reviewHeading = await continueTo(canvas, user, "Check your report", "Review report");
+  await waitFor(() => expect(reviewHeading).toHaveFocus());
+
+  return user;
+};
+
+export const ReportForYourself: Story = {
+  args: { makeApi: () => createApi() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas);
+
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
+    await expect(canvas.getByText("Payments I didn't make")).toBeVisible();
+
+    await continueTo(canvas, user, "Add supporting documents", "Previous");
+    await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
+    await continueTo(canvas, user, "Check your report", "Review report");
+
+    const submittedHeading = await continueTo(canvas, user, "Report submitted", "Submit report");
+    await waitFor(() => expect(submittedHeading).toHaveFocus());
+  },
+};
+
+export const ReportForSomeoneElse: Story = {
+  args: { makeApi: () => createApi(), canReportForOthers: true },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas, { forNicolas: true });
+
+    await expect(canvas.getByText("Nicolas Martin")).toBeVisible();
+    await expect(canvas.queryByText("Julia Fox")).toBeNull();
+
+    await continueTo(canvas, user, "Report submitted", "Submit report");
+  },
+};
+
+const networkError = () =>
+  Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") }));
+
+const typologyMissing = () =>
+  Future.value(
+    Result.Error({
+      kind: "rejection" as const,
+      rejection: {
+        __typename: "DisputeCaseIncompleteRejection" as const,
+        message: "",
+        missingFields: [{ path: ["fraudDetails", "reportedTypology"] }],
+      },
+    }),
+  );
+
+// Each submit answers with the next outcome: "send" uses the fake adapter
+const withSubmits = (
+  api: FraudReportApi,
+  outcomes: ("send" | "networkError" | "typologyMissing")[],
+) => {
+  let calls = 0;
+
+  return {
+    ...api,
+    submit: (input: Parameters<FraudReportApi["submit"]>[0]) => {
+      const outcome = outcomes[calls++] ?? "send";
+      return outcome === "networkError"
+        ? networkError()
+        : outcome === "typologyMissing"
+          ? typologyMissing()
+          : api.submit(input);
+    },
+  };
+};
+
+export const ErrorOnSubmit: Story = {
+  args: { makeApi: () => withSubmits(createApi(), ["networkError"]) },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas);
+
+    await user.click(canvas.getByRole("button", { name: "Submit report" }));
+
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("An error occurred");
+    await expect(canvas.getByRole("heading", { name: "Check your report" })).toBeVisible();
+
+    await continueTo(canvas, user, "Report submitted", "Submit report");
+    await expect(canvas.queryByText("An error occurred")).toBeNull();
+  },
+};
+
+export const SentBackToAStep: Story = {
+  args: { makeApi: () => withSubmits(createApi(), ["typologyMissing"]) },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas);
+
+    await user.click(canvas.getByRole("button", { name: "Submit report" }));
+
+    await findHeading(canvas, "Describe what happened");
+    const alert = canvas.getByRole("alert");
+    await expect(alert).toHaveTextContent("Some information is missing from this report");
+    // The reason comes before the heading: focus starts there
+    await waitFor(() => expect(alert).toHaveFocus());
+  },
+};
+
+const alreadyReported = () =>
+  createApi({ delay: 300, alreadyReported: [{ transactionId: rewe.id, disputeCaseId: null }] });
+
+const submitSpy = fn<FraudReportApi["submit"]>();
+
+const spiedSubmitApi = () => {
+  const api = alreadyReported();
+  submitSpy.mockReset();
+  submitSpy.mockImplementation(api.submit);
+  return { ...api, submit: submitSpy };
+};
+
+export const RejectedThenTryAgain: Story = {
+  args: { makeApi: spiedSubmitApi },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas, { checkLoading: true });
+
+    await user.click(canvas.getByRole("button", { name: "Submit report" }));
+    await expectBusy(canvas, "Submit report");
+
+    const rejectedHeading = await findHeading(canvas, "Report not submitted");
+    await waitFor(() => expect(rejectedHeading).toHaveFocus());
+    // The stepper shows the last step as the active one
+    await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent(
+      "Confirmation",
+    );
+    // The rejected screen has its own message: no alert above it
+    await expect(canvas.queryByRole("alert")).toBeNull();
+    await expect(submitSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(canvas.getByRole("button", { name: "Try again" }));
+    await expectBusy(canvas, "Try again");
+
+    // Sent again with the answers kept, and rejected again
+    await waitFor(() => expect(submitSpy).toHaveBeenCalledTimes(2));
+    await expect(submitSpy.mock.calls[1]).toEqual(submitSpy.mock.calls[0]);
+    await waitFor(() =>
+      expect(canvas.getByRole("button", { name: "Try again" })).toHaveAttribute(
+        "aria-busy",
+        "false",
+      ),
+    );
+    await expect(canvas.getByRole("heading", { name: "Report not submitted" })).toBeVisible();
+    await expect(canvas.queryByRole("alert")).toBeNull();
+  },
+};
+
+export const TryAgainFails: Story = {
+  args: { makeApi: () => withSubmits(alreadyReported(), ["send", "networkError"]) },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas);
+    await continueTo(canvas, user, "Report not submitted", "Submit report");
+
+    await user.click(canvas.getByRole("button", { name: "Try again" }));
+
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("An error occurred");
+    await expect(canvas.getByRole("heading", { name: "Report not submitted" })).toBeVisible();
+  },
+};
+
+export const Rejected: Story = {
+  args: {
+    makeApi: () =>
+      createApi({ alreadyReported: [{ transactionId: rewe.id, disputeCaseId: null }] }),
+  },
+  render: args => (
+    <StoryBlock title="Rejected" description={["The report ends on the rejected screen"]}>
+      <StoryPart title="Desktop">
+        <Report {...args} />
+      </StoryPart>
+    </StoryBlock>
+  ),
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas);
+    await continueTo(canvas, user, "Report not submitted", "Submit report");
+  },
+};

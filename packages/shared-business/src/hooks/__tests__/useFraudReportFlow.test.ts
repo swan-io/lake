@@ -54,7 +54,12 @@ const setup = (
       ...config,
     }),
     resumeFrom,
-  }: { fake?: FraudReportApi; resumeFrom?: FraudReportResumeFrom } = {},
+    canReportForOthers = true,
+  }: {
+    fake?: FraudReportApi;
+    resumeFrom?: FraudReportResumeFrom;
+    canReportForOthers?: boolean;
+  } = {},
 ) => {
   const calls: Call[] = [];
 
@@ -82,7 +87,9 @@ const setup = (
   };
 
   const onExit = vi.fn();
-  const { result, unmount } = renderHook(() => useFraudReportFlow({ api, onExit, resumeFrom }));
+  const { result, unmount } = renderHook(() =>
+    useFraudReportFlow({ api, onExit, resumeFrom, canReportForOthers }),
+  );
 
   return {
     result,
@@ -96,6 +103,7 @@ const setup = (
     cancel: () => act(() => result.current.cancel()),
     resume: () => act(() => result.current.resume()),
     startOver: () => act(() => result.current.startOver()),
+    retry: () => act(() => result.current.retry()),
   };
 };
 
@@ -1053,7 +1061,7 @@ describe("cancel", () => {
     expect(flow.onExit).not.toHaveBeenCalled();
   });
 
-  test("ends the report on the rejected step when the draft expired", () => {
+  test("leaves when the draft expired", () => {
     let date = new Date("2026-11-26T10:00:00.000Z");
     const flow = setup({ now: () => date });
     startReport(flow, { victim: "member-1", transactions: [card] });
@@ -1061,15 +1069,12 @@ describe("cancel", () => {
 
     flow.cancel();
 
-    expect(flow.result.current.step).toBe("Rejected");
-    expectRejection(flow, {
-      __typename: "DisputeCaseWrongStatusRejection",
-      currentStatus: "Expired",
-    });
-    expect(flow.onExit).not.toHaveBeenCalled();
+    expect(flow.callNames()).toEqual(["draft", "cancel"]);
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expectReset(flow);
   });
 
-  test("ends the report on the rejected step when the case isn't found", () => {
+  test("leaves when the case isn't found", () => {
     const flow = setup();
     startReport(flow, { victim: "member-1", transactions: [card] });
     vi.spyOn(flow.fake, "cancel").mockReturnValueOnce(
@@ -1082,9 +1087,8 @@ describe("cancel", () => {
 
     flow.cancel();
 
-    expect(flow.result.current.step).toBe("Rejected");
-    expectRejection(flow, { __typename: "DisputeCaseNotFoundRejection" });
-    expect(flow.onExit).not.toHaveBeenCalled();
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expectReset(flow);
   });
 
   test.each([
@@ -1476,5 +1480,169 @@ describe("resume", () => {
     flow.unmount();
 
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("documents", () => {
+  test("exposes the case's supporting document collection once the draft exists", () => {
+    const flow = setup();
+    flow.next();
+    flow.next({ victimAccountMembershipId: "member-1" });
+
+    expect(flow.result.current.supportingDocumentCollectionId.isNone()).toBe(true);
+
+    flow.next({ transactions: [card] });
+
+    const disputeCaseId = flow.result.current.disputeCaseId.toUndefined() ?? "";
+    let collectionId: string | undefined;
+    flow.fake.getCase({ disputeCaseId }).onResolve(result => {
+      collectionId = result
+        .toOption()
+        .flatMap(savedCase => savedCase)
+        .map(({ supportingDocumentCollection }) => supportingDocumentCollection.id)
+        .toUndefined();
+    });
+
+    expect(collectionId).toEqual(expect.any(String));
+    expect(flow.result.current.supportingDocumentCollectionId.toUndefined()).toBe(collectionId);
+  });
+});
+
+describe("users who can only report for themselves", () => {
+  test("ends the report on the rejected step when their victim isn't found", () => {
+    const flow = setup(
+      {
+        transactions: [
+          ...seededTransactions(),
+          { id: "transfer-2", accountId: "account-2", type: "SepaCreditTransferOut" },
+        ],
+      },
+      { canReportForOthers: false },
+    );
+    startReport(flow, { victim: "member-2", transactions: [transfer] });
+    flow.previous();
+    flow.next({ transactions: [createFakeTransaction("transfer-2", "SepaCreditTransferOut")] });
+
+    expect(flow.result.current.step).toBe("Rejected");
+    expectRejection(flow, { __typename: "AccountMembershipNotFoundRejection" });
+  });
+});
+
+describe("retry", () => {
+  const notFound = () =>
+    rejected({
+      __typename: "DisputeCaseNotFoundRejection",
+      disputeCaseId: "case-1",
+      message: "",
+    });
+
+  test("sends the submit again from the rejected step, with the values kept", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next();
+    flow.next();
+    const { values } = flow.result.current;
+    vi.spyOn(flow.fake, "submit").mockReturnValueOnce(notFound());
+    flow.next();
+    expect(flow.result.current.step).toBe("Rejected");
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Submitted");
+    expect(flow.result.current.values).toEqual(values);
+    expect(flow.result.current.error.isNone()).toBe(true);
+    expect(flow.callNames()).toEqual(["draft", "update", "update", "submit", "submit"]);
+  });
+
+  test("sends the update again when an update ended the report", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    vi.spyOn(flow.fake, "update").mockReturnValueOnce(notFound());
+    flow.next(incident);
+    expect(flow.result.current.step).toBe("Rejected");
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Card");
+    expect(flow.callNames()).toEqual(["draft", "update", "update"]);
+    expect(flow.calls.at(-1)?.input).toEqual(flow.calls.at(-2)?.input);
+  });
+
+  test("stays on the rejected step when the call is rejected again", () => {
+    const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next();
+    flow.next();
+    flow.next();
+    expect(flow.result.current.step).toBe("Rejected");
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Rejected");
+    expectRejection(flow, { __typename: "DisputeCaseTransactionsAlreadyReportedRejection" });
+    expect(flow.callNames()).toEqual(["draft", "update", "update", "submit", "submit"]);
+  });
+
+  test("shows the call as pending and ignores a second retry until it ends", () => {
+    const flow = setup({ delay: 100 });
+    vi.useFakeTimers();
+    flow.next();
+    flow.next({ victimAccountMembershipId: "member-1" });
+    vi.spyOn(flow.fake, "draft").mockReturnValueOnce(
+      rejected({
+        __typename: "DisputeCaseTransactionsOutsideReportingWindowRejection",
+        message: "",
+        transactions: [
+          { transactionId: "card-1", reportingWindowEndedAt: "2026-01-01T00:00:00.000Z" },
+        ],
+      }),
+    );
+    flow.next({ transactions: [card] });
+    expect(flow.result.current.step).toBe("Rejected");
+
+    flow.retry();
+    flow.retry();
+
+    expect(flow.result.current.saving).toBe(true);
+    expect(flow.callNames()).toEqual(["draft", "draft"]);
+
+    act(() => vi.advanceTimersByTime(100));
+
+    expect(flow.result.current.saving).toBe(false);
+    expect(flow.result.current.step).toBe("Incident");
+  });
+
+  test("stays on the rejected step and exposes the error when the retry fails, then retries again", () => {
+    const error = new Error("Network error");
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next();
+    flow.next();
+    vi.spyOn(flow.fake, "submit")
+      .mockReturnValueOnce(notFound())
+      .mockReturnValueOnce(Future.value(Result.Error({ kind: "error" as const, error })));
+    flow.next();
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Rejected");
+    expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Submitted");
+  });
+
+  test("does nothing outside the rejected step", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Incident");
+    expect(flow.callNames()).toEqual(["draft"]);
   });
 });
