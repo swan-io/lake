@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import en from "../../locales/en.json";
-import { getTransactionsLimitMessage } from "../fraudReport/messages";
+import { getFlowErrorMessage, getTransactionsLimitMessage } from "../fraudReport/messages";
 import { MAX_TRANSACTIONS } from "../fraudReport/transactions";
 
 test("gives the limit of a report", () => {
@@ -39,4 +39,41 @@ test.each([
 ] as const)("%s takes the limit as an argument", key => {
   expect(en[key]).toContain("{max}");
   expect(en[key]).not.toContain(String(MAX_TRANSACTIONS));
+});
+
+describe("getFlowErrorMessage", () => {
+  test("gives the rejection's message", () => {
+    expect(
+      getFlowErrorMessage({
+        kind: "rejection",
+        rejection: {
+          __typename: "DisputeCaseNotFoundRejection",
+          message: "",
+          disputeCaseId: "case-1",
+        },
+      }),
+    ).toBe(en["rejection.DisputeCaseNotFoundRejection"]);
+  });
+
+  test("gives the limit the transactions limit rejection carries", () => {
+    expect(
+      getFlowErrorMessage({
+        kind: "rejection",
+        rejection: {
+          __typename: "DisputeCaseTransactionsLimitExceededRejection",
+          message: "",
+          transactionCount: 60,
+          maxTransactionCount: 50,
+        },
+      }),
+    ).toBe(getTransactionsLimitMessage({ max: 50 }));
+  });
+
+  test.each([
+    { name: "a network error", error: new Error("Network error") },
+    { name: "a FORBIDDEN error", error: new Error("FORBIDDEN") },
+    { name: "an unknown value", error: undefined },
+  ])("gives the generic error for $name", ({ error }) => {
+    expect(getFlowErrorMessage({ kind: "error", error })).toBe(en["error.generic"]);
+  });
 });
