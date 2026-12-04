@@ -8,7 +8,7 @@ import {
   fraudReportDetailsSteps,
 } from "./types";
 
-type FixingStep = Exclude<FraudReportLayoutStep, "Submitted" | "Documents">;
+type FixingStep = Exclude<FraudReportLayoutStep, "Submitted" | "Documents" | "Review">;
 
 export type FraudReportRejectionStep = FixingStep | "Submitted" | "Rejected";
 

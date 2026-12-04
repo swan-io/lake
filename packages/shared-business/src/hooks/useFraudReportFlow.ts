@@ -167,7 +167,8 @@ export const useFraudReportFlow = ({
         pending.current ||
         state.saving ||
         isFinalStep(state.step) ||
-        (state.step === "Intro" && state.resumable.isLoading())
+        (state.step === "Intro" && state.resumable.isLoading()) ||
+        (state.step === "Review" && state.savedCase.isNone())
       ) {
         return;
       }
@@ -189,7 +190,7 @@ export const useFraudReportFlow = ({
 
       const request = match(state.step)
         .returnType<Option<FraudReportApiResult<FraudReportCase, FraudReportRejection>>>()
-        .with("Intro", "Victim", () => Option.None())
+        .with("Intro", "Victim", "Documents", () => Option.None())
         .with("Transactions", "Incident", "Card", "Transfer", "Fraudster", () =>
           Option.Some(
             state.savedCase.match({
@@ -205,7 +206,7 @@ export const useFraudReportFlow = ({
             }),
           ),
         )
-        .with("Documents", () => state.savedCase.map(({ id }) => api.submit({ disputeCaseId: id })))
+        .with("Review", () => state.savedCase.map(({ id }) => api.submit({ disputeCaseId: id })))
         .exhaustive();
 
       request.match({

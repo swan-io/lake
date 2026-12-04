@@ -72,7 +72,7 @@ const Step = ({
   onPrevious = noop,
   renderTransactionLink,
 }: Partial<Props>) => (
-  <FraudReportLayout activeStep="Submitted" detailsSteps={getDetailsSteps(values)}>
+  <FraudReportLayout activeStep="Review" detailsSteps={getDetailsSteps(values)}>
     <ReviewStep
       values={values}
       victimName={victimName}
