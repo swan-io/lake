@@ -124,6 +124,7 @@ const outsideReportingWindow = (
 const context: FraudReportRejectionContext = {
   detailsSteps: fraudReportDetailsSteps,
   selectedTransactionIds: ["card-1"],
+  canReportForOthers: true,
 };
 
 describe("getRejectionStep", () => {
@@ -138,6 +139,18 @@ describe("getRejectionStep", () => {
         context,
       ),
     ).toBe("Submitted");
+  });
+});
+
+describe("getRejectionStep: victim not found", () => {
+  const rejection = rejections.AccountMembershipNotFoundRejection;
+
+  test("goes back to the victim step when the user can report for others", () => {
+    expect(getRejectionStep(rejection, { ...context, canReportForOthers: true })).toBe("Victim");
+  });
+
+  test("rejects the report when the user can only report for themselves", () => {
+    expect(getRejectionStep(rejection, { ...context, canReportForOthers: false })).toBe("Rejected");
   });
 });
 

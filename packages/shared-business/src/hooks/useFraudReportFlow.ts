@@ -36,6 +36,11 @@ export type FraudReportFlowStep = "Intro" | FraudReportLayoutStep | "Rejected";
 
 type FlowError = FraudReportApiError<FraudReportRejection>;
 
+// The last call that failed, for the rejected step's "Try again"
+type FailedCall =
+  | { kind: "next"; step: FraudReportFlowStep; values: FraudReportFormValues }
+  | { kind: "cancel"; disputeCaseId: string };
+
 type State = {
   step: FraudReportFlowStep;
   values: FraudReportFormValues;
@@ -44,6 +49,7 @@ type State = {
   saving: boolean;
   error: Option<FlowError>;
   resumable: AsyncData<Option<FraudReportCase>>;
+  failedCall: Option<FailedCall>;
 };
 
 const initialState: State = {
@@ -54,6 +60,7 @@ const initialState: State = {
   saving: false,
   error: Option.None(),
   resumable: AsyncData.NotAsked(),
+  failedCall: Option.None(),
 };
 
 // Keeps "no lookup" and "looking" as they are, so only an offer turns into "nothing to offer"
@@ -70,6 +77,7 @@ const getErrorChange = (
   state: State,
   values: FraudReportFormValues,
   error: FlowError,
+  canReportForOthers: boolean,
 ): Pick<State, "step" | "error"> => {
   const step = match(error)
     .returnType<FraudReportFlowStep>()
@@ -77,6 +85,7 @@ const getErrorChange = (
       getRejectionStep(rejection, {
         detailsSteps: getDetailsSteps(values),
         selectedTransactionIds: toTransactionIds(values),
+        canReportForOthers,
       }),
     )
     .with({ kind: "error" }, () => state.step)
@@ -94,14 +103,22 @@ const getSteps = (values: FraudReportFormValues) =>
     step === "Details" ? getDetailsSteps(values) : [step],
   );
 
+const getNextStep = (step: FraudReportFlowStep, values: FraudReportFormValues) => {
+  const steps = getSteps(values);
+  return Option.fromUndefined(steps[steps.indexOf(step) + 1]).getOr(step);
+};
+
 export const useFraudReportFlow = ({
   api,
   onExit,
   resumeFrom,
+  canReportForOthers,
 }: {
   api: FraudReportFlowApi;
   onExit: () => void;
   resumeFrom?: FraudReportResumeFrom;
+  // False when the user can only report for themselves: a victim rejection then ends the report
+  canReportForOthers: boolean;
 }) => {
   const [state, setState] = useState(() =>
     resumeFrom == null ? initialState : { ...initialState, resumable: AsyncData.Loading() },
@@ -161,6 +178,69 @@ export const useFraudReportFlow = ({
     pending.current = state.saving;
   }, [state]);
 
+  const getRequest = useCallback(
+    (step: FraudReportFlowStep, values: FraudReportFormValues) =>
+      match(step)
+        .returnType<Option<FraudReportApiResult<FraudReportCase, FraudReportRejection>>>()
+        .with("Intro", "Victim", "Documents", "Submitted", "Rejected", () => Option.None())
+        .with("Transactions", "Incident", "Card", "Transfer", "Fraudster", () =>
+          Option.Some(
+            state.savedCase.match({
+              None: () => api.draft(toDraftInput(values)),
+              Some: savedCase =>
+                api.update(
+                  toUpdateInput({
+                    disputeCaseId: savedCase.id,
+                    values,
+                    savedTransactionIds: state.savedTransactionIds,
+                  }),
+                ),
+            }),
+          ),
+        )
+        .with("Review", () => state.savedCase.map(({ id }) => api.submit({ disputeCaseId: id })))
+        .exhaustive(),
+    [api, state],
+  );
+
+  // Sends the call of `step`, then moves to the step after it
+  const send = useCallback(
+    (
+      step: FraudReportFlowStep,
+      values: FraudReportFormValues,
+      request: FraudReportApiResult<FraudReportCase, FraudReportRejection>,
+    ) => {
+      const transactionIds = toTransactionIds(values);
+
+      pending.current = true;
+      setState(current => ({ ...current, values, saving: true, error: Option.None() }));
+
+      request.onResolve(result => {
+        result.match({
+          Ok: savedCase => {
+            setState(current => ({
+              ...current,
+              savedCase: Option.Some(savedCase),
+              savedTransactionIds: transactionIds,
+              saving: false,
+              step: getNextStep(step, values),
+              failedCall: Option.None(),
+            }));
+          },
+          Error: error => {
+            setState(current => ({
+              ...current,
+              saving: false,
+              failedCall: Option.Some({ kind: "next", step, values }),
+              ...getErrorChange(state, values, error, canReportForOthers),
+            }));
+          },
+        });
+      });
+    },
+    [canReportForOthers, state],
+  );
+
   const next = useCallback(
     (input: Partial<FraudReportFormValues> = {}) => {
       if (
@@ -184,70 +264,21 @@ export const useFraudReportFlow = ({
         ? { ...merged, transactions: kept, ...emptyCardAnswers }
         : merged;
 
-      const steps = getSteps(values);
-      const nextStep = Option.fromUndefined(steps[steps.indexOf(state.step) + 1]).getOr(state.step);
-      const transactionIds = toTransactionIds(values);
-
-      const request = match(state.step)
-        .returnType<Option<FraudReportApiResult<FraudReportCase, FraudReportRejection>>>()
-        .with("Intro", "Victim", "Documents", () => Option.None())
-        .with("Transactions", "Incident", "Card", "Transfer", "Fraudster", () =>
-          Option.Some(
-            state.savedCase.match({
-              None: () => api.draft(toDraftInput(values)),
-              Some: savedCase =>
-                api.update(
-                  toUpdateInput({
-                    disputeCaseId: savedCase.id,
-                    values,
-                    savedTransactionIds: state.savedTransactionIds,
-                  }),
-                ),
-            }),
-          ),
-        )
-        .with("Review", () => state.savedCase.map(({ id }) => api.submit({ disputeCaseId: id })))
-        .exhaustive();
-
-      request.match({
+      getRequest(state.step, values).match({
         None: () => {
           setState(current => ({
             ...current,
             values,
-            step: nextStep,
+            step: getNextStep(state.step, values),
             error: Option.None(),
             // Starting the report closes the offer: the draft stays, to expire or be found again
             resumable: closeOffer(current.resumable),
           }));
         },
-        Some: future => {
-          pending.current = true;
-          setState(current => ({ ...current, values, saving: true, error: Option.None() }));
-
-          future.onResolve(result => {
-            result.match({
-              Ok: savedCase => {
-                setState(current => ({
-                  ...current,
-                  savedCase: Option.Some(savedCase),
-                  savedTransactionIds: transactionIds,
-                  saving: false,
-                  step: nextStep,
-                }));
-              },
-              Error: error => {
-                setState(current => ({
-                  ...current,
-                  saving: false,
-                  ...getErrorChange(state, values, error),
-                }));
-              },
-            });
-          });
-        },
+        Some: request => send(state.step, values, request),
       });
     },
-    [api, state],
+    [getRequest, send, state],
   );
 
   const previous = useCallback(() => {
@@ -262,45 +293,63 @@ export const useFraudReportFlow = ({
     });
   }, [state]);
 
+  // A cancel that ends after the user left must not take them away from where they went
+  const exit = useCallback(() => {
+    if (mounted.current) {
+      setState(initialState);
+      onExitRef.current();
+    }
+  }, []);
+
+  const sendCancel = useCallback(
+    (disputeCaseId: string) => {
+      pending.current = true;
+      setState(current => ({ ...current, saving: true, error: Option.None() }));
+
+      api.cancel({ disputeCaseId }).onResolve(result => {
+        result.match({
+          Ok: exit,
+          Error: error => {
+            setState(current => ({
+              ...current,
+              saving: false,
+              failedCall: Option.Some({ kind: "cancel", disputeCaseId }),
+              ...getErrorChange(state, state.values, error, canReportForOthers),
+            }));
+          },
+        });
+      });
+    },
+    [api, canReportForOthers, exit, state],
+  );
+
   const cancel = useCallback(() => {
     if (pending.current || state.saving) {
       return;
     }
-
-    // A cancel that ends after the user left must not take them away from where they went
-    const exit = () => {
-      if (mounted.current) {
-        setState(initialState);
-        onExitRef.current();
-      }
-    };
 
     // The report is over: leave, and let any draft left behind expire
     const disputeCaseId = isFinalStep(state.step)
       ? Option.None<string>()
       : state.savedCase.map(({ id }) => id);
 
-    disputeCaseId.match({
-      None: exit,
-      Some: disputeCaseId => {
-        pending.current = true;
-        setState(current => ({ ...current, saving: true, error: Option.None() }));
+    disputeCaseId.match({ None: exit, Some: sendCancel });
+  }, [exit, sendCancel, state]);
 
-        api.cancel({ disputeCaseId }).onResolve(result => {
-          result.match({
-            Ok: exit,
-            Error: error => {
-              setState(current => ({
-                ...current,
-                saving: false,
-                ...getErrorChange(state, state.values, error),
-              }));
-            },
-          });
-        });
-      },
+  const retry = useCallback(() => {
+    if (pending.current || state.saving || state.step !== "Rejected") {
+      return;
+    }
+
+    state.failedCall.tapSome(call => {
+      match(call)
+        .with({ kind: "next" }, ({ step, values }) => {
+          getRequest(step, values).tapSome(request => send(step, values, request));
+        })
+        .with({ kind: "cancel" }, ({ disputeCaseId }) => sendCancel(disputeCaseId))
+        .exhaustive();
     });
-  }, [api, state]);
+  }, [getRequest, send, sendCancel, state]);
 
   const resume = useCallback(() => {
     if (pending.current || state.saving || state.step !== "Intro") {
@@ -342,7 +391,7 @@ export const useFraudReportFlow = ({
             ...result.match<Partial<State>>({
               Ok: () => closed,
               Error: error => {
-                const change = getErrorChange(state, state.values, error);
+                const change = getErrorChange(state, state.values, error, canReportForOthers);
 
                 return match(error)
                   .returnType<Partial<State>>()
@@ -361,18 +410,23 @@ export const useFraudReportFlow = ({
         });
       });
     });
-  }, [api, state]);
+  }, [api, canReportForOthers, state]);
 
   return {
     step: state.step,
     detailsSteps: getDetailsSteps(state.values),
     values: state.values,
     disputeCaseId: state.savedCase.map(({ id }) => id),
+    supportingDocumentCollectionId: state.savedCase.map(
+      ({ supportingDocumentCollection }) => supportingDocumentCollection.id,
+    ),
     saving: state.saving,
     error: state.error,
     next,
     previous,
     cancel,
+    retry,
+    canReportForOthers,
     resumable: state.resumable,
     resume,
     startOver,

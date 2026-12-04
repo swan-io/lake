@@ -16,6 +16,8 @@ export type FraudReportRejectionContext = {
   // The Details sub-steps the user's flow goes through
   detailsSteps: readonly FraudReportDetailsStep[];
   selectedTransactionIds: readonly string[];
+  // False when the user can only name themselves: the victim step can't fix a victim rejection
+  canReportForOthers: boolean;
 };
 
 const fixingSteps: FixingStep[] = [
@@ -97,7 +99,9 @@ export const getRejectionStep = (
 ): FraudReportRejectionStep =>
   match(rejection)
     .returnType<FraudReportRejectionStep>()
-    .with({ __typename: "AccountMembershipNotFoundRejection" }, () => "Victim")
+    .with({ __typename: "AccountMembershipNotFoundRejection" }, () =>
+      context.canReportForOthers ? "Victim" : "Rejected",
+    )
     .with(
       {
         __typename: P.union(
