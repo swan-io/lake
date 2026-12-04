@@ -16,6 +16,7 @@ import type {
 } from "../../utils/fraudReport/types";
 import {
   DRAFT_LOOKUP_TIMEOUT_MS,
+  FraudReportEvent,
   FraudReportFlowApi,
   FraudReportResumeFrom,
   useFraudReportFlow,
@@ -87,8 +88,9 @@ const setup = (
   };
 
   const onExit = vi.fn();
+  const onEvent = vi.fn();
   const { result, unmount } = renderHook(() =>
-    useFraudReportFlow({ api, onExit, resumeFrom, canReportForOthers }),
+    useFraudReportFlow({ api, onExit, onEvent, resumeFrom, canReportForOthers }),
   );
 
   return {
@@ -98,6 +100,7 @@ const setup = (
     onExit,
     unmount,
     callNames: () => calls.map(({ name }) => name),
+    events: () => onEvent.mock.calls.map(([event]) => event),
     next: (values?: Partial<FraudReportFormValues>) => act(() => result.current.next(values)),
     previous: () => act(() => result.current.previous()),
     cancel: () => act(() => result.current.cancel()),
@@ -553,6 +556,20 @@ describe("submit", () => {
 
 const rejected = <Rejection extends FraudReportRejection>(rejection: Rejection) =>
   Future.value(Result.Error({ kind: "rejection" as const, rejection }));
+
+const notFound = () =>
+  rejected({
+    __typename: "DisputeCaseNotFoundRejection",
+    disputeCaseId: "case-1",
+    message: "",
+  });
+
+const outsideReportingWindow = () =>
+  rejected({
+    __typename: "DisputeCaseTransactionsOutsideReportingWindowRejection",
+    message: "",
+    transactions: [{ transactionId: "card-1", reportingWindowEndedAt: "2026-01-01T00:00:00.000Z" }],
+  });
 
 const expectRejection = (flow: Flow, rejection: Partial<FraudReportRejection>) => {
   expect(flow.result.current.error.toUndefined()).toEqual({
@@ -1529,13 +1546,6 @@ describe("users who can only report for themselves", () => {
 });
 
 describe("retry", () => {
-  const notFound = () =>
-    rejected({
-      __typename: "DisputeCaseNotFoundRejection",
-      disputeCaseId: "case-1",
-      message: "",
-    });
-
   test("sends the submit again from the rejected step, with the values kept", () => {
     const flow = setup();
     startReport(flow, { victim: "member-1", transactions: [card] });
@@ -1590,15 +1600,7 @@ describe("retry", () => {
     vi.useFakeTimers();
     flow.next();
     flow.next({ victimAccountMembershipId: "member-1" });
-    vi.spyOn(flow.fake, "draft").mockReturnValueOnce(
-      rejected({
-        __typename: "DisputeCaseTransactionsOutsideReportingWindowRejection",
-        message: "",
-        transactions: [
-          { transactionId: "card-1", reportingWindowEndedAt: "2026-01-01T00:00:00.000Z" },
-        ],
-      }),
-    );
+    vi.spyOn(flow.fake, "draft").mockReturnValueOnce(outsideReportingWindow());
     flow.next({ transactions: [card] });
     expect(flow.result.current.step).toBe("Rejected");
 
@@ -1644,5 +1646,259 @@ describe("retry", () => {
 
     expect(flow.result.current.step).toBe("Incident");
     expect(flow.callNames()).toEqual(["draft"]);
+  });
+});
+
+describe("events", () => {
+  const walkToSubmitted = (flow: Flow, incidentValues = incident) => {
+    flow.next(incidentValues);
+    for (let index = 0; index < 6 && flow.result.current.step !== "Submitted"; index++) {
+      flow.next();
+    }
+    expect(flow.result.current.step).toBe("Submitted");
+  };
+
+  const untilVictimDone: FraudReportEvent[] = [
+    { type: "Started" },
+    { type: "StepDone", step: "Victim" },
+  ];
+
+  const cardOnlyUntilReview: FraudReportEvent[] = [
+    ...untilVictimDone,
+    { type: "StepDone", step: "Transactions" },
+    { type: "StepDone", step: "Incident" },
+    { type: "StepDone", step: "Card" },
+    { type: "StepDone", step: "Documents" },
+  ];
+
+  const walkToRejected = (flow: Flow) => {
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next();
+    flow.next();
+    flow.next();
+    expect(flow.result.current.step).toBe("Rejected");
+  };
+
+  test("reports the start, each step done and the submit, with nothing about people or money", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [transfer, card] });
+    walkToSubmitted(flow, { ...incident, reportedReason: "Manipulated" });
+
+    expect(flow.events()).toEqual([
+      ...untilVictimDone,
+      { type: "StepDone", step: "Transactions" },
+      { type: "StepDone", step: "Incident" },
+      { type: "StepDone", step: "Card" },
+      { type: "StepDone", step: "Transfer" },
+      { type: "StepDone", step: "Fraudster" },
+      { type: "StepDone", step: "Documents" },
+      { type: "Submitted", rail: "Mixed" },
+    ]);
+  });
+
+  test("reports a step each time the user moves on from it", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.previous();
+    flow.next({ transactions: [card] });
+
+    expect(flow.events()).toEqual([
+      ...untilVictimDone,
+      { type: "StepDone", step: "Transactions" },
+      { type: "StepDone", step: "Transactions" },
+    ]);
+  });
+
+  test.each([
+    { rail: "CardOnly", victim: "member-1", transactions: [card] },
+    { rail: "TransferOnly", victim: "member-2", transactions: [transfer] },
+    { rail: "Mixed", victim: "member-1", transactions: [transfer, card] },
+  ])("reports a $rail report on submit", ({ rail, victim, transactions }) => {
+    const flow = setup();
+    startReport(flow, { victim, transactions });
+    walkToSubmitted(flow);
+
+    expect(flow.events().at(-1)).toEqual({ type: "Submitted", rail });
+  });
+
+  test("reports the rejection that ends the report, then the submit sent again from it", () => {
+    const flow = setup();
+    vi.spyOn(flow.fake, "submit").mockReturnValueOnce(notFound());
+    walkToRejected(flow);
+
+    flow.retry();
+
+    expect(flow.events()).toEqual([
+      ...cardOnlyUntilReview,
+      { type: "Rejected", rejection: "DisputeCaseNotFoundRejection" },
+      { type: "Submitted", rail: "CardOnly" },
+    ]);
+  });
+
+  test("reports the rejection of a draft that ends the report, then the step done when it is sent again", () => {
+    const flow = setup();
+    vi.spyOn(flow.fake, "draft").mockReturnValueOnce(outsideReportingWindow());
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    expect(flow.result.current.step).toBe("Rejected");
+
+    flow.retry();
+
+    expect(flow.events()).toEqual([
+      ...untilVictimDone,
+      { type: "Rejected", rejection: "DisputeCaseTransactionsOutsideReportingWindowRejection" },
+      { type: "StepDone", step: "Transactions" },
+    ]);
+  });
+
+  test("reports the rejection each time the report ends with one", () => {
+    const flow = setup();
+    vi.spyOn(flow.fake, "draft")
+      .mockReturnValueOnce(outsideReportingWindow())
+      .mockReturnValueOnce(
+        rejected({ __typename: "AccountMembershipNotFoundRejection", message: "", id: "member-1" }),
+      )
+      .mockReturnValueOnce(outsideReportingWindow());
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.retry();
+    expect(flow.result.current.step).toBe("Victim");
+
+    flow.next({ victimAccountMembershipId: "member-1" });
+    flow.next({ transactions: [card] });
+
+    expect(flow.events()).toEqual([
+      ...untilVictimDone,
+      { type: "Rejected", rejection: "DisputeCaseTransactionsOutsideReportingWindowRejection" },
+      { type: "StepDone", step: "Victim" },
+      { type: "Rejected", rejection: "DisputeCaseTransactionsOutsideReportingWindowRejection" },
+    ]);
+  });
+
+  test.each<{ name: string; run: () => Flow; events: FraudReportEvent[] }>([
+    {
+      name: "the user goes back",
+      run: () => {
+        const flow = setup();
+        startReport(flow, { victim: "member-1", transactions: [card] });
+        flow.previous();
+        flow.previous();
+        return flow;
+      },
+      events: [...untilVictimDone, { type: "StepDone", step: "Transactions" }],
+    },
+    {
+      name: "a call fails",
+      run: () => {
+        const flow = setup();
+        vi.spyOn(flow.fake, "draft").mockReturnValue(
+          Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") })),
+        );
+        startReport(flow, { victim: "member-1", transactions: [card] });
+        return flow;
+      },
+      events: untilVictimDone,
+    },
+    {
+      name: "a rejection sends the user back to a step",
+      run: () => {
+        const flow = setup();
+        startReport(flow, { victim: "member-unknown", transactions: [transfer] });
+        expect(flow.result.current.step).toBe("Victim");
+        return flow;
+      },
+      events: untilVictimDone,
+    },
+    {
+      name: "the case was submitted elsewhere",
+      run: () => {
+        const flow = setup();
+        startReport(flow, { victim: "member-1", transactions: [card] });
+        flow.next(incident);
+        act(() => {
+          flow.fake.submit({ disputeCaseId: flow.result.current.disputeCaseId.getOr("") });
+        });
+        flow.next({ isLostOrStolen: true });
+        expect(flow.result.current.step).toBe("Submitted");
+        return flow;
+      },
+      events: [
+        ...untilVictimDone,
+        { type: "StepDone", step: "Transactions" },
+        { type: "StepDone", step: "Incident" },
+      ],
+    },
+    {
+      name: "the report is canceled",
+      run: () => {
+        const flow = setup();
+        startReport(flow, { victim: "member-1", transactions: [card] });
+        flow.cancel();
+        expect(flow.onExit).toHaveBeenCalled();
+        return flow;
+      },
+      events: [...untilVictimDone, { type: "StepDone", step: "Transactions" }],
+    },
+    {
+      name: "a draft is resumed",
+      run: () => {
+        const flow = setup({}, { fake: leaveDraft().fake, resumeFrom: fromCard });
+        flow.resume();
+        expect(flow.result.current.step).toBe("Card");
+        flow.next({ isLostOrStolen: true });
+        return flow;
+      },
+      events: [{ type: "StepDone", step: "Card" }],
+    },
+    {
+      name: "the user starts over",
+      run: () => {
+        const flow = setup({}, { fake: leaveDraft().fake, resumeFrom: fromCard });
+        flow.startOver();
+        expect(flow.calls.at(-1)?.name).toBe("cancel");
+        flow.next();
+        return flow;
+      },
+      events: [{ type: "Started" }],
+    },
+    {
+      name: "a retry is rejected again",
+      run: () => {
+        const flow = setup();
+        vi.spyOn(flow.fake, "submit")
+          .mockReturnValueOnce(notFound())
+          .mockReturnValueOnce(notFound());
+        walkToRejected(flow);
+        flow.retry();
+        expect(flow.result.current.step).toBe("Rejected");
+        return flow;
+      },
+      events: [
+        ...cardOnlyUntilReview,
+        { type: "Rejected", rejection: "DisputeCaseNotFoundRejection" },
+      ],
+    },
+    {
+      name: "a retry fails",
+      run: () => {
+        const flow = setup();
+        vi.spyOn(flow.fake, "submit")
+          .mockReturnValueOnce(notFound())
+          .mockReturnValueOnce(
+            Future.value(
+              Result.Error({ kind: "error" as const, error: new Error("Network error") }),
+            ),
+          );
+        walkToRejected(flow);
+        flow.retry();
+        expect(flow.result.current.error.toUndefined()).toMatchObject({ kind: "error" });
+        return flow;
+      },
+      events: [
+        ...cardOnlyUntilReview,
+        { type: "Rejected", rejection: "DisputeCaseNotFoundRejection" },
+      ],
+    },
+  ])("reports nothing more when $name", ({ run, events }) => {
+    expect(run().events()).toEqual(events);
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from "../utils/fraudReport/api";
 import { emptyCardAnswers } from "../utils/fraudReport/card";
 import { toFormValues } from "../utils/fraudReport/prefill";
+import { FraudReportCaseRail, getCaseRail } from "../utils/fraudReport/rail";
 import { getRejectionStep } from "../utils/fraudReport/rejections";
 import { getResumeStep } from "../utils/fraudReport/resume";
 import { FraudReportLayoutStep, getDetailsSteps } from "../utils/fraudReport/stepper";
@@ -33,6 +34,12 @@ export type FraudReportFlowApi = Pick<
 export type FraudReportResumeFrom = { accountId: string; transactionIds: string[] };
 
 export type FraudReportFlowStep = "Intro" | FraudReportLayoutStep | "Rejected";
+
+export type FraudReportEvent =
+  | { type: "Started" }
+  | { type: "StepDone"; step: Exclude<FraudReportLayoutStep, "Review" | "Submitted"> }
+  | { type: "Submitted"; rail: FraudReportCaseRail }
+  | { type: "Rejected"; rejection: FraudReportRejection["__typename"] };
 
 type FlowError = FraudReportApiError<FraudReportRejection>;
 
@@ -106,14 +113,36 @@ const getNextStep = (step: FraudReportFlowStep, values: FraudReportFormValues) =
   return Option.fromUndefined(steps[steps.indexOf(step) + 1]).getOr(step);
 };
 
+const getDoneEvent = (step: FraudReportFlowStep, values: FraudReportFormValues) =>
+  match(step)
+    .returnType<Option<FraudReportEvent>>()
+    .with("Intro", () => Option.Some({ type: "Started" }))
+    .with(
+      "Victim",
+      "Transactions",
+      "Incident",
+      "Card",
+      "Transfer",
+      "Fraudster",
+      "Documents",
+      step => Option.Some({ type: "StepDone", step }),
+    )
+    .with("Review", () =>
+      getCaseRail(values.transactions).map(rail => ({ type: "Submitted", rail })),
+    )
+    .with("Submitted", "Rejected", () => Option.None())
+    .exhaustive();
+
 export const useFraudReportFlow = ({
   api,
   onExit,
+  onEvent,
   resumeFrom,
   canReportForOthers,
 }: {
   api: FraudReportFlowApi;
   onExit: () => void;
+  onEvent?: (event: FraudReportEvent) => void;
   resumeFrom?: FraudReportResumeFrom;
   // False when the user can only report for themselves: a victim rejection then ends the report
   canReportForOthers: boolean;
@@ -124,11 +153,13 @@ export const useFraudReportFlow = ({
   const pending = useRef(false);
   const mounted = useRef(false);
   const onExitRef = useRef(onExit);
+  const onEventRef = useRef(onEvent);
   // The drafts are looked up once, at start: a later api or resumeFrom doesn't start another lookup
   const startRef = useRef({ api, resumeFrom });
 
   useLayoutEffect(() => {
     onExitRef.current = onExit;
+    onEventRef.current = onEvent;
   });
 
   useEffect(() => {
@@ -224,14 +255,25 @@ export const useFraudReportFlow = ({
               step: getNextStep(step, values),
               failedCall: Option.None(),
             }));
+            getDoneEvent(step, values).tapSome(event => onEventRef.current?.(event));
           },
           Error: error => {
+            const change = getErrorChange(state, values, error, canReportForOthers);
+
             setState(current => ({
               ...current,
               saving: false,
               failedCall: Option.Some({ step, values }),
-              ...getErrorChange(state, values, error, canReportForOthers),
+              ...change,
             }));
+
+            if (
+              state.step !== "Rejected" &&
+              change.step === "Rejected" &&
+              error.kind === "rejection"
+            ) {
+              onEventRef.current?.({ type: "Rejected", rejection: error.rejection.__typename });
+            }
           },
         });
       });
@@ -272,6 +314,7 @@ export const useFraudReportFlow = ({
             // Starting the report closes the offer: the draft stays, to expire or be found again
             resumable: closeOffer(current.resumable),
           }));
+          getDoneEvent(state.step, values).tapSome(event => onEventRef.current?.(event));
         },
         Some: request => send(state.step, values, request),
       });
