@@ -167,7 +167,8 @@ export const useFraudReportFlow = ({
         pending.current ||
         state.saving ||
         isFinalStep(state.step) ||
-        (state.step === "Intro" && state.resumable.isLoading())
+        (state.step === "Intro" && state.resumable.isLoading()) ||
+        (state.step === "Review" && state.savedCase.isNone())
       ) {
         return;
       }
