@@ -1,2 +1,0 @@
-import{i as e}from"./preload-helper-CCSz8wUY.js";var t,n,r=e((()=>{t=[`Intro`,`Victim`,`Transactions`,`Incident`,`Details`,`Documents`,`Review`,`Submitted`],n=[`Card`,`Transfer`,`Fraudster`]}));export{t as n,r,n as t};
-//# sourceMappingURL=types-gLvhTQ2B.js.map

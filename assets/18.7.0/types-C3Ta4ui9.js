@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DUjHZjTj.js";var t,n;function r(){return(r=e((()=>{t=[`Intro`,`Victim`,`Transactions`,`Incident`,`Details`,`Documents`,`Review`,`Submitted`],n=[`Card`,`Transfer`,`Fraudster`]})))()}export{t as n,r,n as t};
+//# sourceMappingURL=types-C3Ta4ui9.js.map

@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DUjHZjTj.js";var t;function n(){return(n=e((()=>{t=new URL(`flags-CcYoMcJD.svg`,import.meta.url).href})))()}n();export{t as default};
+//# sourceMappingURL=flags-CCUpFqAI.js.map
