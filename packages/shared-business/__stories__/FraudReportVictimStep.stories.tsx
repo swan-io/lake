@@ -409,6 +409,7 @@ export const MissingAnswer: StoryObj<typeof VictimStep> = {
     await userEvent.click(next);
 
     await expect(await canvas.findByText("Select Yes or No.")).toBeVisible();
+    await expect(canvas.getByText("Yes").closest('[tabindex="0"]')).toHaveFocus();
     await expect(args.onNext).not.toHaveBeenCalled();
 
     await userEvent.click(canvas.getByText("No"));

@@ -54,6 +54,7 @@ export const VictimStep = ({
   const small = useFraudReportSmallLayout();
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const answerRef = useRef<View>(null);
   const memberRef = useRef<View>(null);
 
   const [choice, setChoice] = useState(() =>
@@ -174,6 +175,7 @@ export const VictimStep = ({
                     label={t("fraudReport.victim.forYourself")}
                     render={() => (
                       <RadioGroup
+                        ref={answerRef}
                         direction={small ? "column" : "row"}
                         items={answerItems}
                         error={answerError}
@@ -220,7 +222,7 @@ export const VictimStep = ({
           setShowErrors(true);
 
           victim.match({
-            None: () => memberRef.current?.focus(),
+            None: () => (memberRef.current ?? answerRef.current)?.focus(),
             Some: victimAccountMembershipId => {
               const { removed } = getVictimChange({
                 transactions,
