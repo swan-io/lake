@@ -37,9 +37,7 @@ export type FraudReportFlowStep = "Intro" | FraudReportLayoutStep | "Rejected";
 type FlowError = FraudReportApiError<FraudReportRejection>;
 
 // The last call that failed, for the rejected step's "Try again"
-type FailedCall =
-  | { kind: "next"; step: FraudReportFlowStep; values: FraudReportFormValues }
-  | { kind: "cancel"; disputeCaseId: string };
+type FailedCall = { step: FraudReportFlowStep; values: FraudReportFormValues };
 
 type State = {
   step: FraudReportFlowStep;
@@ -231,7 +229,7 @@ export const useFraudReportFlow = ({
             setState(current => ({
               ...current,
               saving: false,
-              failedCall: Option.Some({ kind: "next", step, values }),
+              failedCall: Option.Some({ step, values }),
               ...getErrorChange(state, values, error, canReportForOthers),
             }));
           },
@@ -309,14 +307,22 @@ export const useFraudReportFlow = ({
       api.cancel({ disputeCaseId }).onResolve(result => {
         result.match({
           Ok: exit,
-          Error: error => {
-            setState(current => ({
-              ...current,
-              saving: false,
-              failedCall: Option.Some({ kind: "cancel", disputeCaseId }),
-              ...getErrorChange(state, state.values, error, canReportForOthers),
-            }));
-          },
+          Error: error =>
+            match(error)
+              .with({ kind: "rejection" }, () => {
+                const change = getErrorChange(state, state.values, error, canReportForOthers);
+
+                if (change.step === "Submitted") {
+                  setState(current => ({ ...current, saving: false, ...change }));
+                } else {
+                  // Canceled, expired or gone: there's nothing left to discard
+                  exit();
+                }
+              })
+              .with({ kind: "error" }, () => {
+                setState(current => ({ ...current, saving: false, error: Option.Some(error) }));
+              })
+              .exhaustive(),
         });
       });
     },
@@ -341,15 +347,10 @@ export const useFraudReportFlow = ({
       return;
     }
 
-    state.failedCall.tapSome(call => {
-      match(call)
-        .with({ kind: "next" }, ({ step, values }) => {
-          getRequest(step, values).tapSome(request => send(step, values, request));
-        })
-        .with({ kind: "cancel" }, ({ disputeCaseId }) => sendCancel(disputeCaseId))
-        .exhaustive();
+    state.failedCall.tapSome(({ step, values }) => {
+      getRequest(step, values).tapSome(request => send(step, values, request));
     });
-  }, [getRequest, send, sendCancel, state]);
+  }, [getRequest, send, state]);
 
   const resume = useCallback(() => {
     if (pending.current || state.saving || state.step !== "Intro") {

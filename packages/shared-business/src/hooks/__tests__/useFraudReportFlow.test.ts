@@ -1061,7 +1061,7 @@ describe("cancel", () => {
     expect(flow.onExit).not.toHaveBeenCalled();
   });
 
-  test("ends the report on the rejected step when the draft expired", () => {
+  test("leaves when the draft expired", () => {
     let date = new Date("2026-11-26T10:00:00.000Z");
     const flow = setup({ now: () => date });
     startReport(flow, { victim: "member-1", transactions: [card] });
@@ -1069,15 +1069,12 @@ describe("cancel", () => {
 
     flow.cancel();
 
-    expect(flow.result.current.step).toBe("Rejected");
-    expectRejection(flow, {
-      __typename: "DisputeCaseWrongStatusRejection",
-      currentStatus: "Expired",
-    });
-    expect(flow.onExit).not.toHaveBeenCalled();
+    expect(flow.callNames()).toEqual(["draft", "cancel"]);
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expectReset(flow);
   });
 
-  test("ends the report on the rejected step when the case isn't found", () => {
+  test("leaves when the case isn't found", () => {
     const flow = setup();
     startReport(flow, { victim: "member-1", transactions: [card] });
     vi.spyOn(flow.fake, "cancel").mockReturnValueOnce(
@@ -1090,9 +1087,8 @@ describe("cancel", () => {
 
     flow.cancel();
 
-    expect(flow.result.current.step).toBe("Rejected");
-    expectRejection(flow, { __typename: "DisputeCaseNotFoundRejection" });
-    expect(flow.onExit).not.toHaveBeenCalled();
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expectReset(flow);
   });
 
   test.each([
@@ -1587,19 +1583,6 @@ describe("retry", () => {
     expect(flow.result.current.step).toBe("Rejected");
     expectRejection(flow, { __typename: "DisputeCaseTransactionsAlreadyReportedRejection" });
     expect(flow.callNames()).toEqual(["draft", "update", "update", "submit", "submit"]);
-  });
-
-  test("sends the cancel again when a cancel ended the report, then leaves", () => {
-    const flow = setup();
-    startReport(flow, { victim: "member-1", transactions: [card] });
-    vi.spyOn(flow.fake, "cancel").mockReturnValueOnce(notFound());
-    flow.cancel();
-    expect(flow.result.current.step).toBe("Rejected");
-
-    flow.retry();
-
-    expect(flow.callNames()).toEqual(["draft", "cancel", "cancel"]);
-    expect(flow.onExit).toHaveBeenCalledTimes(1);
   });
 
   test("shows the call as pending and ignores a second retry until it ends", () => {
