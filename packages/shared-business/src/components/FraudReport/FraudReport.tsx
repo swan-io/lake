@@ -1,0 +1,172 @@
+import { Option } from "@bloodyowl/boxed";
+import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
+import { Space } from "@swan-io/lake/src/components/Space";
+import { ReactElement, ReactNode, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { match } from "ts-pattern";
+import { useFraudReportFlow } from "../../hooks/useFraudReportFlow";
+import type { FraudReportApi } from "../../utils/fraudReport/api";
+import type { FraudReportDocument } from "../../utils/fraudReport/documents";
+import { getFlowErrorMessage } from "../../utils/fraudReport/messages";
+import type { FraudReportTransaction } from "../../utils/fraudReport/types";
+import type { FraudReportAccountMembership } from "../../utils/fraudReport/victim";
+import { CardDetailsStep } from "./CardDetailsStep";
+import { DocumentsStep } from "./DocumentsStep";
+import { FraudReportLayout, useFraudReportSmallLayout } from "./FraudReportLayout";
+import { FraudsterDetailsStep } from "./FraudsterDetailsStep";
+import { IncidentStep } from "./IncidentStep";
+import { IntroStep } from "./IntroStep";
+import { RejectedStep } from "./RejectedStep";
+import { ReviewStep } from "./ReviewStep";
+import { SubmittedStep } from "./SubmittedStep";
+import { FraudReportTransactionPickerProps, TransactionsStep } from "./TransactionsStep";
+import { TransferDetailsStep } from "./TransferDetailsStep";
+import { VictimStep } from "./VictimStep";
+
+export type FraudReportFlow = ReturnType<typeof useFraudReportFlow>;
+
+type Props = {
+  // From `useFraudReportFlow`, called by the app: its page closes the report with `flow.cancel`
+  flow: FraudReportFlow;
+  api: Pick<FraudReportApi, "generateUpload" | "uploadFile" | "removeFile">;
+  accountMemberships: FraudReportAccountMembership[];
+  // None for an operator
+  currentAccountMembership: Option<FraudReportAccountMembership>;
+  renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
+  renderTransactionLink?: (transaction: FraudReportTransaction) => ReactElement;
+};
+
+type StoredDocuments = { collectionId: string; documents: FraudReportDocument[] };
+
+const ErrorAlert = ({ message }: { message: string }) => {
+  const small = useFraudReportSmallLayout();
+
+  return (
+    <View role="alert">
+      <LakeAlert variant="error" title={message} />
+      <Space height={small ? 16 : 24} />
+    </View>
+  );
+};
+
+// Moves the focus to the step's heading, so a screen reader says which step the user is on.
+// When an error sent the user there, to the error first: it comes before the heading.
+const focusStep = (container: View | null) => {
+  const element = container as unknown as HTMLElement | null;
+  const alert = element?.querySelector<HTMLElement>('[role="alert"]');
+  const heading = element?.querySelector<HTMLElement>('[role="heading"]');
+  const target = alert ?? heading ?? element;
+
+  if (target == null) {
+    return;
+  }
+
+  if (!target.hasAttribute("tabindex")) {
+    target.setAttribute("tabindex", "-1");
+  }
+
+  target.focus();
+};
+
+export const FraudReport = ({
+  flow,
+  api,
+  accountMemberships,
+  currentAccountMembership,
+  renderPicker,
+  renderTransactionLink,
+}: Props) => {
+  const { step, values, detailsSteps, saving, error } = flow;
+  const containerRef = useRef<View>(null);
+  const previousStep = useRef(step);
+  // The documents step forgets its files when it unmounts: they are kept here, for its case
+  const [storedDocuments, setStoredDocuments] = useState<Option<StoredDocuments>>(Option.None());
+
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      previousStep.current = step;
+      focusStep(containerRef.current);
+    }
+  }, [step]);
+
+  const stepProps = { values, onNext: flow.next, onPrevious: flow.previous, loading: saving };
+
+  // The rejected step has its own message: only an error, such as a failed "Try again", shows
+  const shownError = error.filter(({ kind }) => step !== "Rejected" || kind === "error");
+
+  const victimName = accountMemberships.find(
+    ({ id }) => id === values.victimAccountMembershipId,
+  )?.name;
+
+  const content = match(step)
+    .with("Intro", () => <IntroStep onStart={() => flow.next()} />)
+    .with("Victim", () => (
+      <VictimStep
+        values={values}
+        onNext={flow.next}
+        transactions={values.transactions}
+        currentAccountMembership={currentAccountMembership}
+        canReportForOthers={flow.canReportForOthers}
+        accountMemberships={accountMemberships}
+      />
+    ))
+    .with("Transactions", () => <TransactionsStep {...stepProps} renderPicker={renderPicker} />)
+    .with("Incident", () => <IncidentStep {...stepProps} />)
+    .with("Card", () => <CardDetailsStep {...stepProps} />)
+    .with("Transfer", () => <TransferDetailsStep {...stepProps} />)
+    .with("Fraudster", () => <FraudsterDetailsStep {...stepProps} />)
+    .with("Documents", () =>
+      // The draft exists from the transactions step on, so the collection does too
+      flow.supportingDocumentCollectionId.match({
+        None: () => null,
+        Some: collectionId => (
+          <DocumentsStep
+            key={collectionId}
+            supportingDocumentCollectionId={collectionId}
+            api={api}
+            initialDocuments={storedDocuments
+              .flatMap(stored =>
+                stored.collectionId === collectionId
+                  ? Option.Some(stored.documents)
+                  : Option.None(),
+              )
+              .getOr([])}
+            onDocumentsChange={documents =>
+              setStoredDocuments(Option.Some({ collectionId, documents }))
+            }
+            {...stepProps}
+          />
+        ),
+      }),
+    )
+    .with("Review", () => (
+      <ReviewStep
+        values={values}
+        victimName={victimName}
+        onSubmit={() => flow.next()}
+        onPrevious={flow.previous}
+        loading={saving}
+        renderTransactionLink={renderTransactionLink}
+      />
+    ))
+    .with("Submitted", () => <SubmittedStep />)
+    .with("Rejected", () => <RejectedStep loading={saving} onRetry={() => flow.retry()} />)
+    .exhaustive();
+
+  return (
+    <View ref={containerRef}>
+      {step === "Intro" ? (
+        content
+      ) : (
+        <FraudReportLayout activeStep={step} detailsSteps={detailsSteps}>
+          {shownError.match({
+            None: () => null,
+            Some: error => <ErrorAlert message={getFlowErrorMessage(error)} />,
+          })}
+
+          {content}
+        </FraudReportLayout>
+      )}
+    </View>
+  );
+};
