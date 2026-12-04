@@ -1,5 +1,5 @@
-import { Fragment, ReactNode } from "react";
-import { StyleSheet } from "react-native";
+import { Fragment, ReactNode, Ref } from "react";
+import { StyleSheet, View } from "react-native";
 import { ColorVariants, colors, spacings } from "../constants/design";
 import { isNotNullishOrEmpty, isNullish } from "../utils/nullish";
 import { Box } from "./Box";
@@ -37,6 +37,7 @@ export type RadioGroupItem<V> = {
 };
 
 export type RadioGroupProps<V> = {
+  ref?: Ref<View>;
   items: RadioGroupItem<V>[];
   direction?: "column" | "row";
   color?: ColorVariants;
@@ -49,6 +50,7 @@ export type RadioGroupProps<V> = {
 };
 
 export function RadioGroup<V>({
+  ref,
   items,
   direction = "column",
   color = "current",
@@ -71,6 +73,7 @@ export function RadioGroup<V>({
           return (
             <Fragment key={index}>
               <Pressable
+                ref={index === 0 ? ref : undefined}
                 disabled={isDisabled}
                 onPress={() => {
                   if (item.value !== value) {

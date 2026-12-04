@@ -9,7 +9,7 @@ import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { isNullishOrEmpty } from "@swan-io/lake/src/utils/nullish";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import {
@@ -53,6 +53,9 @@ export const VictimStep = ({
 }: Props) => {
   const small = useFraudReportSmallLayout();
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const answerRef = useRef<View>(null);
+  const memberRef = useRef<View>(null);
 
   const [choice, setChoice] = useState(() =>
     getInitialVictimChoice({
@@ -75,6 +78,12 @@ export const VictimStep = ({
   });
 
   const reportsForThemselvesOnly = currentAccountMembership.isSome() && !canReportForOthers;
+
+  const answerError =
+    showErrors && choice.answer.isNone() ? t("fraudReport.victim.forYourselfRequired") : undefined;
+
+  const memberError =
+    showErrors && selectedId.isNone() ? t("fraudReport.victim.memberRequired") : undefined;
 
   const answerItems: { name: string; value: VictimAnswer }[] = [
     { name: t("common.yes"), value: "Myself" },
@@ -103,6 +112,7 @@ export const VictimStep = ({
       }
       render={id => (
         <LakeSelect
+          ref={memberRef}
           id={id}
           items={memberItems}
           hasSearch={true}
@@ -121,6 +131,7 @@ export const VictimStep = ({
             </Box>
           )}
           value={selectedId.toUndefined()}
+          error={memberError}
           onValueChange={value =>
             setChoice(previous => ({ ...previous, selectedId: Option.Some(value) }))
           }
@@ -164,20 +175,22 @@ export const VictimStep = ({
                     label={t("fraudReport.victim.forYourself")}
                     render={() => (
                       <RadioGroup
+                        ref={answerRef}
                         direction={small ? "column" : "row"}
-                        hideErrors={true}
                         items={answerItems}
+                        error={answerError}
                         value={choice.answer.toUndefined()}
-                        onValueChange={answer =>
-                          setChoice(previous => ({ ...previous, answer: Option.Some(answer) }))
-                        }
+                        onValueChange={answer => {
+                          setShowErrors(false);
+                          setChoice(previous => ({ ...previous, answer: Option.Some(answer) }));
+                        }}
                       />
                     )}
                   />
 
                   {choice.answer.toUndefined() === "Myself" ? (
                     <>
-                      <Space height={40} />
+                      <Space height={16} />
 
                       <LakeText variant="medium" color={colors.gray[700]}>
                         {formatNestedMessage("fraudReport.victim.reportingFor", {
@@ -195,7 +208,7 @@ export const VictimStep = ({
 
                 {choice.answer.toUndefined() === "SomeoneElse" ? (
                   <>
-                    <Space width={24} height={24} />
+                    <Space width={24} />
                     <View style={!small && styles.column}>{memberPicker}</View>
                   </>
                 ) : null}
@@ -205,22 +218,26 @@ export const VictimStep = ({
       </Tile>
 
       <FraudReportFooter
-        nextDisabled={victim.isNone()}
-        onNext={() =>
-          victim.tapSome(victimAccountMembershipId => {
-            const { removed } = getVictimChange({
-              transactions,
-              previousVictimAccountMembershipId: values.victimAccountMembershipId,
-              victimAccountMembershipId,
-            });
+        onNext={() => {
+          setShowErrors(true);
 
-            if (removed.length > 0) {
-              setConfirmVisible(true);
-            } else {
-              onNext({ victimAccountMembershipId });
-            }
-          })
-        }
+          victim.match({
+            None: () => (memberRef.current ?? answerRef.current)?.focus(),
+            Some: victimAccountMembershipId => {
+              const { removed } = getVictimChange({
+                transactions,
+                previousVictimAccountMembershipId: values.victimAccountMembershipId,
+                victimAccountMembershipId,
+              });
+
+              if (removed.length > 0) {
+                setConfirmVisible(true);
+              } else {
+                onNext({ victimAccountMembershipId });
+              }
+            },
+          });
+        }}
       />
 
       <ConfirmModal
@@ -236,6 +253,7 @@ export const VictimStep = ({
         confirmText={t("fraudReport.victim.changeConfirm")}
         onCancel={() => {
           setConfirmVisible(false);
+          setShowErrors(false);
           setChoice(
             getInitialVictimChoice({
               currentAccountMembership,

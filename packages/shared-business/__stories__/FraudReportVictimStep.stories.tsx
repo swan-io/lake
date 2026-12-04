@@ -391,3 +391,136 @@ export const OperatorWithoutTheRight: StoryObj<typeof VictimStep> = {
     await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-2" });
   },
 };
+
+export const MissingAnswer: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asMember,
+    accountMemberships,
+    transactions: [],
+    values: {},
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const next = canvas.getByRole("button", { name: "Continue" });
+    await expect(next).toBeEnabled();
+
+    await userEvent.click(next);
+
+    await expect(await canvas.findByText("Select Yes or No.")).toBeVisible();
+    await expect(canvas.getByText("Yes").closest('[tabindex="0"]')).toHaveFocus();
+    await expect(args.onNext).not.toHaveBeenCalled();
+
+    await userEvent.click(canvas.getByText("No"));
+
+    await expect(canvas.queryByText("Select Yes or No.")).toBeNull();
+    await expect(
+      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
+    ).toBeVisible();
+    await expect(canvas.queryByText("Select who you're reporting for.")).toBeNull();
+
+    await userEvent.click(canvas.getByText("Yes"));
+
+    await userEvent.click(next);
+
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
+  },
+};
+
+export const MissingMember: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asMember,
+    accountMemberships,
+    transactions: [],
+    values: {},
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText("No"));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(await canvas.findByText("Select who you're reporting for.")).toBeVisible();
+    await expect(canvas.queryByText("Select Yes or No.")).toBeNull();
+    await expect(canvas.getByRole("button", { name: /Who are you reporting for\?/ })).toHaveFocus();
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+export const OperatorMissingMember: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asOperator,
+    accountMemberships,
+    transactions: [],
+    values: {},
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(await canvas.findByText("Select who you're reporting for.")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Who are you reporting for\?/ })).toHaveFocus();
+    await expect(args.onNext).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
+    );
+    await userEvent.click(within(document.body).getByRole("option", { name: /Ada Lovelace/ }));
+
+    await expect(canvas.queryByText("Select who you're reporting for.")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-3" });
+  },
+};
+
+export const MissingMemberAfterUnlistedVictim: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asMember,
+    accountMemberships,
+    transactions: [],
+    values: { victimAccountMembershipId: "member-9" },
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(await canvas.findByText("Select who you're reporting for.")).toBeVisible();
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+export const CancelVictimChangeWithoutPreviousVictim: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asOperator,
+    accountMemberships,
+    transactions: [card],
+    values: {},
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
+    );
+    await userEvent.click(within(document.body).getByRole("option", { name: /Nicolas Saison/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    const modal = within(document.body);
+    await userEvent.click(await modal.findByRole("button", { name: "Cancel" }));
+
+    await waitFor(() =>
+      expect(modal.queryByRole("heading", { name: "Change the victim?" })).toBeNull(),
+    );
+    await expect(canvas.queryByText("Select who you're reporting for.")).toBeNull();
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
