@@ -1787,6 +1787,18 @@ describe("events", () => {
       events: [...untilVictimDone, { type: "StepDone", step: "Transactions" }],
     },
     {
+      name: "the user goes back to the intro and starts again",
+      run: () => {
+        const flow = setup();
+        flow.next();
+        flow.previous();
+        expect(flow.result.current.step).toBe("Intro");
+        flow.next();
+        return flow;
+      },
+      events: [{ type: "Started" }],
+    },
+    {
       name: "a call fails",
       run: () => {
         const flow = setup();
@@ -1848,6 +1860,18 @@ describe("events", () => {
         return flow;
       },
       events: [{ type: "StepDone", step: "Card" }],
+    },
+    {
+      name: "a resumed draft goes back to the intro and starts again",
+      run: () => {
+        const flow = setup({}, { fake: leaveDraft().fake, resumeFrom: fromCard });
+        flow.resume();
+        goBackTo(flow, "Intro");
+        expect(flow.result.current.step).toBe("Intro");
+        flow.next();
+        return flow;
+      },
+      events: [],
     },
     {
       name: "the user starts over",

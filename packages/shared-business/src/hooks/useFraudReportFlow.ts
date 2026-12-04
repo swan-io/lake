@@ -154,6 +154,7 @@ export const useFraudReportFlow = ({
   const mounted = useRef(false);
   const onExitRef = useRef(onExit);
   const onEventRef = useRef(onEvent);
+  const leftIntro = useRef(false);
   // The drafts are looked up once, at start: a later api or resumeFrom doesn't start another lookup
   const startRef = useRef({ api, resumeFrom });
 
@@ -314,7 +315,10 @@ export const useFraudReportFlow = ({
             // Starting the report closes the offer: the draft stays, to expire or be found again
             resumable: closeOffer(current.resumable),
           }));
-          getDoneEvent(state.step, values).tapSome(event => onEventRef.current?.(event));
+          getDoneEvent(state.step, values)
+            .filter(({ type }) => type !== "Started" || !leftIntro.current)
+            .tapSome(event => onEventRef.current?.(event));
+          leftIntro.current = true;
         },
         Some: request => send(state.step, values, request),
       });
@@ -402,6 +406,7 @@ export const useFraudReportFlow = ({
 
     getDraft(state).tapSome(savedCase => {
       const values = toFormValues(savedCase);
+      leftIntro.current = true;
 
       setState(current => ({
         ...current,
