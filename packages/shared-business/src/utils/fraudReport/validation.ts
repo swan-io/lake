@@ -44,7 +44,7 @@ export const validateNotInFuture: FraudReportValidator<string | undefined> = val
   if (!date.isValid()) {
     return "InvalidDate";
   }
-  if (date.isAfter(dayjs.utc(), "day")) {
+  if (value > dayjs().tz("Europe/Paris").format("YYYY-MM-DD")) {
     return "DateInFuture";
   }
 };
