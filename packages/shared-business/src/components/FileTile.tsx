@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
   },
   id: {
     alignSelf: "flex-start",
+    maxWidth: "100%",
   },
 });
 

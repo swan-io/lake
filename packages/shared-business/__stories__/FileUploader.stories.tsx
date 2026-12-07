@@ -184,8 +184,11 @@ export const UploadAndRemovalFailures: StoryObj<FailuresArgs> = {
 
 const LONG_FILE_NAME = "police_report_klaus_lundi_2026_11_04_signed_copy.pdf";
 
-export const LongFileNameOnMobile: StoryObj = {
-  render: () => (
+type LongFileArgs = { showIds: boolean };
+
+export const LongFileNameOnMobile: StoryObj<LongFileArgs> = {
+  args: { showIds: false },
+  render: ({ showIds }) => (
     <StoryBlock title="Long file name on mobile">
       <StoryPart title="" style={styles.mobile}>
         <LakeLabel
@@ -193,12 +196,13 @@ export const LongFileNameOnMobile: StoryObj = {
           render={id => (
             <FilesUploader
               id={id}
+              showIds={showIds}
               maxSize={20_000_000}
               icon="document-regular"
               accept={ACCEPTED_FORMATS}
               initialFiles={[
                 {
-                  id: "long",
+                  id: "3f2c9a6e-7b1d-4e58-9c0a-5d2f8b7e1a44",
                   name: LONG_FILE_NAME,
                   url: "https://swan.io",
                   statusInfo: { status: "Uploaded" },
@@ -228,5 +232,15 @@ export const LongFileNameOnMobile: StoryObj = {
 
     const name = canvas.getByText(LONG_FILE_NAME);
     await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+  },
+};
+
+export const LongIdOnMobile: StoryObj<LongFileArgs> = {
+  ...LongFileNameOnMobile,
+  args: { showIds: true },
+  parameters: { a11y: { config: { rules: [{ id: "color-contrast-enhanced", enabled: false }] } } },
+  play: async ({ canvas }) => {
+    const id = canvas.getByText(/^ID: /);
+    await expect(id.scrollWidth).toBeGreaterThan(id.clientWidth);
   },
 };
