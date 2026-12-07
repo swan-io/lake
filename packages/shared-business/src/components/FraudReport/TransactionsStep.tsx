@@ -5,10 +5,10 @@ import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { ColumnConfig, PlainListView } from "@swan-io/lake/src/components/PlainListView";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
-import { Tile, TileFullWidthContent } from "@swan-io/lake/src/components/Tile";
-import { backgroundColor } from "@swan-io/lake/src/constants/design";
+import { Tile } from "@swan-io/lake/src/components/Tile";
+import { backgroundColor, negativeSpacings } from "@swan-io/lake/src/constants/design";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { removeDuplicateTransactions } from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
@@ -37,6 +37,15 @@ type Props = FraudReportStepProps<"transactions"> & {
   loading?: boolean;
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
 };
+
+const styles = StyleSheet.create({
+  list: {
+    marginHorizontal: negativeSpacings[32],
+  },
+  listSmall: {
+    marginHorizontal: negativeSpacings[24],
+  },
+});
 
 type ExtraInfo = {
   disabled: boolean;
@@ -152,7 +161,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
             subtitle={small ? undefined : t("fraudReport.transactions.emptySubtitle")}
           />
         ) : (
-          <TileFullWidthContent>
+          <View style={small ? styles.listSmall : styles.list}>
             <PlainListView
               data={transactions}
               keyExtractor={({ id }) => id}
@@ -176,7 +185,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
               groupHeaderHeight={48}
               headerBackgroundColor={backgroundColor.accented}
             />
-          </TileFullWidthContent>
+          </View>
         )}
 
         {small ? (

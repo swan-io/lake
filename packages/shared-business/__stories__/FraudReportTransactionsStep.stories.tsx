@@ -322,3 +322,31 @@ export const Previous: StoryObj<typeof TransactionsStep> = {
     await expect(args.onNext).not.toHaveBeenCalled();
   },
 };
+
+export const TransactionsOnMobile: StoryObj<typeof TransactionsStep> = {
+  parameters: { a11y: { test: "off" } },
+  render: args => (
+    <WithCurrentColor variant="live">
+      <StoryPart title="Mobile" style={styles.mobile}>
+        <Step {...args} />
+      </StoryPart>
+    </WithCurrentColor>
+  ),
+  play: async ({ canvas }) => {
+    const { left } = canvas.getByRole("heading", { name: /^Transactions/ }).getBoundingClientRect();
+    const { right } = canvas
+      .getByRole("button", { name: "Select transactions" })
+      .getBoundingClientRect();
+
+    for (const { counterparty } of selection) {
+      await expect(canvas.getByText(counterparty).getBoundingClientRect().left).toBeCloseTo(
+        left,
+        0,
+      );
+    }
+
+    for (const button of canvas.getAllByRole("button", { name: /^Remove/ })) {
+      await expect(button.getBoundingClientRect().right).toBeCloseTo(right, 0);
+    }
+  },
+};
