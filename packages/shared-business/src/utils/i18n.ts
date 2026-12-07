@@ -14,6 +14,7 @@ import dayjsLocalePT from "dayjs/locale/pt";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import localizedFormat from "dayjs/plugin/localizedFormat";
 import relativeTime from "dayjs/plugin/relativeTime";
+import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { cloneElement, isValidElement, ReactElement, ReactNode } from "react";
 import { match, P } from "ts-pattern";
@@ -31,6 +32,7 @@ export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY";
 
 // https://day.js.org/docs/en/plugin/plugin
 dayjs.extend(utc);
+dayjs.extend(timezone);
 dayjs.extend(customParseFormat);
 dayjs.extend(relativeTime);
 dayjs.extend(localizedFormat);

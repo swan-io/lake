@@ -60,7 +60,7 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - On the card sub-step, the noticed date shows only when the card was lost or stolen, and is cleared otherwise, even when a resumed draft holds a date without an answer. The step's mapping (actions ↔ flags, what Continue sends) is in `card.ts`. An update on a case with card transactions always sends `fraudCardDetails`, with `null` for each empty answer, so a removed answer is cleared.
 - On resume, the card sub-step counts as answered only through its card answers (`isLostOrStolen`, `hasContactedMerchant`), not the police complaint, which belongs to the shared `fraudDetails`. The transfer sub-step always counts as answered: "Bank or recipient" has no "No", so an empty answer can't tell a skipped step from a seen one.
 - Validators (`validation.ts`) return a `FraudReportValidationError` code, never text. Each screen maps the codes to its own strings.
-- A date is in the future when it is after today in UTC.
+- A date is in the future when it is after today in Paris time (`Europe/Paris`).
 - Get a transaction's rail from its type with `getTransactionRail` (`rail.ts`). A type with no rail can't be reported. An adapter sets a `FraudReportTransaction`'s `rail` this way, never separately from its `type`. The fake adapter's seeds and `createFakeTransaction` take a `type` and derive the rail from it.
 - On the fraudster sub-step, "Did you share…?" No sends `sharedInformationWithFraudster: ["None"]`, Yes sends the items picked, and no answer, or Yes with nothing picked, leaves it empty (`fraudster.ts`). `None` is never offered in the list, so it can't be mixed with other values. The sub-step counts as answered on resume when either of its lists is filled.
 

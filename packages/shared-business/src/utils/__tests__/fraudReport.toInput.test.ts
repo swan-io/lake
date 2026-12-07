@@ -155,25 +155,38 @@ describe("validateNotInFuture", () => {
     expect(validateNotInFuture("2027-01-01")).toBe("DateInFuture");
   });
 
-  test("takes today from UTC, whatever the time of day", () => {
-    vi.setSystemTime(new Date("2026-11-20T23:59:59.000Z"));
+  test("takes today from Paris time in winter", () => {
+    vi.stubEnv("TZ", "UTC");
+    vi.setSystemTime(new Date("2026-11-20T22:59:59.000Z"));
     expect(validateNotInFuture("2026-11-20")).toBeUndefined();
     expect(validateNotInFuture("2026-11-21")).toBe("DateInFuture");
 
-    vi.setSystemTime(new Date("2026-11-21T00:00:00.000Z"));
+    vi.setSystemTime(new Date("2026-11-20T23:30:00.000Z"));
     expect(validateNotInFuture("2026-11-21")).toBeUndefined();
+    expect(validateNotInFuture("2026-11-22")).toBe("DateInFuture");
   });
 
-  test("refuses tomorrow in UTC, even where it is already tomorrow", () => {
+  test("takes today from Paris time in summer", () => {
+    vi.stubEnv("TZ", "UTC");
+    vi.setSystemTime(new Date("2026-06-20T21:59:59.000Z"));
+    expect(validateNotInFuture("2026-06-20")).toBeUndefined();
+    expect(validateNotInFuture("2026-06-21")).toBe("DateInFuture");
+
+    vi.setSystemTime(new Date("2026-06-20T22:30:00.000Z"));
+    expect(validateNotInFuture("2026-06-21")).toBeUndefined();
+    expect(validateNotInFuture("2026-06-22")).toBe("DateInFuture");
+  });
+
+  test("refuses tomorrow in Paris, even where it is already tomorrow", () => {
     vi.stubEnv("TZ", "Pacific/Auckland");
     vi.setSystemTime(new Date("2026-11-20T12:30:00.000Z"));
     expect(validateNotInFuture("2026-11-20")).toBeUndefined();
     expect(validateNotInFuture("2026-11-21")).toBe("DateInFuture");
   });
 
-  test("accepts today in UTC, even where it is still yesterday", () => {
+  test("accepts today in Paris, even where it is still yesterday", () => {
     vi.stubEnv("TZ", "America/Los_Angeles");
-    vi.setSystemTime(new Date("2026-11-21T02:00:00.000Z"));
+    vi.setSystemTime(new Date("2026-11-20T23:30:00.000Z"));
     expect(validateNotInFuture("2026-11-21")).toBeUndefined();
     expect(validateNotInFuture("2026-11-22")).toBe("DateInFuture");
   });
