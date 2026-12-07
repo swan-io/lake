@@ -183,3 +183,32 @@ export const TransactionLink: StoryObj<typeof ReviewStep> = {
     ]);
   },
 };
+
+export const TransactionsOnMobile: StoryObj<typeof ReviewStep> = {
+  args: {
+    renderTransactionLink: transaction => <a href={`#${transaction.id}`}>{transaction.id}</a>,
+  },
+  parameters: { a11y: { test: "off" } },
+  render: args => (
+    <WithCurrentColor variant="live">
+      <StoryPart title="Mobile" style={styles.mobile}>
+        <Step {...args} />
+      </StoryPart>
+    </WithCurrentColor>
+  ),
+  play: async ({ canvas }) => {
+    const title = canvas.getByRole("heading", { level: 3, name: /^Transactions/ });
+    const { left } = title.getBoundingClientRect();
+
+    const { right } = canvas.getByRole("button", { name: /^Transactions/ }).getBoundingClientRect();
+
+    for (const name of ["REWE", "Edeka"]) {
+      await expect(canvas.getByText(name).getBoundingClientRect().left).toBeCloseTo(left, 0);
+    }
+
+    for (const link of canvas.getAllByRole("link")) {
+      const arrow = link.querySelector("svg");
+      await expect(arrow?.getBoundingClientRect().right).toBeCloseTo(right, 0);
+    }
+  },
+};
