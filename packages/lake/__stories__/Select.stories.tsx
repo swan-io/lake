@@ -1,8 +1,10 @@
-import { Meta, StoryFn } from "@storybook/react";
+import { Meta, StoryFn, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { expect, waitFor, within } from "storybook/test";
 import { Except } from "type-fest";
 import { Box } from "../src/components/Box";
+import { LakeLabel } from "../src/components/LakeLabel";
 import { Item, LakeSelect, SelectProps } from "../src/components/LakeSelect";
 import { LakeText } from "../src/components/LakeText";
 import { ColorVariants, colors } from "../src/constants/design";
@@ -262,4 +264,115 @@ export const VariableWidth = () => {
       </StoryPart>
     </StoryBlock>
   );
+};
+
+type Story = StoryObj<typeof LakeSelect>;
+
+const withoutEnhancedContrast = {
+  a11y: { config: { rules: [{ id: "color-contrast-enhanced", enabled: false }] } },
+};
+
+export const OpenList: Story = {
+  render: () => (
+    <LakeLabel label="Person" render={id => <EditableSelect id={id} initialValue={3} />} />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Person/ }));
+
+    const list = await within(document.body).findByRole("listbox", { name: "Person" });
+    const selected = within(list).getAllByRole("option", { selected: true });
+
+    await expect(within(list).getAllByRole("option")).toHaveLength(data.length);
+    await expect(selected).toHaveLength(1);
+    await expect(selected[0]).toHaveTextContent("Francis");
+  },
+};
+
+export const OpenListWithoutALabel: Story = {
+  render: () => <EditableSelect initialValue={3} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Francis" }));
+
+    await within(document.body).findByRole("listbox", { name: "Select someone..." });
+  },
+};
+
+export const OpenListWithoutALabelOrPlaceholder: Story = {
+  render: () => <EditableSelect initialValue={3} placeholder="" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Francis" }));
+
+    await within(document.body).findByRole("listbox", { name: "Options" });
+  },
+};
+
+export const SearchTheList: Story = {
+  parameters: withoutEnhancedContrast,
+  render: () => <EditableSelect initialValue={3} hasSearch={true} />,
+  play: async ({ canvas, userEvent }) => {
+    const page = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Francis" }));
+    await expect(await page.findByRole("status")).toBeEmptyDOMElement();
+    await userEvent.type(page.getByRole("searchbox", { name: "Search" }), "Fran");
+
+    await waitFor(() =>
+      expect(
+        within(page.getByRole("listbox", { name: "Select someone..." }))
+          .getAllByRole("option")
+          .map(option => option.textContent),
+      ).toEqual(["Francis", "François"]),
+    );
+
+    await userEvent.type(page.getByRole("searchbox"), "kenstein");
+    await expect(page.getByRole("searchbox")).toHaveFocus();
+
+    await waitFor(() => expect(page.getByRole("status")).toHaveTextContent("Empty result"));
+    await expect(page.queryByRole("listbox")).toBeNull();
+  },
+};
+
+export const TypeToFocusAnOption: Story = {
+  parameters: withoutEnhancedContrast,
+  render: () => <EditableSelect initialValue={3} hasSearch={true} />,
+  play: async ({ canvas, userEvent }) => {
+    const page = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Francis" }));
+    await userEvent.type(await page.findByRole("searchbox"), "o");
+    await waitFor(() => expect(page.getAllByRole("option")).toHaveLength(6));
+
+    await userEvent.tab();
+    await userEvent.keyboard("f");
+
+    await expect(page.getByRole("option", { name: "François" })).toHaveFocus();
+  },
+};
+
+export const KeyboardNavigation: Story = {
+  render: () => <EditableSelect />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Select someone..." }));
+
+    const options = within(await within(document.body).findByRole("listbox")).getAllByRole(
+      "option",
+    );
+
+    await waitFor(() => expect(options[0]).toHaveFocus());
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(options[1]).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowUp}");
+    await expect(options[0]).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+
+    await waitFor(() =>
+      expect(canvas.getByRole("button", { name: "Charlotte" })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      ),
+    );
+  },
 };
