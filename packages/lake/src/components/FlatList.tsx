@@ -20,6 +20,8 @@ export type ListRenderItemInfo<T> = {
 
 type Props<T> = {
   ref?: Ref<FlatListRef>;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
   ItemSeparatorComponent?: ReactNode;
   ListEmptyComponent?: ReactNode;
   ListFooterComponent?: ReactNode;
@@ -41,6 +43,8 @@ type Props<T> = {
 
 export const FlatList = <T,>({
   ref,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   ItemSeparatorComponent,
   ListEmptyComponent,
   ListFooterComponent,
@@ -90,6 +94,8 @@ export const FlatList = <T,>({
 
   return (
     <ScrollView
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       contentContainerStyle={contentContainerStyle}
       horizontal={horizontal}
       onKeyDown={onKeyDown}

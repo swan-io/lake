@@ -57,7 +57,7 @@
   "common.noResult": "Ei tuloksia",
   "common.open": "Avaa",
   "common.optional": "Valinnainen",
-  "common.options": "Asetukset",
+  "common.options": "Vaihtoehdot",
   "common.previous": "Edellinen",
   "common.rejectionReason.BadDocumentQuality": "Asiakirjan laatu on liian heikko, jotta sitä voisi lukea. Lataa korkeampiresoluutioinen skannaus tai valokuva.",
   "common.rejectionReason.CompanyNameMismatch": "Yrityksen nimi ei vastaa Swanin tietoja. Lataa asiakirja, jossa on oikea yrityksen nimi.",

@@ -35,7 +35,7 @@ import { useBoolean } from "../hooks/useBoolean";
 import { useMergeRefs } from "../hooks/useMergeRefs";
 import { getFocusableElements, getLabelId } from "../utils/a11y";
 import { setHighlightApi } from "../utils/highlights";
-import { isNotNullish, isNullishOrEmpty } from "../utils/nullish";
+import { isNotNullish, isNotNullishOrEmpty, isNullishOrEmpty } from "../utils/nullish";
 import { Box } from "./Box";
 import { Fill } from "./Fill";
 import { FlatList, FlatListRef } from "./FlatList";
@@ -261,6 +261,20 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
   const isSmall = size === "small";
   const itemValue = items.find(i => i.value === value);
 
+  const filteredItems = useMemo(() => {
+    if (isNullishOrEmpty(filter)) {
+      return items;
+    }
+    const lowerFilter = filter.toLowerCase();
+    return items.filter(
+      item =>
+        item.name.toLowerCase().includes(lowerFilter) ||
+        item.searchTerms?.some(term => term.toLowerCase() === lowerFilter),
+    );
+  }, [items, filter]);
+
+  const hasOptions = filteredItems.length > 0;
+
   const onKeyDown = useCallback(
     (event: NativeSyntheticEvent<React.KeyboardEvent>) => {
       // this made a search not visible for user as the native select component
@@ -273,11 +287,11 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
 
         currentlyTypedRef.current = currentlyTyped;
 
-        const selectedIndex = items.findIndex(item =>
+        const selectedIndex = filteredItems.findIndex(item =>
           item.name.toLowerCase().startsWith(currentlyTyped),
         );
 
-        const selected = items[selectedIndex];
+        const selected = filteredItems[selectedIndex];
 
         if (selected != null) {
           if (visible) {
@@ -298,22 +312,10 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
         currentlyTypedRef.current = undefined;
       }, 300);
     },
-    [items, onValueChange, visible],
+    [filteredItems, onValueChange, visible],
   );
 
   const name = itemValue?.name ?? (value as unknown as string);
-
-  const filteredItems = useMemo(() => {
-    if (isNullishOrEmpty(filter)) {
-      return items;
-    }
-    const lowerFilter = filter.toLowerCase();
-    return items.filter(
-      item =>
-        item.name.toLowerCase().includes(lowerFilter) ||
-        item.searchTerms?.some(term => term.toLowerCase() === lowerFilter),
-    );
-  }, [items, filter]);
 
   useEffect(() => {
     if (!visible) {
@@ -337,6 +339,9 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
           multiline={false}
           rows={1}
           onChangeText={filterValue => setFilter(filterValue)}
+          aria-label={
+            isNotNullishOrEmpty(searchPlaceholder) ? searchPlaceholder : t("common.search")
+          }
           placeholder={searchPlaceholder}
           value={filter}
           onFocus={setFilterFocused.on}
@@ -469,7 +474,7 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
       )}
 
       <Popover
-        role="listbox"
+        role="group"
         matchReferenceWidth={matchReferenceWidth}
         matchReferenceMinWidth={matchReferenceMinWidth}
         onDismiss={close}
@@ -489,94 +494,103 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
             </>
           )}
 
-          <FlatList
-            role="list"
-            data={filteredItems}
-            ref={listRef}
-            contentContainerStyle={styles.listContent}
-            ListEmptyComponent={ListEmptyComponent}
-            onKeyDown={(event: NativeSyntheticEvent<KeyboardEvent<HTMLDivElement>>) => {
-              const { key } = event.nativeEvent;
+          <View role="status">
+            {!hasOptions && <View style={styles.listContent}>{ListEmptyComponent}</View>}
+          </View>
 
-              if (key === "ArrowDown" || key === "ArrowUp") {
-                event.preventDefault();
+          {hasOptions && (
+            <FlatList
+              role="listbox"
+              aria-labelledby={id != null ? getLabelId(id) : undefined}
+              aria-label={isNotNullishOrEmpty(placeholder) ? placeholder : t("common.options")}
+              data={filteredItems}
+              ref={listRef}
+              contentContainerStyle={styles.listContent}
+              onKeyDown={(event: NativeSyntheticEvent<KeyboardEvent<HTMLDivElement>>) => {
+                const { key } = event.nativeEvent;
 
-                if (isNotNullish(event.currentTarget)) {
-                  const focusableElements = getFocusableElements(
-                    event.currentTarget as unknown as HTMLDivElement,
+                if (key === "ArrowDown" || key === "ArrowUp") {
+                  event.preventDefault();
+
+                  if (isNotNullish(event.currentTarget)) {
+                    const focusableElements = getFocusableElements(
+                      event.currentTarget as unknown as HTMLDivElement,
+                    );
+
+                    const current = focusableElements.indexOf(
+                      event.target as unknown as HTMLElement,
+                    );
+                    const nextIndex = key === "ArrowDown" ? current + 1 : current - 1;
+
+                    focusableElements[nextIndex]?.focus();
+                  }
+                }
+              }}
+              keyExtractor={(_, index) => `select-item-${index}`}
+              renderItem={({ item, index }) => {
+                const isSelected = value === item.value;
+                const disablement = disabledItems.find(({ value }) => value === item.value);
+                const content =
+                  renderItem != null ? (
+                    renderItem(item, isSelected)
+                  ) : (
+                    <>
+                      {isNotNullish(item.icon) && (
+                        <>
+                          {item.icon}
+
+                          <Space width={12} />
+                        </>
+                      )}
+
+                      <LakeText
+                        color={colors.gray[900]}
+                        numberOfLines={1}
+                        style={[styles.itemText, isSelected && styles.selected]}
+                      >
+                        {item.name}
+                      </LakeText>
+                    </>
                   );
 
-                  const current = focusableElements.indexOf(event.target as unknown as HTMLElement);
-                  const nextIndex = key === "ArrowDown" ? current + 1 : current - 1;
-
-                  focusableElements[nextIndex]?.focus();
-                }
-              }
-            }}
-            keyExtractor={(_, index) => `select-item-${index}`}
-            renderItem={({ item, index }) => {
-              const isSelected = value === item.value;
-              const disablement = disabledItems.find(({ value }) => value === item.value);
-              const content =
-                renderItem != null ? (
-                  renderItem(item, isSelected)
-                ) : (
-                  <>
-                    {isNotNullish(item.icon) && (
-                      <>
-                        {item.icon}
-
-                        <Space width={12} />
-                      </>
-                    )}
-
-                    <LakeText
-                      color={colors.gray[900]}
-                      numberOfLines={1}
-                      style={[styles.itemText, isSelected && styles.selected]}
-                    >
-                      {item.name}
-                    </LakeText>
-                  </>
-                );
-
-              return (
-                <LakeTooltip
-                  placement="right"
-                  content={disablement?.message}
-                  disabled={isNullishOrEmpty(disablement?.message)}
-                >
-                  <Pressable
-                    ref={element => {
-                      listItemRefs.current[index] = element as unknown as HTMLElement;
-                    }}
-                    onKeyDown={onKeyDown}
-                    disabled={isNotNullish(disablement)}
-                    style={({ hovered, focused }) => [
-                      styles.item,
-                      (hovered || isSelected) && styles.itemHighlighted,
-                      focused && styles.itemFocused,
-                      isNotNullish(disablement) && styles.itemDisabled,
-                    ]}
-                    role="option"
-                    aria-selected={true}
-                    onPress={() => {
-                      onValueChange(item.value);
-                      close();
-                    }}
+                return (
+                  <LakeTooltip
+                    placement="right"
+                    content={disablement?.message}
+                    disabled={isNullishOrEmpty(disablement?.message)}
                   >
-                    {content}
+                    <Pressable
+                      ref={element => {
+                        listItemRefs.current[index] = element as unknown as HTMLElement;
+                      }}
+                      onKeyDown={onKeyDown}
+                      disabled={isNotNullish(disablement)}
+                      style={({ hovered, focused }) => [
+                        styles.item,
+                        (hovered || isSelected) && styles.itemHighlighted,
+                        focused && styles.itemFocused,
+                        isNotNullish(disablement) && styles.itemDisabled,
+                      ]}
+                      role="option"
+                      aria-selected={isSelected}
+                      onPress={() => {
+                        onValueChange(item.value);
+                        close();
+                      }}
+                    >
+                      {content}
 
-                    <Fill minWidth={12} />
+                      <Fill minWidth={12} />
 
-                    {isSelected && (
-                      <Icon color={colors.positive[500]} name="checkmark-filled" size={14} />
-                    )}
-                  </Pressable>
-                </LakeTooltip>
-              );
-            }}
-          />
+                      {isSelected && (
+                        <Icon color={colors.positive[500]} name="checkmark-filled" size={14} />
+                      )}
+                    </Pressable>
+                  </LakeTooltip>
+                );
+              }}
+            />
+          )}
 
           {typeof PopoverFooter === "function" ? PopoverFooter({ close }) : PopoverFooter}
         </View>
