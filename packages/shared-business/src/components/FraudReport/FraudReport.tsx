@@ -26,7 +26,7 @@ import { VictimStep } from "./VictimStep";
 export type FraudReportFlow = ReturnType<typeof useFraudReportFlow>;
 
 type Props = {
-  // From `useFraudReportFlow`, called by the app: its page closes the report with `flow.cancel`
+  // From `useFraudReportFlow`, called by the app: its page and the intro's Cancel close the report with `flow.cancel`
   flow: FraudReportFlow;
   api: Pick<FraudReportApi, "generateUpload" | "uploadFile" | "removeFile">;
   accountMemberships: FraudReportAccountMembership[];
@@ -99,7 +99,7 @@ export const FraudReport = ({
   )?.name;
 
   const content = match(step)
-    .with("Intro", () => <IntroStep onStart={() => flow.next()} />)
+    .with("Intro", () => <IntroStep onStart={() => flow.next()} onCancel={flow.cancel} />)
     .with("Victim", () => (
       <VictimStep
         values={values}

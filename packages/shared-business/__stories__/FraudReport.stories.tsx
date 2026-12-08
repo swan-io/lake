@@ -232,6 +232,20 @@ export const ReportForSomeoneElse: Story = {
   },
 };
 
+export const CancelOnIntro: Story = {
+  args: { makeApi: () => createApi() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, canvasElement }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    await findHeading(canvas, "Report fraud");
+    await user.click(canvas.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(canvasElement).toBeEmptyDOMElement());
+  },
+};
+
 const networkError = () =>
   Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") }));
 
@@ -321,7 +335,13 @@ export const FlowOnMobile: Story = {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const row = canvas.getByTestId("report");
 
-    await expectSmallButtonsFillRow([canvas.getByRole("button", { name: "Start" })], row);
+    await expectSmallButtonsFillRow(
+      [
+        canvas.getByRole("button", { name: "Cancel" }),
+        canvas.getByRole("button", { name: "Start" }),
+      ],
+      row,
+    );
 
     await continueTo(canvas, user, "Confirm who this report is for", "Start");
     await expectSmallButtonsFillRow([canvas.getByRole("button", { name: "Continue" })], row);
