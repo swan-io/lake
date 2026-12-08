@@ -11,7 +11,7 @@ import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { isNotNullish, isNullishOrEmpty } from "@swan-io/lake/src/utils/nullish";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import {
@@ -55,6 +55,7 @@ export const VictimStep = ({
   const [showErrors, setShowErrors] = useState(false);
   const answerRef = useRef<View>(null);
   const memberRef = useRef<View>(null);
+  const loadFailedRef = useRef(accountMembershipsLoadFailed);
   const listedMemberships = accountMembershipsLoadFailed ? [] : accountMemberships;
 
   const [choice, setChoice] = useState(() =>
@@ -76,6 +77,17 @@ export const VictimStep = ({
     canReportForOthers,
     choice,
   });
+
+  useEffect(() => {
+    const focusFellToPage =
+      document.activeElement == null || document.activeElement === document.body;
+
+    if (loadFailedRef.current !== accountMembershipsLoadFailed && focusFellToPage) {
+      memberRef.current?.focus();
+    }
+
+    loadFailedRef.current = accountMembershipsLoadFailed;
+  }, [accountMembershipsLoadFailed]);
 
   const reportsForThemselvesOnly = currentAccountMembership.isSome() && !canReportForOthers;
 
