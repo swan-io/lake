@@ -129,13 +129,23 @@ export const InvalidDate: StoryObj<typeof CardDetailsStep> = {
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.type(canvas.getByPlaceholderText("Day"), "31");
-    await userEvent.click(canvas.getByRole("button", { name: "Month" }));
-    await userEvent.click(within(document.body).getByRole("option", { name: "February" }));
-    await userEvent.type(canvas.getByPlaceholderText("Year"), "2026");
+    await userEvent.type(canvas.getByPlaceholderText("DD/MM/YYYY"), "31022026");
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await expect(await canvas.findByText("Enter a valid date.")).toBeVisible();
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+export const IncompleteDate: StoryObj<typeof CardDetailsStep> = {
+  args: { values: { isLostOrStolen: true }, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(canvas.getByPlaceholderText("DD/MM/YYYY"), "2110");
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(await canvas.findByText("Enter the day, month, and year.")).toBeVisible();
     await expect(args.onNext).not.toHaveBeenCalled();
   },
 };
@@ -146,10 +156,7 @@ export const Answer: StoryObj<typeof CardDetailsStep> = {
   render,
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByText("Yes"));
-    await userEvent.type(await canvas.findByPlaceholderText("Day"), "21");
-    await userEvent.click(canvas.getByRole("button", { name: "Month" }));
-    await userEvent.click(within(document.body).getByRole("option", { name: "October" }));
-    await userEvent.type(canvas.getByPlaceholderText("Year"), "2026");
+    await userEvent.type(await canvas.findByPlaceholderText("DD/MM/YYYY"), "21102026");
 
     const actions = canvas.getByRole("button", { name: /Select all that apply/ });
     await userEvent.click(actions);
@@ -187,6 +194,22 @@ export const NotLostOrStolen: StoryObj<typeof CardDetailsStep> = {
       lostOrStolenNoticedAt: undefined,
       hasContactedMerchant: true,
       hasFiledPoliceComplaint: true,
+    });
+  },
+};
+
+export const ClearedSavedDate: StoryObj<typeof CardDetailsStep> = {
+  args: { values: answers, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.clear(canvas.getByPlaceholderText("DD/MM/YYYY"));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      ...answers,
+      lostOrStolenNoticedAt: undefined,
     });
   },
 };

@@ -7,8 +7,12 @@ import { FraudReportFormValues, toDraftInput, toUpdateInput } from "../fraudRepo
 import { MAX_TRANSACTIONS } from "../fraudReport/transactions";
 import type { FraudCardDetails, FraudDetails, FraudReportCase } from "../fraudReport/types";
 import {
+  isNotInFuture,
+  toApiDate,
+  toDisplayedDate,
   validateDescription,
   validateDiscoveryDetails,
+  validateDisplayedDate,
   validateExternalReference,
   validateNotInFuture,
   validateSelected,
@@ -201,6 +205,90 @@ describe("validateNotInFuture", () => {
   test("accepts an empty value, as both dates are optional", () => {
     expect(validateNotInFuture(undefined)).toBeUndefined();
     expect(validateNotInFuture("")).toBeUndefined();
+  });
+});
+
+describe("validateDisplayedDate", () => {
+  const validate = validateDisplayedDate("DD/MM/YYYY");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-20T10:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  test("accepts an empty value, as both dates are optional", () => {
+    expect(validate(undefined)).toBeUndefined();
+    expect(validate("")).toBeUndefined();
+  });
+
+  test("refuses a date missing its day, month or year", () => {
+    expect(validate("2")).toBe("IncompleteDate");
+    expect(validate("21/10")).toBe("IncompleteDate");
+    expect(validate("21/10/202")).toBe("IncompleteDate");
+  });
+
+  test("refuses a date that doesn't exist", () => {
+    expect(validate("31/02/2026")).toBe("InvalidDate");
+    expect(validate("00/10/2026")).toBe("InvalidDate");
+    expect(validate("21/13/2026")).toBe("InvalidDate");
+  });
+
+  test("accepts today and past dates, and refuses dates after today", () => {
+    expect(validate("20/11/2026")).toBeUndefined();
+    expect(validate("21/10/2026")).toBeUndefined();
+    expect(validate("21/11/2026")).toBe("DateInFuture");
+  });
+
+  test("takes today from Paris time", () => {
+    vi.stubEnv("TZ", "UTC");
+    vi.setSystemTime(new Date("2026-11-20T23:30:00.000Z"));
+    expect(validate("21/11/2026")).toBeUndefined();
+    expect(validate("22/11/2026")).toBe("DateInFuture");
+  });
+
+  test("reads the date in the given format", () => {
+    expect(validateDisplayedDate("MM/DD/YYYY")("10/21/2026")).toBeUndefined();
+    expect(validateDisplayedDate("MM/DD/YYYY")("21/10/2026")).toBe("InvalidDate");
+  });
+});
+
+describe("isNotInFuture", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-20T10:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("lets the calendar pick today and earlier days only", () => {
+    expect(isNotInFuture({ year: 2026, month: 10, day: 20 })).toBe(true);
+    expect(isNotInFuture({ year: 2026, month: 9, day: 31 })).toBe(true);
+    expect(isNotInFuture({ year: 2026, month: 10, day: 21 })).toBe(false);
+  });
+});
+
+describe("toDisplayedDate and toApiDate", () => {
+  test("show a saved date in the given format", () => {
+    expect(toDisplayedDate("2026-10-21", "DD/MM/YYYY")).toBe("21/10/2026");
+    expect(toDisplayedDate("2026-10-21", "MM/DD/YYYY")).toBe("10/21/2026");
+  });
+
+  test("send a saved date back unchanged", () => {
+    expect(toApiDate(toDisplayedDate("2026-10-21", "DD/MM/YYYY"), "DD/MM/YYYY")).toBe("2026-10-21");
+    expect(toApiDate("10/21/2026", "MM/DD/YYYY")).toBe("2026-10-21");
+  });
+
+  test("keep an empty date empty", () => {
+    expect(toDisplayedDate(undefined, "DD/MM/YYYY")).toBeUndefined();
+    expect(toApiDate(undefined, "DD/MM/YYYY")).toBeUndefined();
+    expect(toApiDate("", "DD/MM/YYYY")).toBeUndefined();
   });
 });
 
