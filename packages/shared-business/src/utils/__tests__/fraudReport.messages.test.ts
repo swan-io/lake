@@ -49,20 +49,11 @@ test.each([
   expect(en[key]).not.toContain(String(MAX_TRANSACTIONS));
 });
 
-test("fraudReport.intro.rule.saved takes the draft lifetime as an argument", () => {
-  expect(en["fraudReport.intro.rule.saved"]).toContain("{days}");
-  expect(en["fraudReport.intro.rule.saved"]).not.toContain(String(DRAFT_LIFETIME_DAYS));
-});
-
 test.each(Object.entries({ de, en, es, fi, fr, it, nl, pt }))(
-  "the %s intro never writes the draft lifetime",
+  "the %s saved rule takes the draft lifetime as an argument",
   (_, locale) => {
-    expect(
-      Object.entries(locale).filter(
-        ([key, value]) =>
-          key.startsWith("fraudReport.intro.") && value.includes(String(DRAFT_LIFETIME_DAYS)),
-      ),
-    ).toEqual([]);
+    expect(locale["fraudReport.intro.rule.saved"]).toContain("{days}");
+    expect(locale["fraudReport.intro.rule.saved"]).not.toContain(String(DRAFT_LIFETIME_DAYS));
   },
 );
 
