@@ -1,2 +1,0 @@
-import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{gt as t,ht as n,vt as r,xt as i}from"./ScrollView-184zgT3I.js";var a;function o(){return(o=e((()=>{r(),a=(e,r)=>({...e===`mono`?{fontFamily:t.iban}:i,color:n.gray[900],fontSize:r,lineHeight:r*1.25,fontWeight:`400`})})))()}export{o as n,a as t};
-//# sourceMappingURL=style-BAqvbqNR.js.map
