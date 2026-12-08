@@ -1,0 +1,1 @@
+import{t as e}from"./iframe-Cfig2LLc.js";e();
