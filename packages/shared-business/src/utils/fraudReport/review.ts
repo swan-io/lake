@@ -15,6 +15,11 @@ export type FraudReportReviewField =
 
 export type FraudReportInformedParty = "Merchant" | "BankOrBeneficiary" | "Police";
 
+export const getLabelsInOrder = <Item extends string>(
+  labels: Record<Item, string>,
+  items: Item[],
+) => (Object.keys(labels) as Item[]).filter(item => items.includes(item)).map(item => labels[item]);
+
 export const getInformedParties = (values: FraudReportFormValues): FraudReportInformedParty[] => {
   const steps = getDetailsSteps(values);
   const hasCard = steps.includes("Card");
