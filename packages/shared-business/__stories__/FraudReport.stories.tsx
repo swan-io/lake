@@ -130,8 +130,6 @@ const continueTo = async (canvas: Canvas, user: User, heading: string, button = 
 const expectBusy = (canvas: Canvas, name: string) =>
   waitFor(() => expect(canvas.getByRole("button", { name })).toHaveAttribute("aria-busy", "true"));
 
-// Walks a transfer-only report, for the member themselves, up to the review step. With
-// `checkLoading`, the adapter must answer slowly: Continue shows its loading state while it saves.
 const selectRewe = async (canvas: Canvas, user: User) => {
   const modal = within(document.body);
 
@@ -143,6 +141,8 @@ const selectRewe = async (canvas: Canvas, user: User) => {
   );
 };
 
+// Walks a transfer-only report, for the member themselves, up to the review step. With
+// `checkLoading`, the adapter must answer slowly: Continue shows its loading state while it saves.
 const walkToReview = async (canvas: Canvas, { checkLoading = false, forNicolas = false } = {}) => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   const modal = within(document.body);
@@ -210,10 +210,11 @@ export const ReportForYourself: Story = {
     await continueTo(canvas, user, "Add supporting documents", "Previous");
     await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
     await continueTo(canvas, user, "Check your report", "Review report");
+    await expect(canvas.getByText(/^\d+\. Confirmation$/)).toBeVisible();
 
     const submittedHeading = await continueTo(canvas, user, "Report submitted", "Submit report");
     await waitFor(() => expect(submittedHeading).toHaveFocus());
-    await expect(canvas.queryByRole("list")).toBeNull();
+    await expect(canvas.queryByText(/^\d+\. Confirmation$/)).toBeNull();
   },
 };
 

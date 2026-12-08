@@ -123,6 +123,12 @@ export const States = () => (
         </FraudReportLayout>
       </StoryPart>
 
+      <StoryPart title="Submitted">
+        <FraudReportLayout activeStep="Submitted" detailsSteps={detailsSteps}>
+          <StepContent step="Submitted" />
+        </FraudReportLayout>
+      </StoryPart>
+
       <StoryPart title="Second of two Details sub-steps, mobile" style={styles.mobile}>
         <FraudReportLayout activeStep="Transfer" detailsSteps={detailsSteps}>
           <StepContent step="Transfer" />
