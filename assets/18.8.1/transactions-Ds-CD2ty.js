@@ -1,2 +1,0 @@
-import{n as e}from"./rolldown-runtime-DUjHZjTj.js";var t,n,r;function i(){return(i=e((()=>{t=e=>Math.max(0,e-100),n=e=>e.filter((t,n)=>e.findIndex(({id:e})=>e===t.id)===n),r=e=>({value:e.reduce((e,{amount:t})=>e+Math.round(Number(t.value)*100),0)/100,currency:e[0]?.amount.currency??`EUR`})})))()}export{n as i,r as n,i as r,t};
-//# sourceMappingURL=transactions-Ds-CD2ty.js.map
