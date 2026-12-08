@@ -74,9 +74,18 @@ type ReportProps = {
   // Called once per mount, so each run of a story starts from a fresh adapter
   makeApi: () => FraudReportApi;
   canReportForOthers?: boolean;
+  asOperator?: boolean;
+  accountMembershipsLoadFailed?: boolean;
+  onRetryAccountMemberships?: () => void;
 };
 
-const Report = ({ makeApi, canReportForOthers = false }: ReportProps) => {
+const Report = ({
+  makeApi,
+  canReportForOthers = false,
+  asOperator = false,
+  accountMembershipsLoadFailed,
+  onRetryAccountMemberships,
+}: ReportProps) => {
   const [api] = useState(makeApi);
   const [left, setLeft] = useState(false);
   const flow = useFraudReportFlow({ api, onExit: () => setLeft(true), canReportForOthers });
@@ -94,8 +103,10 @@ const Report = ({ makeApi, canReportForOthers = false }: ReportProps) => {
       <FraudReport
         flow={flow}
         api={api}
-        accountMemberships={[julia, nicolas]}
-        currentAccountMembership={Option.Some(julia)}
+        accountMemberships={accountMembershipsLoadFailed === true ? [] : [julia, nicolas]}
+        accountMembershipsLoadFailed={accountMembershipsLoadFailed}
+        onRetryAccountMemberships={onRetryAccountMemberships}
+        currentAccountMembership={asOperator ? Option.None() : Option.Some(julia)}
         renderPicker={renderPicker}
       />
     </WithCurrentColor>
@@ -229,6 +240,42 @@ export const ReportForSomeoneElse: Story = {
     await expect(canvas.queryByText("Julia Fox")).toBeNull();
 
     await continueTo(canvas, user, "Report submitted", "Submit report");
+  },
+};
+
+export const MembersLoadError: Story = {
+  args: {
+    makeApi: () => createApi(),
+    canReportForOthers: true,
+    asOperator: true,
+    accountMembershipsLoadFailed: true,
+    onRetryAccountMemberships: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    await user.click(canvas.getByRole("button", { name: "Start" }));
+    const heading = await findHeading(canvas, "Choose who this report is for");
+    await waitFor(() => expect(heading).toHaveFocus());
+
+    const alert = canvas.getByRole("alert");
+    await expect(alert).toHaveTextContent("We couldn't load the account members. Try again.");
+
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+    await expect(args.onRetryAccountMemberships).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const ReportForYourselfWhileMembersFailed: Story = {
+  args: { makeApi: () => createApi(), accountMembershipsLoadFailed: true },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    await walkToReview(canvas);
+
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
   },
 };
 

@@ -1,5 +1,7 @@
 import { Option } from "@bloodyowl/boxed";
 import { Box } from "@swan-io/lake/src/components/Box";
+import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
+import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
 import { LakeSelect } from "@swan-io/lake/src/components/LakeSelect";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
@@ -8,9 +10,9 @@ import { RadioGroup } from "@swan-io/lake/src/components/RadioGroup";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
 import { colors } from "@swan-io/lake/src/constants/design";
-import { isNullishOrEmpty } from "@swan-io/lake/src/utils/nullish";
+import { isNotNullish, isNullishOrEmpty } from "@swan-io/lake/src/utils/nullish";
 import { useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import {
   FraudReportAccountMembership,
@@ -29,24 +31,21 @@ import {
   useFraudReportSmallLayout,
 } from "./FraudReportLayout";
 
-const styles = StyleSheet.create({
-  column: {
-    flexBasis: 0,
-    flexGrow: 1,
-  },
-});
-
 type Props = FraudReportStepProps<"victimAccountMembershipId"> & {
   transactions: FraudReportTransaction[];
   currentAccountMembership: Option<FraudReportAccountMembership>;
   canReportForOthers: boolean;
   accountMemberships: FraudReportAccountMembership[];
+  accountMembershipsLoadFailed?: boolean;
+  onRetryAccountMemberships?: () => void;
 };
 
 export const VictimStep = ({
   currentAccountMembership,
   canReportForOthers,
   accountMemberships,
+  accountMembershipsLoadFailed = false,
+  onRetryAccountMemberships,
   transactions,
   values,
   onNext,
@@ -56,6 +55,7 @@ export const VictimStep = ({
   const [showErrors, setShowErrors] = useState(false);
   const answerRef = useRef<View>(null);
   const memberRef = useRef<View>(null);
+  const listedMemberships = accountMembershipsLoadFailed ? [] : accountMemberships;
 
   const [choice, setChoice] = useState(() =>
     getInitialVictimChoice({
@@ -66,13 +66,13 @@ export const VictimStep = ({
 
   const selectedId = getSelectedAccountMembershipId({
     currentAccountMembership,
-    accountMemberships,
+    accountMemberships: listedMemberships,
     choice,
   });
 
   const victim = getVictimAccountMembershipId({
     currentAccountMembership,
-    accountMemberships,
+    accountMemberships: listedMemberships,
     canReportForOthers,
     choice,
   });
@@ -92,7 +92,7 @@ export const VictimStep = ({
 
   const memberItems = getOtherAccountMemberships({
     currentAccountMembership,
-    accountMemberships,
+    accountMemberships: listedMemberships,
   }).map(({ id, name, phoneNumber }) => ({
     name,
     value: id,
@@ -102,7 +102,27 @@ export const VictimStep = ({
       : [phoneNumber, phoneNumber.replace(/\s/g, "")],
   }));
 
-  const memberPicker = (
+  const memberPicker = accountMembershipsLoadFailed ? (
+    <View ref={memberRef} role="alert" tabIndex={-1}>
+      <LakeAlert variant="error" title={t("fraudReport.victim.membersLoadError")}>
+        {isNotNullish(onRetryAccountMemberships) ? (
+          <Box alignItems="start">
+            <LakeButton
+              size="small"
+              mode="secondary"
+              color="gray"
+              onPress={() => {
+                setShowErrors(false);
+                onRetryAccountMemberships();
+              }}
+            >
+              {t("fraudReport.victim.tryAgain")}
+            </LakeButton>
+          </Box>
+        ) : null}
+      </LakeAlert>
+    </View>
+  ) : (
     <LakeLabel
       label={t("fraudReport.victim.memberLabel")}
       help={
@@ -168,51 +188,44 @@ export const VictimStep = ({
                 render={() => <LakeText color={colors.gray[900]}>{current.name}</LakeText>}
               />
             ) : (
-              <Box direction={small ? "column" : "row"}>
-                <View style={!small && styles.column}>
-                  <LakeLabel
-                    type="radioGroup"
-                    label={t("fraudReport.victim.forYourself")}
-                    render={() => (
-                      <RadioGroup
-                        ref={answerRef}
-                        direction={small ? "column" : "row"}
-                        items={answerItems}
-                        error={answerError}
-                        value={choice.answer.toUndefined()}
-                        onValueChange={answer => {
-                          setShowErrors(false);
-                          setChoice(previous => ({ ...previous, answer: Option.Some(answer) }));
-                        }}
-                      />
-                    )}
-                  />
+              <>
+                <LakeLabel
+                  type="radioGroup"
+                  label={t("fraudReport.victim.forYourself")}
+                  render={() => (
+                    <RadioGroup
+                      ref={answerRef}
+                      direction={small ? "column" : "row"}
+                      items={answerItems}
+                      error={answerError}
+                      value={choice.answer.toUndefined()}
+                      onValueChange={answer => {
+                        setShowErrors(false);
+                        setChoice(previous => ({ ...previous, answer: Option.Some(answer) }));
+                      }}
+                    />
+                  )}
+                />
 
-                  {choice.answer.toUndefined() === "Myself" ? (
-                    <>
-                      <Space height={16} />
-
-                      <LakeText variant="medium" color={colors.gray[700]}>
-                        {formatNestedMessage("fraudReport.victim.reportingFor", {
-                          name: current.name,
-                          highlight: chunks => (
-                            <LakeText variant="medium" color={colors.current[500]}>
-                              {chunks}
-                            </LakeText>
-                          ),
-                        })}
-                      </LakeText>
-                    </>
-                  ) : null}
-                </View>
-
-                {choice.answer.toUndefined() === "SomeoneElse" ? (
+                {choice.answer.toUndefined() === "Myself" ? (
                   <>
-                    <Space width={24} />
-                    <View style={!small && styles.column}>{memberPicker}</View>
+                    <Space height={16} />
+
+                    <LakeText variant="medium" color={colors.gray[700]}>
+                      {formatNestedMessage("fraudReport.victim.reportingFor", {
+                        name: current.name,
+                        highlight: chunks => (
+                          <LakeText variant="medium" color={colors.current[500]}>
+                            {chunks}
+                          </LakeText>
+                        ),
+                      })}
+                    </LakeText>
                   </>
                 ) : null}
-              </Box>
+
+                {choice.answer.toUndefined() === "SomeoneElse" ? memberPicker : null}
+              </>
             ),
         })}
       </Tile>
