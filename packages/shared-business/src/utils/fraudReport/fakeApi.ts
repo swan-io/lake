@@ -4,6 +4,7 @@ import { match } from "ts-pattern";
 import type { UploadOutput } from "../../components/SupportingDocumentCollection";
 import type { UploadOutputWithId } from "../../hooks/useFilesUploader";
 import type { FraudReportApi, FraudReportApiError } from "./api";
+import { DRAFT_LIFETIME_DAYS } from "./resume";
 import { MAX_TRANSACTIONS } from "./transactions";
 import type {
   AccountMembershipNotFoundRejection,
@@ -89,7 +90,7 @@ export type FakeFraudReportApiConfig = {
   now?: () => Date;
 };
 
-const DRAFT_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+const DRAFT_LIFETIME_MS = DRAFT_LIFETIME_DAYS * 24 * 60 * 60 * 1000;
 
 type StoredCase = FraudReportCase & {
   // The victim sent by the caller, kept apart from the derived cardholder.

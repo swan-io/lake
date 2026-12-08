@@ -218,7 +218,7 @@
   "fraudReport.incident.whatHappenedTooLong": "Houd dit onder {max, number} tekens.",
   "fraudReport.intro.description": "Laat ons weten welke transacties je niet hebt goedgekeurd. Wees zo nauwkeurig mogelijk; ons team controleert elk detail.",
   "fraudReport.intro.falseInformation": "Het verstrekken van valse informatie is strafbaar.",
-  "fraudReport.intro.rule.deadline": "Je hebt maximaal <bold>30 dagen</bold> om dit rapport te voltooien en in te dienen.",
+  "fraudReport.intro.rule.deadline": "Je hebt maximaal <bold>{days} dagen</bold> om dit rapport te voltooien en in te dienen.",
   "fraudReport.intro.rule.oneVictim": "Je kunt <bold> één slachtoffer </bold> per melding rapporteren.",
   "fraudReport.intro.rule.policeReport": "Een politierapport uit <bold>,</bold>, ondersteunt je bewering. Upload het via dit formulier.",
   "fraudReport.intro.rule.refund": "Alleen transacties van de afgelopen <bold>8 weken</bold> komen in aanmerking voor een terugbetaling.",

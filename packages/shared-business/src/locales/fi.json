@@ -218,7 +218,7 @@
   "fraudReport.incident.whatHappenedTooLong": "Pidä tekstin pituus alle {max, number} merkissä.",
   "fraudReport.intro.description": "Kerro meille, mitä tapahtumia et ole hyväksynyt. Ole mahdollisimman tarkka, sillä tiimimme tarkistaa jokaisen yksityiskohdan.",
   "fraudReport.intro.falseInformation": "Väärien tietojen antaminen on lain mukaan rangaistavaa.",
-  "fraudReport.intro.rule.deadline": "Sinulla on enintään <bold>30 päivää</bold> aikaa täyttää ja lähettää tämä raportti.",
+  "fraudReport.intro.rule.deadline": "Sinulla on enintään <bold>{days} päivää</bold> aikaa täyttää ja lähettää tämä raportti.",
   "fraudReport.intro.rule.oneVictim": "Voit ilmoittaa vain <bold>yhden uhrin</bold> kutakin ilmoitusta kohti.",
   "fraudReport.intro.rule.policeReport": "<bold>Poliisin raportti</bold> tukee väitettäsi. Lataa se tähän lomakkeeseen.",
   "fraudReport.intro.rule.refund": "Vain edellisten <bold>8 viikon</bold> aikana tehdyt tapahtumat oikeuttavat hyvitykseen.",

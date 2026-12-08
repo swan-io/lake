@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
+import de from "../../locales/de.json";
 import en from "../../locales/en.json";
+import es from "../../locales/es.json";
+import fi from "../../locales/fi.json";
+import fr from "../../locales/fr.json";
+import it from "../../locales/it.json";
+import nl from "../../locales/nl.json";
+import pt from "../../locales/pt.json";
 import { getFlowErrorMessage, getTransactionsLimitMessage } from "../fraudReport/messages";
+import { DRAFT_LIFETIME_DAYS } from "../fraudReport/resume";
 import { MAX_TRANSACTIONS } from "../fraudReport/transactions";
 
 test("gives the limit of a report", () => {
@@ -40,6 +48,23 @@ test.each([
   expect(en[key]).toContain("{max}");
   expect(en[key]).not.toContain(String(MAX_TRANSACTIONS));
 });
+
+test("fraudReport.intro.rule.deadline takes the draft lifetime as an argument", () => {
+  expect(en["fraudReport.intro.rule.deadline"]).toContain("{days}");
+  expect(en["fraudReport.intro.rule.deadline"]).not.toContain(String(DRAFT_LIFETIME_DAYS));
+});
+
+test.each(Object.entries({ de, en, es, fi, fr, it, nl, pt }))(
+  "the %s intro never writes the draft lifetime",
+  (_, locale) => {
+    expect(
+      Object.entries(locale).filter(
+        ([key, value]) =>
+          key.startsWith("fraudReport.intro.") && value.includes(String(DRAFT_LIFETIME_DAYS)),
+      ),
+    ).toEqual([]);
+  },
+);
 
 describe("getFlowErrorMessage", () => {
   test.each([undefined, "Save", "Submit", "Cancel"] as const)(

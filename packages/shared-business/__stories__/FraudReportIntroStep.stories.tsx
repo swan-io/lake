@@ -4,6 +4,7 @@ import { noop } from "@swan-io/lake/src/utils/function";
 import { StyleSheet } from "react-native";
 import { expect, fn } from "storybook/test";
 import { IntroStep } from "../src/components/FraudReport/IntroStep";
+import { DRAFT_LIFETIME_DAYS } from "../src/utils/fraudReport/resume";
 import { MAX_TRANSACTIONS } from "../src/utils/fraudReport/transactions";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
@@ -44,6 +45,7 @@ export const Start: StoryObj<typeof IntroStep> = {
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole("heading", { level: 1, name: "Report fraud" })).toBeVisible();
     await expect(canvas.getByText(`${MAX_TRANSACTIONS} transactions`)).toBeVisible();
+    await expect(canvas.getByText(`${DRAFT_LIFETIME_DAYS} days`)).toBeVisible();
 
     await userEvent.click(canvas.getByRole("button", { name: "Start" }));
     await expect(args.onStart).toHaveBeenCalledTimes(1);

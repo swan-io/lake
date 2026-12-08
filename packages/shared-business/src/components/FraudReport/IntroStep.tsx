@@ -8,6 +8,7 @@ import { Tile } from "@swan-io/lake/src/components/Tile";
 import { breakpoints, colors } from "@swan-io/lake/src/constants/design";
 import { ReactNode } from "react";
 import { StyleSheet } from "react-native";
+import { DRAFT_LIFETIME_DAYS } from "../../utils/fraudReport/resume";
 import { MAX_TRANSACTIONS } from "../../utils/fraudReport/transactions";
 import { formatNestedMessage, t } from "../../utils/i18n";
 
@@ -60,7 +61,10 @@ export const IntroStep = ({ onStart, onCancel }: Props) => (
                 max: MAX_TRANSACTIONS,
               }),
               formatNestedMessage("fraudReport.intro.rule.refund", { bold }),
-              formatNestedMessage("fraudReport.intro.rule.deadline", { bold }),
+              formatNestedMessage("fraudReport.intro.rule.deadline", {
+                bold,
+                days: DRAFT_LIFETIME_DAYS,
+              }),
               formatNestedMessage("fraudReport.intro.rule.saved", { bold }),
               formatNestedMessage("fraudReport.intro.rule.policeReport", { bold }),
             ]}

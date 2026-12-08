@@ -7,6 +7,7 @@ import {
   FakeFraudReportApiConfig,
   FakeTransaction,
 } from "../fraudReport/fakeApi";
+import { DRAFT_LIFETIME_DAYS } from "../fraudReport/resume";
 import type {
   DraftFraudDisputeCaseInput,
   FraudDetailsInput,
@@ -15,6 +16,7 @@ import type {
 } from "../fraudReport/types";
 
 const NOW = new Date("2026-11-20T10:00:00.000Z");
+const later = (days: number) => new Date(NOW.getTime() + days * 24 * 60 * 60 * 1000);
 
 const card1: FakeTransaction = {
   id: "card-1",
@@ -154,7 +156,10 @@ describe("happy path", () => {
     const api = createApi();
 
     const created = await draft(api, { transactionIds: ["transfer-1"] });
-    expect(created.statusInfo).toEqual({ status: "Draft", expiresAt: "2026-12-20T10:00:00.000Z" });
+    expect(created.statusInfo).toEqual({
+      status: "Draft",
+      expiresAt: later(DRAFT_LIFETIME_DAYS).toISOString(),
+    });
     expect(created.accountId).toBe("account-1");
     expect(created.hasVictim).toBe(false);
     expect(created.supportingDocumentCollection.status).toBe("WaitingForDocument");
@@ -656,19 +661,17 @@ describe("details and victim after a transaction change", () => {
 describe("expiry", () => {
   test("a draft expires at the end of its oldest transaction's reporting window", async () => {
     let now = NOW;
+    const windowEnd = later(DRAFT_LIFETIME_DAYS - 1).toISOString();
     const api = createApi({
-      transactions: [{ ...transfer1, reportingWindowEndsAt: "2026-12-01T00:00:00.000Z" }],
+      transactions: [{ ...transfer1, reportingWindowEndsAt: windowEnd }],
       now: () => now,
     });
     const created = await draft(api, { transactionIds: ["transfer-1"] });
-    expect(created.statusInfo).toEqual({ status: "Draft", expiresAt: "2026-12-01T00:00:00.000Z" });
+    expect(created.statusInfo).toEqual({ status: "Draft", expiresAt: windowEnd });
 
-    now = new Date("2026-12-02T00:00:00.000Z");
+    now = new Date(windowEnd);
     const expired = getOk(await api.getCase({ disputeCaseId: created.id })).toUndefined();
-    expect(expired?.statusInfo).toEqual({
-      status: "Expired",
-      expiredAt: "2026-12-01T00:00:00.000Z",
-    });
+    expect(expired?.statusInfo).toEqual({ status: "Expired", expiredAt: windowEnd });
     expect(
       getRejection(await api.update({ disputeCaseId: created.id, fraudDetails })),
     ).toMatchObject({
@@ -804,8 +807,6 @@ test("findDrafts returns the newest draft first", async () => {
 });
 
 describe("dates", () => {
-  const later = (days: number) => new Date(NOW.getTime() + days * 24 * 60 * 60 * 1000);
-
   test("submitting or canceling again doesn't change the case", async () => {
     let now = NOW;
     const api = createApi({ now: () => now });
@@ -819,21 +820,24 @@ describe("dates", () => {
     expect(getOk(await api.cancel({ disputeCaseId: toCancel.id }))).toEqual(canceled);
   });
 
-  test("a draft expires 30 days after its last update", async () => {
+  test("a draft expires the draft lifetime after its last update", async () => {
     let now = NOW;
     const api = createApi({ now: () => now });
     const created = await draft(api, { transactionIds: ["transfer-1"] });
 
     now = later(10);
     const updated = getOk(await api.update({ disputeCaseId: created.id, fraudDetails }));
-    expect(updated.statusInfo).toEqual({ status: "Draft", expiresAt: later(40).toISOString() });
+    expect(updated.statusInfo).toEqual({
+      status: "Draft",
+      expiresAt: later(10 + DRAFT_LIFETIME_DAYS).toISOString(),
+    });
 
-    now = later(40);
+    now = later(10 + DRAFT_LIFETIME_DAYS);
     expect(
       getOk(await api.getCase({ disputeCaseId: created.id })).toUndefined()?.statusInfo,
     ).toEqual({
       status: "Expired",
-      expiredAt: later(40).toISOString(),
+      expiredAt: later(10 + DRAFT_LIFETIME_DAYS).toISOString(),
     });
     expect(
       getOk(await api.findDrafts({ accountId: "account-1", transactionIds: ["transfer-1"] })),
