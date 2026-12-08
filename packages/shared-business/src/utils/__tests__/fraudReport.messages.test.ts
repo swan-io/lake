@@ -49,9 +49,9 @@ test.each([
   expect(en[key]).not.toContain(String(MAX_TRANSACTIONS));
 });
 
-test("fraudReport.intro.rule.deadline takes the draft lifetime as an argument", () => {
-  expect(en["fraudReport.intro.rule.deadline"]).toContain("{days}");
-  expect(en["fraudReport.intro.rule.deadline"]).not.toContain(String(DRAFT_LIFETIME_DAYS));
+test("fraudReport.intro.rule.saved takes the draft lifetime as an argument", () => {
+  expect(en["fraudReport.intro.rule.saved"]).toContain("{days}");
+  expect(en["fraudReport.intro.rule.saved"]).not.toContain(String(DRAFT_LIFETIME_DAYS));
 });
 
 test.each(Object.entries({ de, en, es, fi, fr, it, nl, pt }))(

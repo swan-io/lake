@@ -55,20 +55,20 @@ export const IntroStep = ({ onStart, onCancel }: Props) => (
             variant="smallRegular"
             color={colors.gray[500]}
             items={[
-              formatNestedMessage("fraudReport.intro.rule.oneVictim", { bold }),
-              formatNestedMessage("fraudReport.intro.rule.transactions", {
-                bold,
-                max: MAX_TRANSACTIONS,
-              }),
+              t("fraudReport.intro.rule.oneVictim"),
+              t("fraudReport.intro.rule.window"),
+              t("fraudReport.intro.rule.transactions", { max: MAX_TRANSACTIONS }),
               formatNestedMessage("fraudReport.intro.rule.refund", { bold }),
-              formatNestedMessage("fraudReport.intro.rule.deadline", {
-                bold,
-                days: DRAFT_LIFETIME_DAYS,
-              }),
-              formatNestedMessage("fraudReport.intro.rule.saved", { bold }),
+              t("fraudReport.intro.rule.saved", { days: DRAFT_LIFETIME_DAYS }),
               formatNestedMessage("fraudReport.intro.rule.policeReport", { bold }),
             ]}
           />
+
+          <Space height={32} />
+
+          <LakeText variant="smallRegular" color={colors.gray[500]}>
+            {t("fraudReport.intro.notForThisForm")}
+          </LakeText>
 
           <Space height={32} />
 
