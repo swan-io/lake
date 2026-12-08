@@ -1,2 +1,0 @@
-import{n as e,o as t}from"./rolldown-runtime-DUjHZjTj.js";import{o as n}from"./iframe-BnUDSziV.js";var r,i,a,o,s;function c(){return(c=e((()=>{r=t(n()),i=2e3,a=e=>e==null?`Required`:void 0,o=e=>{if(e!=null&&e!==``){if(!r.default.utc(e,`YYYY-MM-DD`,!0).isValid())return`InvalidDate`;if(e>(0,r.default)().tz(`Europe/Paris`).format(`YYYY-MM-DD`))return`DateInFuture`}},s=e=>{if(e==null||e.trim()===``)return`Required`;if(e.length>2e3)return`TooLong`}})))()}export{a,o as i,c as n,s as r,i as t};
-//# sourceMappingURL=validation-B30APOOy.js.map
