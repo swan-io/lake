@@ -1,12 +1,13 @@
 import { Option } from "@bloodyowl/boxed";
 import { Meta, StoryObj } from "@storybook/react";
+import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor";
 import { noop } from "@swan-io/lake/src/utils/function";
 import { ComponentProps, useState } from "react";
 import { StyleSheet } from "react-native";
-import { expect, fn, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
 import { VictimStep } from "../src/components/FraudReport/VictimStep";
 import { createFakeTransaction } from "../src/utils/fraudReport/fakeApi";
@@ -44,18 +45,22 @@ const Step = ({
   currentAccountMembership,
   canReportForOthers = true,
   victimAccountMembershipId,
+  accountMembershipsLoadFailed,
   onNext = noop,
 }: {
   currentAccountMembership: Option<FraudReportAccountMembership>;
   canReportForOthers?: boolean;
   victimAccountMembershipId?: string;
+  accountMembershipsLoadFailed?: boolean;
   onNext?: ComponentProps<typeof VictimStep>["onNext"];
 }) => (
   <FraudReportLayout activeStep="Victim" detailsSteps={[]}>
     <VictimStep
       currentAccountMembership={currentAccountMembership}
       canReportForOthers={canReportForOthers}
-      accountMemberships={accountMemberships}
+      accountMemberships={accountMembershipsLoadFailed === true ? [] : accountMemberships}
+      accountMembershipsLoadFailed={accountMembershipsLoadFailed}
+      onRetryAccountMemberships={noop}
       transactions={[]}
       values={{ victimAccountMembershipId }}
       onNext={onNext}
@@ -132,6 +137,18 @@ export const States = () => (
         <Step currentAccountMembership={asOperator} victimAccountMembershipId="member-3" />
       </StoryPart>
 
+      <StoryPart title="Member, reporting for another member, members failed to load">
+        <Step
+          currentAccountMembership={asMember}
+          victimAccountMembershipId="member-2"
+          accountMembershipsLoadFailed={true}
+        />
+      </StoryPart>
+
+      <StoryPart title="Operator, members failed to load">
+        <Step currentAccountMembership={asOperator} accountMembershipsLoadFailed={true} />
+      </StoryPart>
+
       <StoryPart title="Member, reporting for themselves, mobile" style={styles.mobile}>
         <Step currentAccountMembership={asMember} victimAccountMembershipId="member-1" />
       </StoryPart>
@@ -146,6 +163,10 @@ export const States = () => (
 
       <StoryPart title="Operator, a member picked, mobile" style={styles.mobile}>
         <Step currentAccountMembership={asOperator} victimAccountMembershipId="member-3" />
+      </StoryPart>
+
+      <StoryPart title="Operator, members failed to load, mobile" style={styles.mobile}>
+        <Step currentAccountMembership={asOperator} accountMembershipsLoadFailed={true} />
       </StoryPart>
     </StoryBlock>
   </WithCurrentColor>
@@ -310,6 +331,195 @@ export const SearchMembers: StoryObj<typeof VictimStep> = {
   },
 };
 
+const membersLoadError = "We couldn't load the account members. Try again.";
+
+const membersFailed = {
+  accountMemberships: [],
+  accountMembershipsLoadFailed: true,
+  transactions: [],
+  values: {},
+};
+
+export const MembersLoadError: StoryObj<typeof VictimStep> = {
+  args: {
+    ...membersFailed,
+    currentAccountMembership: asMember,
+    onRetryAccountMemberships: fn(),
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByText(membersLoadError)).toBeNull();
+
+    await userEvent.click(canvas.getByText("No"));
+
+    const alert = canvas.getByRole("alert");
+    await expect(alert).toHaveTextContent(membersLoadError);
+    await expect(canvas.queryByRole("button", { name: /Who are you reporting for\?/ })).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await expect(alert).toHaveFocus();
+    await expect(args.onNext).not.toHaveBeenCalled();
+
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await expect(args.onRetryAccountMemberships).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(canvas.getByText("Yes"));
+    await expect(canvas.queryByText(membersLoadError)).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
+  },
+};
+
+export const OperatorMembersLoadError: StoryObj<typeof VictimStep> = {
+  args: {
+    ...membersFailed,
+    currentAccountMembership: asOperator,
+    onRetryAccountMemberships: fn(),
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const alert = canvas.getByRole("alert");
+    await expect(alert).toHaveTextContent(membersLoadError);
+    await expect(canvas.queryByRole("button", { name: /Who are you reporting for\?/ })).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await expect(alert).toHaveFocus();
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+export const MembersLoadErrorWithASavedVictim: StoryObj<typeof VictimStep> = {
+  args: {
+    currentAccountMembership: asOperator,
+    accountMemberships,
+    accountMembershipsLoadFailed: true,
+    transactions: [],
+    values: { victimAccountMembershipId: "member-2" },
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const alert = canvas.getByRole("alert");
+    await expect(alert).toHaveTextContent(membersLoadError);
+    await expect(within(alert).queryByRole("button")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+const ReloadableMembers = ({
+  initiallyFailed = true,
+  ...args
+}: Props & { initiallyFailed?: boolean }) => {
+  const [failed, setFailed] = useState(initiallyFailed);
+
+  return (
+    <>
+      <LakeButton mode="secondary" onPress={() => setFailed(false)}>
+        Load the members
+      </LakeButton>
+
+      <LakeButton mode="secondary" onPress={() => setFailed(true)}>
+        Fail the load
+      </LakeButton>
+
+      {render({
+        ...args,
+        accountMemberships: failed ? [] : accountMemberships,
+        accountMembershipsLoadFailed: failed,
+        onRetryAccountMemberships: () => setFailed(false),
+      })}
+    </>
+  );
+};
+
+const memberSelect = /Who are you reporting for\?/;
+
+export const RetryHidesTheErrors: StoryObj<typeof VictimStep> = {
+  args: { ...membersFailed, currentAccountMembership: asOperator, onNext: fn() },
+  parameters: { a11y: { test: "off" } },
+  render: args => <ReloadableMembers {...args} />,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await userEvent.click(
+      within(canvas.getByRole("alert")).getByRole("button", { name: "Try again" }),
+    );
+
+    const select = await canvas.findByRole("button", { name: memberSelect });
+    await expect(select).toBeVisible();
+    await expect(select).toHaveFocus();
+    await expect(canvas.queryByText("Select who you're reporting for.")).toBeNull();
+    await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+export const RetryAfterALaterFailureFocusesTheMemberSelect: StoryObj<typeof VictimStep> = {
+  args: { ...membersFailed, currentAccountMembership: asMember, onNext: fn() },
+  parameters: { a11y: { test: "off" } },
+  render: args => <ReloadableMembers {...args} initiallyFailed={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Fail the load" }));
+    await userEvent.click(canvas.getByText("No"));
+    await userEvent.click(
+      within(canvas.getByRole("alert")).getByRole("button", { name: "Try again" }),
+    );
+
+    await expect(await canvas.findByRole("button", { name: memberSelect })).toHaveFocus();
+  },
+};
+
+export const FailureAfterContinueFocusesTheLoadError: StoryObj<typeof VictimStep> = {
+  args: { ...membersFailed, currentAccountMembership: asOperator, onNext: fn() },
+  parameters: { a11y: { test: "off" } },
+  render: args => <ReloadableMembers {...args} initiallyFailed={false} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await expect(canvas.getByRole("button", { name: memberSelect })).toHaveFocus();
+
+    await fireEvent.click(canvas.getByRole("button", { name: "Fail the load" }));
+
+    await expect(await canvas.findByRole("alert")).toHaveFocus();
+  },
+};
+
+export const LoadWithoutRetryKeepsTheFocus: StoryObj<typeof VictimStep> = {
+  args: { ...membersFailed, currentAccountMembership: asOperator, onNext: fn() },
+  parameters: { a11y: { test: "off" } },
+  render: args => <ReloadableMembers {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const load = canvas.getByRole("button", { name: "Load the members" });
+    await userEvent.click(load);
+
+    await expect(await canvas.findByRole("button", { name: memberSelect })).toBeVisible();
+    await expect(load).toHaveFocus();
+  },
+};
+
+export const ReportForThemselvesOnlyWhileMembersFailed: StoryObj<typeof VictimStep> = {
+  args: {
+    ...membersFailed,
+    currentAccountMembership: asMember,
+    canReportForOthers: false,
+    onNext: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
+    await expect(canvas.queryByText(membersLoadError)).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
+  },
+};
+
 const reportingForThemselvesOnly = {
   currentAccountMembership: asMember,
   canReportForOthers: false,
@@ -460,6 +670,10 @@ export const OperatorMissingMember: StoryObj<typeof VictimStep> = {
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("button", { name: /Who are you reporting for\?/ }),
+    ).not.toHaveFocus();
+
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await expect(await canvas.findByText("Select who you're reporting for.")).toBeVisible();

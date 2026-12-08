@@ -30,6 +30,8 @@ type Props = {
   flow: FraudReportFlow;
   api: Pick<FraudReportApi, "generateUpload" | "uploadFile" | "removeFile">;
   accountMemberships: FraudReportAccountMembership[];
+  accountMembershipsLoadFailed?: boolean;
+  onRetryAccountMemberships?: () => void;
   // None for an operator
   currentAccountMembership: Option<FraudReportAccountMembership>;
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
@@ -53,9 +55,7 @@ const ErrorAlert = ({ message }: { message: string }) => {
 // When an error sent the user there, to the error first: it comes before the heading.
 const focusStep = (container: View | null) => {
   const element = container as unknown as HTMLElement | null;
-  const alert = element?.querySelector<HTMLElement>('[role="alert"]');
-  const heading = element?.querySelector<HTMLElement>('[role="heading"]');
-  const target = alert ?? heading ?? element;
+  const target = element?.querySelector<HTMLElement>('[role="alert"], [role="heading"]') ?? element;
 
   if (target == null) {
     return;
@@ -72,6 +72,8 @@ export const FraudReport = ({
   flow,
   api,
   accountMemberships,
+  accountMembershipsLoadFailed,
+  onRetryAccountMemberships,
   currentAccountMembership,
   renderPicker,
   renderTransactionLink,
@@ -94,9 +96,10 @@ export const FraudReport = ({
   // The rejected step has its own message: only an error, such as a failed "Try again", shows
   const shownError = error.filter(({ kind }) => step !== "Rejected" || kind === "error");
 
-  const victimName = accountMemberships.find(
-    ({ id }) => id === values.victimAccountMembershipId,
-  )?.name;
+  const victimName = [
+    ...accountMemberships,
+    ...currentAccountMembership.match({ Some: current => [current], None: () => [] }),
+  ].find(({ id }) => id === values.victimAccountMembershipId)?.name;
 
   const content = match(step)
     .with("Intro", () => <IntroStep onStart={() => flow.next()} onCancel={flow.cancel} />)
@@ -108,6 +111,8 @@ export const FraudReport = ({
         currentAccountMembership={currentAccountMembership}
         canReportForOthers={flow.canReportForOthers}
         accountMemberships={accountMemberships}
+        accountMembershipsLoadFailed={accountMembershipsLoadFailed}
+        onRetryAccountMemberships={onRetryAccountMemberships}
       />
     ))
     .with("Transactions", () => <TransactionsStep {...stepProps} renderPicker={renderPicker} />)
