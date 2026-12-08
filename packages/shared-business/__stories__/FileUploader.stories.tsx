@@ -186,6 +186,17 @@ const LONG_FILE_NAME = "police_report_klaus_lundi_2026_11_04_signed_copy.pdf";
 
 type LongFileArgs = { showIds: boolean };
 
+const expectButtonsClickable = async (canvas: ReturnType<typeof within>) => {
+  for (const label of ["Open", "Remove"]) {
+    const button = canvas.getByRole("button", { name: label });
+    const { left, top, width, height } = button.getBoundingClientRect();
+
+    await expect(
+      button.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+    ).toBe(true);
+  }
+};
+
 export const LongFileNameOnMobile: StoryObj<LongFileArgs> = {
   args: { showIds: false },
   render: ({ showIds }) => (
@@ -221,14 +232,7 @@ export const LongFileNameOnMobile: StoryObj<LongFileArgs> = {
     </StoryBlock>
   ),
   play: async ({ canvas }) => {
-    for (const label of ["Open", "Remove"]) {
-      const button = canvas.getByRole("button", { name: label });
-      const { left, top, width, height } = button.getBoundingClientRect();
-
-      await expect(
-        button.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
-      ).toBe(true);
-    }
+    await expectButtonsClickable(canvas);
 
     const name = canvas.getByText(LONG_FILE_NAME);
     await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
@@ -240,7 +244,15 @@ export const LongIdOnMobile: StoryObj<LongFileArgs> = {
   args: { showIds: true },
   parameters: { a11y: { config: { rules: [{ id: "color-contrast-enhanced", enabled: false }] } } },
   play: async ({ canvas }) => {
+    await expectButtonsClickable(canvas);
+
     const id = canvas.getByText(/^ID: /);
     await expect(id.scrollWidth).toBeGreaterThan(id.clientWidth);
+
+    const copyIcon = id.parentElement?.querySelector("svg");
+    await expect(copyIcon).toBeVisible();
+    await expect(copyIcon?.getBoundingClientRect().right).toBeLessThanOrEqual(
+      canvas.getByRole("button", { name: "Open" }).getBoundingClientRect().left,
+    );
   },
 };
