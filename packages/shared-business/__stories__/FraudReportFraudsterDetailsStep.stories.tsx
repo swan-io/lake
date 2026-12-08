@@ -118,6 +118,58 @@ export const Answer: StoryObj<typeof FraudsterDetailsStep> = {
   },
 };
 
+export const Options: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const list = within(document.body);
+    const channels = ["Application", "Email", "Phone call", "SMS", "Website", "Other"];
+    const shared = [
+      "Bank account details",
+      "Card details",
+      "One-time verification code",
+      "Passcode used to confirm payments",
+      "Password for your banking app",
+      "Personal information",
+      "Other",
+    ];
+
+    await userEvent.click(canvas.getByRole("button", { name: /How did they contact you\?/ }));
+    const channelOptions = await list.findAllByRole("option");
+    await expect(channelOptions.map(option => option.textContent)).toEqual(channels);
+    for (const label of channels) {
+      await userEvent.click(await list.findByRole("option", { name: label }));
+    }
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(canvas.getByText("Yes"));
+    await userEvent.click(await canvas.findByRole("button", { name: /What did you share\?/ }));
+    const sharedOptions = await list.findAllByRole("option");
+    await expect(sharedOptions.map(option => option.textContent)).toEqual(shared);
+    for (const label of shared) {
+      await userEvent.click(await list.findByRole("option", { name: label }));
+    }
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      fraudsterChannels: ["Application", "Email", "Phone", "Sms", "Website", "Other"],
+      sharedInformationWithFraudster: [
+        "BankDetails",
+        "CardDetails",
+        "VerificationCode",
+        "SwanPasscode",
+        "PartnerPassword",
+        "PersonalInformation",
+        "Other",
+      ],
+    });
+  },
+};
+
 export const SearchWithoutMatch: StoryObj<typeof FraudsterDetailsStep> = {
   args: { values: {}, onNext: fn(), onPrevious: fn() },
   parameters: { a11y: { test: "off" } },

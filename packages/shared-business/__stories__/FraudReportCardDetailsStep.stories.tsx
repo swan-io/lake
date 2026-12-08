@@ -97,14 +97,33 @@ export const LostOrStolen: StoryObj<typeof CardDetailsStep> = {
     await expect(
       await canvas.findByText("When did you first notice a card was missing?"),
     ).toBeVisible();
-    await expect(canvas.getByText("If you haven't already, block your cards now.")).toBeVisible();
 
     await userEvent.click(canvas.getByText("No"));
 
     await waitFor(() =>
       expect(canvas.queryByText("When did you first notice a card was missing?")).toBeNull(),
     );
-    await expect(canvas.queryByText("If you haven't already, block your cards now.")).toBeNull();
+  },
+};
+
+export const BlockCardsReminder: StoryObj<typeof CardDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    const title = canvas.getByText("Confirm the status of your cards");
+    const reminder = canvas.getByText("If you haven't already, block the cards now.");
+    const question = canvas.getByText("Were any of your cards lost or stolen?");
+
+    await expect(reminder).toBeVisible();
+    await expect(title.compareDocumentPosition(reminder)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await expect(reminder.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await userEvent.click(canvas.getByText("Yes"));
+    await expect(canvas.getByText("If you haven't already, block the cards now.")).toBeVisible();
+
+    await userEvent.click(canvas.getByText("No"));
+    await expect(canvas.getByText("If you haven't already, block the cards now.")).toBeVisible();
   },
 };
 
@@ -162,7 +181,9 @@ export const Answer: StoryObj<typeof CardDetailsStep> = {
     await userEvent.click(actions);
     await userEvent.click(await within(document.body).findByText("Merchant"));
     await userEvent.click(actions);
-    await userEvent.click(await within(document.body).findByText("Police"));
+    await userEvent.click(
+      await within(document.body).findByText("Police — I have reported the fraud"),
+    );
 
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
@@ -239,5 +260,19 @@ export const Previous: StoryObj<typeof CardDetailsStep> = {
 
     await expect(args.onPrevious).toHaveBeenCalledTimes(1);
     await expect(args.onNext).not.toHaveBeenCalled();
+  },
+};
+
+export const SearchWithoutMatch: StoryObj<typeof CardDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    const list = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: /Select all that apply/ }));
+    await userEvent.type(await list.findByRole("searchbox"), "Carrier pigeon");
+
+    await expect(await list.findByText("Empty result")).toBeVisible();
   },
 };
