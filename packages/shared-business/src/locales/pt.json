@@ -211,6 +211,7 @@
   "fraudReport.incident.typology.Other": "Outro",
   "fraudReport.incident.typology.RomanceScam": "Burla romântica",
   "fraudReport.incident.typologyLabel": "Tipo de fraude",
+  "fraudReport.incident.typologyPlaceholder": "Selecionar",
   "fraudReport.incident.typologyRequired": "Selecione o tipo de fraude.",
   "fraudReport.incident.whatHappenedLabel": "O que aconteceu",
   "fraudReport.incident.whatHappenedPlaceholder": "Conte-nos o que aconteceu. Sem palavras-passe, PIN ou códigos.",
