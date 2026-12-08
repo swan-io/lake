@@ -11,10 +11,13 @@ import { match } from "ts-pattern";
 import { CardAction, getCardActions, toCardValues } from "../../utils/fraudReport/card";
 import {
   FraudReportValidationError,
-  validateNotInFuture,
+  isNotInFuture,
+  toApiDate,
+  toDisplayedDate,
+  validateDisplayedDate,
 } from "../../utils/fraudReport/validation";
-import { t } from "../../utils/i18n";
-import { InlineDatePicker } from "../InlineDatePicker";
+import { locale, t } from "../../utils/i18n";
+import { DatePicker } from "../DatePicker";
 import {
   FraudReportFooter,
   FraudReportStepProps,
@@ -41,8 +44,8 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
   >({
     isLostOrStolen: { initialValue: values.isLostOrStolen },
     lostOrStolenNoticedAt: {
-      initialValue: values.lostOrStolenNoticedAt,
-      validate: validateNotInFuture,
+      initialValue: toDisplayedDate(values.lostOrStolenNoticedAt, locale.dateFormat),
+      validate: validateDisplayedDate(locale.dateFormat),
     },
     actions: { initialValue: getCardActions(values) },
   });
@@ -63,7 +66,10 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
         onNext(
           toCardValues({
             isLostOrStolen: isLostOrStolen.toUndefined(),
-            lostOrStolenNoticedAt: lostOrStolenNoticedAt.toUndefined(),
+            lostOrStolenNoticedAt: toApiDate(
+              lostOrStolenNoticedAt.toUndefined(),
+              locale.dateFormat,
+            ),
             actions: actions.getOr([]),
           }),
         ),
@@ -96,17 +102,19 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
               isLostOrStolen.value === true ? (
                 <Field name="lostOrStolenNoticedAt">
                   {({ value, error, onChange }) => (
-                    <InlineDatePicker
+                    <DatePicker
                       label={t("fraudReport.card.noticedAtLabel")}
                       optionalLabel={t("common.optional")}
-                      responsive={!small}
+                      format={locale.dateFormat}
+                      firstWeekDay="monday"
+                      isSelectable={isNotInFuture}
                       value={value}
                       error={match(error)
+                        .with("IncompleteDate", () => t("fraudReport.card.noticedAtIncomplete"))
                         .with("InvalidDate", () => t("fraudReport.card.noticedAtInvalid"))
                         .with("DateInFuture", () => t("fraudReport.card.noticedAtInFuture"))
                         .otherwise(() => undefined)}
-                      validate={() => undefined}
-                      onValueChange={onChange}
+                      onChange={onChange}
                     />
                   )}
                 </Field>

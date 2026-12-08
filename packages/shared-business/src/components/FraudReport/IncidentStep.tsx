@@ -11,12 +11,15 @@ import type { FraudReason, FraudTypology } from "../../utils/fraudReport/types";
 import {
   DESCRIPTION_MAX_LENGTH,
   FraudReportValidationError,
+  isNotInFuture,
+  toApiDate,
+  toDisplayedDate,
   validateDescription,
-  validateNotInFuture,
+  validateDisplayedDate,
   validateSelected,
 } from "../../utils/fraudReport/validation";
-import { t } from "../../utils/i18n";
-import { InlineDatePicker } from "../InlineDatePicker";
+import { locale, t } from "../../utils/i18n";
+import { DatePicker } from "../DatePicker";
 import {
   FraudReportFooter,
   FraudReportStepProps,
@@ -55,7 +58,10 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
     reportedReason: { initialValue: values.reportedReason, validate: validateSelected },
     description: { initialValue: values.description ?? "", validate: validateDescription },
     reportedTypology: { initialValue: values.reportedTypology, validate: validateSelected },
-    discoveredAt: { initialValue: values.discoveredAt, validate: validateNotInFuture },
+    discoveredAt: {
+      initialValue: toDisplayedDate(values.discoveredAt, locale.dateFormat),
+      validate: validateDisplayedDate(locale.dateFormat),
+    },
   });
 
   const reasonItems: { name: string; value: FraudReason }[] = [
@@ -74,7 +80,7 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
           reportedReason: reportedReason.toUndefined(),
           reportedTypology: reportedTypology.toUndefined(),
           description: description.toUndefined(),
-          discoveredAt: discoveredAt.toUndefined(),
+          discoveredAt: toApiDate(discoveredAt.toUndefined(), locale.dateFormat),
         }),
     });
 
@@ -154,17 +160,19 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
 
           <Field name="discoveredAt">
             {({ value, error, onChange }) => (
-              <InlineDatePicker
+              <DatePicker
                 label={t("fraudReport.incident.noticedAtLabel")}
                 optionalLabel={t("common.optional")}
-                responsive={!small}
+                format={locale.dateFormat}
+                firstWeekDay="monday"
+                isSelectable={isNotInFuture}
                 value={value}
                 error={match(error)
+                  .with("IncompleteDate", () => t("fraudReport.incident.noticedAtIncomplete"))
                   .with("InvalidDate", () => t("fraudReport.incident.noticedAtInvalid"))
                   .with("DateInFuture", () => t("fraudReport.incident.noticedAtInFuture"))
                   .otherwise(() => undefined)}
-                validate={() => undefined}
-                onValueChange={onChange}
+                onChange={onChange}
               />
             )}
           </Field>
