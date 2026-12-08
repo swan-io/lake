@@ -13,7 +13,7 @@ import { ReadOnlyFieldList } from "@swan-io/lake/src/components/ReadOnlyFieldLis
 import { Separator } from "@swan-io/lake/src/components/Separator";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
-import { Tile, TileFullWidthContent } from "@swan-io/lake/src/components/Tile";
+import { Tile } from "@swan-io/lake/src/components/Tile";
 import { backgroundColor, colors } from "@swan-io/lake/src/constants/design";
 import { isNotNullish } from "@swan-io/lake/src/utils/nullish";
 import dayjs from "dayjs";
@@ -33,7 +33,11 @@ import { locale, t } from "../../utils/i18n";
 import { FraudReportFooter, useFraudReportSmallLayout } from "./FraudReportLayout";
 import { getChannelLabels, getSharedInformationLabels } from "./FraudsterDetailsStep";
 import { getTypologyLabels } from "./IncidentStep";
-import { getTransactionColumns, getTransactionSmallColumns } from "./TransactionRows";
+import {
+  getTransactionColumns,
+  getTransactionSmallColumns,
+  transactionListStyles,
+} from "./TransactionRows";
 
 const styles = StyleSheet.create({
   half: {
@@ -217,7 +221,7 @@ export const ReviewStep = ({
           </>
         }
       >
-        <TileFullWidthContent>
+        <View style={small ? transactionListStyles.listSmall : transactionListStyles.list}>
           <PlainListView
             data={values.transactions}
             keyExtractor={({ id }) => id}
@@ -240,7 +244,7 @@ export const ReviewStep = ({
             groupHeaderHeight={48}
             headerBackgroundColor={backgroundColor.accented}
           />
-        </TileFullWidthContent>
+        </View>
       </Tile>
 
       <FraudReportFooter
