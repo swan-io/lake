@@ -6,9 +6,9 @@ import { ColumnConfig, PlainListView } from "@swan-io/lake/src/components/PlainL
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
 import { Tile } from "@swan-io/lake/src/components/Tile";
-import { backgroundColor, negativeSpacings } from "@swan-io/lake/src/constants/design";
+import { backgroundColor } from "@swan-io/lake/src/constants/design";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { removeDuplicateTransactions } from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
@@ -23,6 +23,7 @@ import {
   getTransactionColumns,
   getTransactionSmallColumns,
   TransactionsTotals,
+  transactionListStyles,
 } from "./TransactionRows";
 
 export type FraudReportTransactionPickerProps = {
@@ -37,15 +38,6 @@ type Props = FraudReportStepProps<"transactions"> & {
   loading?: boolean;
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
 };
-
-const styles = StyleSheet.create({
-  list: {
-    marginHorizontal: negativeSpacings[32],
-  },
-  listSmall: {
-    marginHorizontal: negativeSpacings[24],
-  },
-});
 
 type ExtraInfo = {
   disabled: boolean;
@@ -161,7 +153,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
             subtitle={small ? undefined : t("fraudReport.transactions.emptySubtitle")}
           />
         ) : (
-          <View style={small ? styles.listSmall : styles.list}>
+          <View style={small ? transactionListStyles.listSmall : transactionListStyles.list}>
             <PlainListView
               data={transactions}
               keyExtractor={({ id }) => id}

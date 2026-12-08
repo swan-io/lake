@@ -206,7 +206,10 @@ export const TransactionsOnMobile: StoryObj<typeof ReviewStep> = {
       await expect(canvas.getByText(name).getBoundingClientRect().left).toBeCloseTo(left, 0);
     }
 
-    for (const link of canvas.getAllByRole("link")) {
+    const links = canvas.getAllByRole("link");
+    await expect(links).toHaveLength(2);
+
+    for (const link of links) {
       const arrow = link.querySelector("svg");
       await expect(arrow?.getBoundingClientRect().right).toBeCloseTo(right, 0);
     }

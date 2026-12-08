@@ -345,7 +345,10 @@ export const TransactionsOnMobile: StoryObj<typeof TransactionsStep> = {
       );
     }
 
-    for (const button of canvas.getAllByRole("button", { name: /^Remove/ })) {
+    const removeButtons = canvas.getAllByRole("button", { name: /^Remove/ });
+    await expect(removeButtons).toHaveLength(selection.length);
+
+    for (const button of removeButtons) {
       await expect(button.getBoundingClientRect().right).toBeCloseTo(right, 0);
     }
   },

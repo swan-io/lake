@@ -3,9 +3,10 @@ import { LakeText } from "@swan-io/lake/src/components/LakeText";
 import type { ColumnConfig } from "@swan-io/lake/src/components/PlainListView";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
-import { colors } from "@swan-io/lake/src/constants/design";
+import { colors, negativeSpacings } from "@swan-io/lake/src/constants/design";
 import dayjs from "dayjs";
 import { ReactNode } from "react";
+import { StyleSheet } from "react-native";
 import { match } from "ts-pattern";
 import { getTransactionsTotal } from "../../utils/fraudReport/transactions";
 import type {
@@ -13,6 +14,16 @@ import type {
   FraudReportTransactionType,
 } from "../../utils/fraudReport/types";
 import { formatCurrencySymbol, formatNestedMessage, locale, t } from "../../utils/i18n";
+
+export const transactionListStyles = StyleSheet.create({
+  list: {
+    marginHorizontal: negativeSpacings[32],
+  },
+  // Matches the 16 + 8px padding of PlainListView's small rows to line them up with the title
+  listSmall: {
+    marginHorizontal: negativeSpacings[24],
+  },
+});
 
 export const getPaymentMethodLabel = (type: FraudReportTransactionType) =>
   match(type)

@@ -14,7 +14,7 @@ import { Separator } from "@swan-io/lake/src/components/Separator";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
 import { Tile } from "@swan-io/lake/src/components/Tile";
-import { backgroundColor, colors, negativeSpacings } from "@swan-io/lake/src/constants/design";
+import { backgroundColor, colors } from "@swan-io/lake/src/constants/design";
 import { isNotNullish } from "@swan-io/lake/src/utils/nullish";
 import dayjs from "dayjs";
 import { ReactElement } from "react";
@@ -33,18 +33,16 @@ import { locale, t } from "../../utils/i18n";
 import { FraudReportFooter, useFraudReportSmallLayout } from "./FraudReportLayout";
 import { getChannelLabels, getSharedInformationLabels } from "./FraudsterDetailsStep";
 import { getTypologyLabels } from "./IncidentStep";
-import { getTransactionColumns, getTransactionSmallColumns } from "./TransactionRows";
+import {
+  getTransactionColumns,
+  getTransactionSmallColumns,
+  transactionListStyles,
+} from "./TransactionRows";
 
 const styles = StyleSheet.create({
   half: {
     flexBasis: 0,
     flexGrow: 1,
-  },
-  list: {
-    marginHorizontal: negativeSpacings[32],
-  },
-  listSmall: {
-    marginHorizontal: negativeSpacings[24],
   },
 });
 
@@ -223,7 +221,7 @@ export const ReviewStep = ({
           </>
         }
       >
-        <View style={small ? styles.listSmall : styles.list}>
+        <View style={small ? transactionListStyles.listSmall : transactionListStyles.list}>
           <PlainListView
             data={values.transactions}
             keyExtractor={({ id }) => id}
