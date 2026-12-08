@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Submit report",
   "fraudReport.review.title": "Check your report",
   "fraudReport.review.victim": "Reporting for",
+  "fraudReport.saveError": "We couldn't save your changes. Try again.",
   "fraudReport.step.confirmation": "Confirmation",
   "fraudReport.step.details": "Details",
   "fraudReport.step.documents": "Documents",

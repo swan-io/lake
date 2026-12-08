@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Meldung absenden",
   "fraudReport.review.title": "Prüfen Sie Ihre Meldung",
   "fraudReport.review.victim": "Meldung für",
+  "fraudReport.saveError": "Wir konnten Ihre Änderungen nicht speichern. Versuchen Sie es erneut.",
   "fraudReport.step.confirmation": "Bestätigung",
   "fraudReport.step.details": "Details",
   "fraudReport.step.documents": "Dokumente",

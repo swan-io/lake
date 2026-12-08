@@ -30,57 +30,52 @@ type Props = {
 export const IntroStep = ({ onStart }: Props) => (
   // The intro has no stepper, so it renders outside FraudReportLayout and measures the width itself
   <ResponsiveContainer breakpoint={breakpoints.medium} style={styles.root}>
-    {({ small }) => {
-      const padding = small ? 24 : 32;
+    {({ small }) => (
+      <>
+        <Tile
+          title={t("fraudReport.intro.title")}
+          description={t("fraudReport.intro.description")}
+        />
 
-      return (
-        <>
-          <Tile
-            title={t("fraudReport.intro.title")}
-            description={t("fraudReport.intro.description")}
-            paddingVertical={padding}
-            paddingHorizontal={padding}
+        <Space height={small ? 32 : 48} />
+
+        <Tile title={t("fraudReport.intro.rulesTitle")}>
+          <BulletList
+            variant="smallRegular"
+            color={colors.gray[500]}
+            items={[
+              formatNestedMessage("fraudReport.intro.rule.oneVictim", { bold }),
+              formatNestedMessage("fraudReport.intro.rule.transactions", {
+                bold,
+                max: MAX_TRANSACTIONS,
+              }),
+              formatNestedMessage("fraudReport.intro.rule.refund", { bold }),
+              formatNestedMessage("fraudReport.intro.rule.deadline", { bold }),
+              formatNestedMessage("fraudReport.intro.rule.saved", { bold }),
+              formatNestedMessage("fraudReport.intro.rule.policeReport", { bold }),
+            ]}
           />
 
-          <Space height={small ? 24 : 48} />
+          <Space height={32} />
 
-          <Tile
-            title={t("fraudReport.intro.rulesTitle")}
-            paddingVertical={padding}
-            paddingHorizontal={padding}
+          <LakeText variant="medium" color={colors.gray[500]}>
+            {t("fraudReport.intro.falseInformation")}
+          </LakeText>
+        </Tile>
+
+        <Space height={small ? 32 : 48} />
+
+        <Box direction="row">
+          <LakeButton
+            color="current"
+            size={small ? "small" : "large"}
+            grow={small}
+            onPress={onStart}
           >
-            <BulletList
-              variant="smallRegular"
-              color={colors.gray[500]}
-              items={[
-                formatNestedMessage("fraudReport.intro.rule.oneVictim", { bold }),
-                formatNestedMessage("fraudReport.intro.rule.transactions", {
-                  bold,
-                  max: MAX_TRANSACTIONS,
-                }),
-                formatNestedMessage("fraudReport.intro.rule.refund", { bold }),
-                formatNestedMessage("fraudReport.intro.rule.deadline", { bold }),
-                formatNestedMessage("fraudReport.intro.rule.saved", { bold }),
-                formatNestedMessage("fraudReport.intro.rule.policeReport", { bold }),
-              ]}
-            />
-
-            <Space height={small ? 24 : 32} />
-
-            <LakeText variant="medium" color={colors.gray[500]}>
-              {t("fraudReport.intro.falseInformation")}
-            </LakeText>
-          </Tile>
-
-          <Space height={small ? 24 : 48} />
-
-          <Box direction="row">
-            <LakeButton color="current" onPress={onStart}>
-              {t("fraudReport.intro.start")}
-            </LakeButton>
-          </Box>
-        </>
-      );
-    }}
+            {t("fraudReport.intro.start")}
+          </LakeButton>
+        </Box>
+      </>
+    )}
   </ResponsiveContainer>
 );

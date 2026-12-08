@@ -2,6 +2,7 @@ import { Future, Option, Result } from "@bloodyowl/boxed";
 import { Meta, StoryObj } from "@storybook/react";
 import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor";
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { FraudReport } from "../src/components/FraudReport/FraudReport";
 import { TransactionPicker } from "../src/components/FraudReport/TransactionPicker";
@@ -23,6 +24,12 @@ export default {
 } as Meta<typeof FraudReport>;
 
 const ACCOUNT_ID = "account-1";
+
+const styles = StyleSheet.create({
+  mobile: {
+    maxWidth: 390,
+  },
+});
 
 const julia: FraudReportAccountMembership = { id: "member-1", name: "Julia Fox" };
 const nicolas: FraudReportAccountMembership = { id: "member-2", name: "Nicolas Martin" };
@@ -123,6 +130,17 @@ const continueTo = async (canvas: Canvas, user: User, heading: string, button = 
 const expectBusy = (canvas: Canvas, name: string) =>
   waitFor(() => expect(canvas.getByRole("button", { name })).toHaveAttribute("aria-busy", "true"));
 
+const selectRewe = async (canvas: Canvas, user: User) => {
+  const modal = within(document.body);
+
+  await user.click(canvas.getByRole("button", { name: "Select transactions" }));
+  await user.click(await modal.findByRole("checkbox", { name: /^Select REWE/ }));
+  await user.click(modal.getByRole("button", { name: "Confirm selection" }));
+  await waitFor(() =>
+    expect(modal.queryByRole("button", { name: "Confirm selection" })).toBeNull(),
+  );
+};
+
 // Walks a transfer-only report, for the member themselves, up to the review step. With
 // `checkLoading`, the adapter must answer slowly: Continue shows its loading state while it saves.
 const walkToReview = async (canvas: Canvas, { checkLoading = false, forNicolas = false } = {}) => {
@@ -148,12 +166,7 @@ const walkToReview = async (canvas: Canvas, { checkLoading = false, forNicolas =
   const transactionsHeading = await continueTo(canvas, user, "Select transactions to report");
   await waitFor(() => expect(transactionsHeading).toHaveFocus());
 
-  await user.click(canvas.getByRole("button", { name: "Select transactions" }));
-  await user.click(await modal.findByRole("checkbox", { name: /^Select REWE/ }));
-  await user.click(modal.getByRole("button", { name: "Confirm selection" }));
-  await waitFor(() =>
-    expect(modal.queryByRole("button", { name: "Confirm selection" })).toBeNull(),
-  );
+  await selectRewe(canvas, user);
 
   await user.click(canvas.getByRole("button", { name: "Continue" }));
   if (checkLoading) {
@@ -197,9 +210,11 @@ export const ReportForYourself: Story = {
     await continueTo(canvas, user, "Add supporting documents", "Previous");
     await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
     await continueTo(canvas, user, "Check your report", "Review report");
+    await expect(canvas.getByText(/^\d+\. Confirmation$/)).toBeVisible();
 
     const submittedHeading = await continueTo(canvas, user, "Report submitted", "Submit report");
     await waitFor(() => expect(submittedHeading).toHaveFocus());
+    await expect(canvas.queryByText(/^\d+\. Confirmation$/)).toBeNull();
   },
 };
 
@@ -250,6 +265,79 @@ const withSubmits = (
           : api.submit(input);
     },
   };
+};
+
+export const ErrorOnSave: Story = {
+  args: {
+    makeApi: () => {
+      const api = createApi();
+      return { ...api, draft: fn(api.draft).mockImplementationOnce(networkError) };
+    },
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+    await user.click(canvas.getByRole("button", { name: "Start" }));
+    await continueTo(canvas, user, "Select transactions to report");
+    await selectRewe(canvas, user);
+
+    await user.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "We couldn't save your changes. Try again.",
+    );
+    await expect(
+      canvas.getByRole("heading", { name: "Select transactions to report" }),
+    ).toBeVisible();
+
+    await continueTo(canvas, user, "Describe what happened");
+    await expect(canvas.queryByRole("alert")).toBeNull();
+  },
+};
+
+const expectSmallButtonsFillRow = async (buttons: HTMLElement[], row: HTMLElement) => {
+  const { left, right } = row.getBoundingClientRect();
+  const rects = buttons.map(button => button.getBoundingClientRect());
+
+  await expect(rects.map(({ height }) => height)).toEqual(rects.map(() => 40));
+  await expect(rects[0]?.left).toBeCloseTo(left, 0);
+  await expect(rects.at(-1)?.right).toBeCloseTo(right, 0);
+};
+
+export const FlowOnMobile: Story = {
+  args: { makeApi: () => createApi() },
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  parameters: { a11y: { test: "off" } },
+  render: args => (
+    <StoryPart title="Mobile" style={styles.mobile}>
+      <View testID="report">
+        <Report {...args} />
+      </View>
+    </StoryPart>
+  ),
+  play: async ({ canvas }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const row = canvas.getByTestId("report");
+
+    await expectSmallButtonsFillRow([canvas.getByRole("button", { name: "Start" })], row);
+
+    await continueTo(canvas, user, "Confirm who this report is for", "Start");
+    await expectSmallButtonsFillRow([canvas.getByRole("button", { name: "Continue" })], row);
+
+    await continueTo(canvas, user, "Select transactions to report");
+    await expect(
+      canvas.getByRole("button", { name: "Select transactions" }).getBoundingClientRect().height,
+    ).toBe(40);
+    await expectSmallButtonsFillRow(
+      [
+        canvas.getByRole("button", { name: "Previous" }),
+        canvas.getByRole("button", { name: "Continue" }),
+      ],
+      row,
+    );
+  },
 };
 
 export const ErrorOnSubmit: Story = {

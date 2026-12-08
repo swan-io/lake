@@ -111,7 +111,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
   const selectButton = (
     <LakeButton
       ref={selectButtonRef}
-      size={small ? "large" : "small"}
+      size="small"
       grow={small}
       mode="secondary"
       icon="add-circle-regular"

@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Envoyer le signalement",
   "fraudReport.review.title": "Vérifiez votre signalement",
   "fraudReport.review.victim": "Signalement pour",
+  "fraudReport.saveError": "Nous n'avons pas pu enregistrer vos modifications. Réessayez.",
   "fraudReport.step.confirmation": "Confirmation",
   "fraudReport.step.details": "Détails",
   "fraudReport.step.documents": "Documents",

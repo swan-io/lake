@@ -42,32 +42,44 @@ test.each([
 });
 
 describe("getFlowErrorMessage", () => {
-  test("gives the rejection's message", () => {
-    expect(
-      getFlowErrorMessage({
-        kind: "rejection",
-        rejection: {
-          __typename: "DisputeCaseNotFoundRejection",
-          message: "",
-          disputeCaseId: "case-1",
-        },
-      }),
-    ).toBe(en["rejection.DisputeCaseNotFoundRejection"]);
-  });
+  test.each([undefined, "Save", "Submit", "Cancel"] as const)(
+    "gives the rejection's message when the call is %s",
+    call => {
+      expect(
+        getFlowErrorMessage(
+          {
+            kind: "rejection",
+            rejection: {
+              __typename: "DisputeCaseNotFoundRejection",
+              message: "",
+              disputeCaseId: "case-1",
+            },
+          },
+          call,
+        ),
+      ).toBe(en["rejection.DisputeCaseNotFoundRejection"]);
+    },
+  );
 
-  test("gives the limit the transactions limit rejection carries", () => {
-    expect(
-      getFlowErrorMessage({
-        kind: "rejection",
-        rejection: {
-          __typename: "DisputeCaseTransactionsLimitExceededRejection",
-          message: "",
-          transactionCount: 60,
-          maxTransactionCount: 50,
-        },
-      }),
-    ).toBe(getTransactionsLimitMessage({ max: 50 }));
-  });
+  test.each([undefined, "Save", "Submit", "Cancel"] as const)(
+    "gives the limit the transactions limit rejection carries when the call is %s",
+    call => {
+      expect(
+        getFlowErrorMessage(
+          {
+            kind: "rejection",
+            rejection: {
+              __typename: "DisputeCaseTransactionsLimitExceededRejection",
+              message: "",
+              transactionCount: 60,
+              maxTransactionCount: 50,
+            },
+          },
+          call,
+        ),
+      ).toBe(getTransactionsLimitMessage({ max: 50 }));
+    },
+  );
 
   test.each([
     { name: "a network error", error: new Error("Network error") },
@@ -75,5 +87,17 @@ describe("getFlowErrorMessage", () => {
     { name: "an unknown value", error: undefined },
   ])("gives the generic error for $name", ({ error }) => {
     expect(getFlowErrorMessage({ kind: "error", error })).toBe(en["error.generic"]);
+  });
+
+  test("gives the save error when the draft or an update fails", () => {
+    expect(getFlowErrorMessage({ kind: "error", error: new Error("Network error") }, "Save")).toBe(
+      en["fraudReport.saveError"],
+    );
+  });
+
+  test.each(["Submit", "Cancel"] as const)("gives the generic error when a %s fails", call => {
+    expect(getFlowErrorMessage({ kind: "error", error: new Error("Network error") }, call)).toBe(
+      en["error.generic"],
+    );
   });
 });

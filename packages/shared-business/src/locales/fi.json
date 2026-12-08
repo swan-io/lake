@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Lähetä ilmoitus",
   "fraudReport.review.title": "Tarkista ilmoituksesi",
   "fraudReport.review.victim": "Kenen puolesta",
+  "fraudReport.saveError": "Muutostesi tallentaminen ei onnistunut. Yritä uudelleen.",
   "fraudReport.step.confirmation": "Vahvistus",
   "fraudReport.step.details": "Tiedot",
   "fraudReport.step.documents": "Asiakirjat",

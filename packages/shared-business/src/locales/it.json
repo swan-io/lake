@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Invia la segnalazione",
   "fraudReport.review.title": "Controlli la sua segnalazione",
   "fraudReport.review.victim": "Segnalazione per",
+  "fraudReport.saveError": "Non siamo riusciti a salvare le sue modifiche. Riprovi.",
   "fraudReport.step.confirmation": "Conferma",
   "fraudReport.step.details": "Dettagli",
   "fraudReport.step.documents": "Documenti",
