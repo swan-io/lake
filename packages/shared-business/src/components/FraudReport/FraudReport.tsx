@@ -26,7 +26,7 @@ import { VictimStep } from "./VictimStep";
 export type FraudReportFlow = ReturnType<typeof useFraudReportFlow>;
 
 type Props = {
-  // From `useFraudReportFlow`, called by the app: its page closes the report with `flow.cancel`
+  // From `useFraudReportFlow`, called by the app: its page and the intro's Cancel close the report with `flow.cancel`
   flow: FraudReportFlow;
   api: Pick<FraudReportApi, "generateUpload" | "uploadFile" | "removeFile">;
   accountMemberships: FraudReportAccountMembership[];
