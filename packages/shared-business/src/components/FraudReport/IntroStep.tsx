@@ -1,6 +1,6 @@
-import { Box } from "@swan-io/lake/src/components/Box";
 import { BulletList } from "@swan-io/lake/src/components/BulletList";
-import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
+import { LakeButton, LakeButtonGroup } from "@swan-io/lake/src/components/LakeButton";
+import { LakeHeading } from "@swan-io/lake/src/components/LakeHeading";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
 import { ResponsiveContainer } from "@swan-io/lake/src/components/ResponsiveContainer";
 import { Space } from "@swan-io/lake/src/components/Space";
@@ -25,21 +25,31 @@ const bold = (chunks: ReactNode) => (
 
 type Props = {
   onStart: () => void;
+  onCancel: () => void;
 };
 
-export const IntroStep = ({ onStart }: Props) => (
+export const IntroStep = ({ onStart, onCancel }: Props) => (
   // The intro has no stepper, so it renders outside FraudReportLayout and measures the width itself
   <ResponsiveContainer breakpoint={breakpoints.medium} style={styles.root}>
     {({ small }) => (
       <>
-        <Tile
-          title={t("fraudReport.intro.title")}
-          description={t("fraudReport.intro.description")}
-        />
+        <LakeHeading level={1} variant="h1" color={colors.gray[700]}>
+          {t("fraudReport.intro.title")}
+        </LakeHeading>
+
+        <Space height={small ? 4 : 8} />
+
+        <LakeText variant="smallRegular">{t("fraudReport.intro.description")}</LakeText>
 
         <Space height={small ? 32 : 48} />
 
-        <Tile title={t("fraudReport.intro.rulesTitle")}>
+        <Tile>
+          <LakeHeading level={2} variant="h3">
+            {t("fraudReport.intro.rulesTitle")}
+          </LakeHeading>
+
+          <Space height={24} />
+
           <BulletList
             variant="smallRegular"
             color={colors.gray[500]}
@@ -63,9 +73,19 @@ export const IntroStep = ({ onStart }: Props) => (
           </LakeText>
         </Tile>
 
-        <Space height={small ? 32 : 48} />
+        <Space height={small ? 16 : 32} />
 
-        <Box direction="row">
+        <LakeButtonGroup paddingBottom={0}>
+          <LakeButton
+            mode="secondary"
+            color="gray"
+            size={small ? "small" : "large"}
+            grow={small}
+            onPress={onCancel}
+          >
+            {t("common.cancel")}
+          </LakeButton>
+
           <LakeButton
             color="current"
             size={small ? "small" : "large"}
@@ -74,7 +94,7 @@ export const IntroStep = ({ onStart }: Props) => (
           >
             {t("fraudReport.intro.start")}
           </LakeButton>
-        </Box>
+        </LakeButtonGroup>
       </>
     )}
   </ResponsiveContainer>

@@ -99,7 +99,7 @@ export const FraudReport = ({
   )?.name;
 
   const content = match(step)
-    .with("Intro", () => <IntroStep onStart={() => flow.next()} />)
+    .with("Intro", () => <IntroStep onStart={() => flow.next()} onCancel={flow.cancel} />)
     .with("Victim", () => (
       <VictimStep
         values={values}
