@@ -8,6 +8,7 @@ import {
   FakeFraudReportApiConfig,
   FakeTransaction,
 } from "../../utils/fraudReport/fakeApi";
+import { DRAFT_LIFETIME_DAYS } from "../../utils/fraudReport/resume";
 import type { FraudReportFormValues } from "../../utils/fraudReport/toInput";
 import type {
   FraudReportCase,
@@ -917,7 +918,7 @@ describe("rejections", () => {
     let date = new Date("2026-11-26T10:00:00.000Z");
     const flow = setup({ now: () => date });
     startReport(flow, { victim: "member-1", transactions: [card] });
-    date = new Date(date.getTime() + 31 * DAY_MS);
+    date = new Date(date.getTime() + (DRAFT_LIFETIME_DAYS + 1) * DAY_MS);
 
     flow.next(incident);
 
@@ -1086,7 +1087,7 @@ describe("cancel", () => {
     let date = new Date("2026-11-26T10:00:00.000Z");
     const flow = setup({ now: () => date });
     startReport(flow, { victim: "member-1", transactions: [card] });
-    date = new Date(date.getTime() + 31 * DAY_MS);
+    date = new Date(date.getTime() + (DRAFT_LIFETIME_DAYS + 1) * DAY_MS);
 
     flow.cancel();
 

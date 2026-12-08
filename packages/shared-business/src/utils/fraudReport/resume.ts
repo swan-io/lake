@@ -9,6 +9,8 @@ import {
 } from "./toInput";
 import type { FraudReportDetailsStep } from "./types";
 
+export const DRAFT_LIFETIME_DAYS = 30;
+
 export type FraudReportResumeStep = Exclude<
   FraudReportLayoutStep,
   "Victim" | "Review" | "Submitted"
