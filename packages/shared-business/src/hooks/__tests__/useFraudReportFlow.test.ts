@@ -525,6 +525,7 @@ describe("submit", () => {
 
     expect(flow.result.current.step).toBe("Review");
     expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+    expect(flow.result.current.errorCall.toUndefined()).toBe("Submit");
 
     flow.next();
 
@@ -958,10 +959,12 @@ describe("errors", () => {
 
     expect(flow.result.current.step).toBe("Transactions");
     expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+    expect(flow.result.current.errorCall.toUndefined()).toBe("Save");
     expect(flow.result.current.saving).toBe(false);
 
     flow.previous();
     expect(flow.result.current.error.isNone()).toBe(true);
+    expect(flow.result.current.errorCall.isNone()).toBe(true);
   });
 
   test.each([
@@ -979,6 +982,7 @@ describe("errors", () => {
 
     expect(flow.result.current.step).toBe("Card");
     expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+    expect(flow.result.current.errorCall.toUndefined()).toBe("Save");
     expect(flow.result.current.values).toMatchObject({ ...incident, isLostOrStolen: true });
 
     flow.next({ isLostOrStolen: true });
@@ -1124,6 +1128,7 @@ describe("cancel", () => {
 
     expect(flow.result.current.step).toBe("Card");
     expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+    expect(flow.result.current.errorCall.toUndefined()).toBe("Cancel");
     expect(flow.result.current.values).toMatchObject(incident);
     expect(flow.onExit).not.toHaveBeenCalled();
 
@@ -1352,6 +1357,7 @@ describe("resume", () => {
 
     expect(getOfferedId(flow)).toBe(disputeCaseId);
     expect(flow.result.current.error.toUndefined()).toEqual({ kind: "error", error });
+    expect(flow.result.current.errorCall.toUndefined()).toBe("Cancel");
     expect(flow.result.current.saving).toBe(false);
     expect(flow.result.current.step).toBe("Intro");
 

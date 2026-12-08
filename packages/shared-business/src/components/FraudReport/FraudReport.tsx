@@ -76,7 +76,7 @@ export const FraudReport = ({
   renderPicker,
   renderTransactionLink,
 }: Props) => {
-  const { step, values, detailsSteps, saving, error } = flow;
+  const { step, values, detailsSteps, saving, error, errorCall } = flow;
   const containerRef = useRef<View>(null);
   const previousStep = useRef(step);
   // The documents step forgets its files when it unmounts: they are kept here, for its case
@@ -161,7 +161,9 @@ export const FraudReport = ({
         <FraudReportLayout activeStep={step} detailsSteps={detailsSteps}>
           {shownError.match({
             None: () => null,
-            Some: error => <ErrorAlert message={getFlowErrorMessage(error)} />,
+            Some: error => (
+              <ErrorAlert message={getFlowErrorMessage(error, errorCall.toUndefined())} />
+            ),
           })}
 
           {content}

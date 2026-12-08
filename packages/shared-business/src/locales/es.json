@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Enviar notificación",
   "fraudReport.review.title": "Revise su notificación",
   "fraudReport.review.victim": "Notificación para",
+  "fraudReport.saveError": "No hemos podido guardar sus cambios. Inténtelo de nuevo.",
   "fraudReport.step.confirmation": "Confirmación",
   "fraudReport.step.details": "Detalles",
   "fraudReport.step.documents": "Documentos",

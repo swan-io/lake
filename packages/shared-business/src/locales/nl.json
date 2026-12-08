@@ -259,6 +259,7 @@
   "fraudReport.review.submit": "Melding versturen",
   "fraudReport.review.title": "Controleer je melding",
   "fraudReport.review.victim": "Melding voor",
+  "fraudReport.saveError": "We konden je wijzigingen niet opslaan. Probeer het opnieuw.",
   "fraudReport.step.confirmation": "Bevestiging",
   "fraudReport.step.details": "Gegevens",
   "fraudReport.step.documents": "Documenten",

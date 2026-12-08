@@ -7,6 +7,7 @@ import type {
   FraudReportApiResult,
 } from "../utils/fraudReport/api";
 import { emptyCardAnswers } from "../utils/fraudReport/card";
+import type { FraudReportCall } from "../utils/fraudReport/messages";
 import { toFormValues } from "../utils/fraudReport/prefill";
 import { FraudReportCaseRail, getCaseRail } from "../utils/fraudReport/rail";
 import { getRejectionStep } from "../utils/fraudReport/rejections";
@@ -43,6 +44,8 @@ export type FraudReportEvent =
 
 type FlowError = FraudReportApiError<FraudReportRejection>;
 
+type FlowFailure = { error: FlowError; call: FraudReportCall };
+
 // The last call that failed, for the rejected step's "Try again"
 type FailedCall = { step: FraudReportFlowStep; values: FraudReportFormValues };
 
@@ -52,7 +55,7 @@ type State = {
   savedCase: Option<FraudReportCase>;
   savedTransactionIds: string[];
   saving: boolean;
-  error: Option<FlowError>;
+  error: Option<FlowFailure>;
   resumable: AsyncData<Option<FraudReportCase>>;
   failedCall: Option<FailedCall>;
 };
@@ -82,6 +85,7 @@ const getErrorChange = (
   state: State,
   values: FraudReportFormValues,
   error: FlowError,
+  call: FraudReportCall,
   canReportForOthers: boolean,
 ): Pick<State, "step" | "error"> => {
   const step = match(error)
@@ -99,7 +103,7 @@ const getErrorChange = (
   return {
     step,
     // Submitted elsewhere: the report reached Swan, so there's nothing to show
-    error: step === "Submitted" ? Option.None() : Option.Some(error),
+    error: step === "Submitted" ? Option.None() : Option.Some({ error, call }),
   };
 };
 
@@ -259,7 +263,13 @@ export const useFraudReportFlow = ({
             getDoneEvent(step, values).tapSome(event => onEventRef.current?.(event));
           },
           Error: error => {
-            const change = getErrorChange(state, values, error, canReportForOthers);
+            const change = getErrorChange(
+              state,
+              values,
+              error,
+              step === "Review" ? "Submit" : "Save",
+              canReportForOthers,
+            );
 
             setState(current => ({
               ...current,
@@ -357,7 +367,13 @@ export const useFraudReportFlow = ({
           Error: error =>
             match(error)
               .with({ kind: "rejection" }, () => {
-                const change = getErrorChange(state, state.values, error, canReportForOthers);
+                const change = getErrorChange(
+                  state,
+                  state.values,
+                  error,
+                  "Cancel",
+                  canReportForOthers,
+                );
 
                 if (change.step === "Submitted") {
                   setState(current => ({ ...current, saving: false, ...change }));
@@ -367,7 +383,11 @@ export const useFraudReportFlow = ({
                 }
               })
               .with({ kind: "error" }, () => {
-                setState(current => ({ ...current, saving: false, error: Option.Some(error) }));
+                setState(current => ({
+                  ...current,
+                  saving: false,
+                  error: Option.Some({ error, call: "Cancel" }),
+                }));
               })
               .exhaustive(),
         });
@@ -440,7 +460,13 @@ export const useFraudReportFlow = ({
             ...result.match<Partial<State>>({
               Ok: () => closed,
               Error: error => {
-                const change = getErrorChange(state, state.values, error, canReportForOthers);
+                const change = getErrorChange(
+                  state,
+                  state.values,
+                  error,
+                  "Cancel",
+                  canReportForOthers,
+                );
 
                 return match(error)
                   .returnType<Partial<State>>()
@@ -451,7 +477,9 @@ export const useFraudReportFlow = ({
                       : // Canceled, expired or gone: there's nothing left to discard or resume
                         closed,
                   )
-                  .with({ kind: "error" }, () => ({ error: Option.Some(error) }))
+                  .with({ kind: "error" }, () => ({
+                    error: Option.Some<FlowFailure>({ error, call: "Cancel" }),
+                  }))
                   .exhaustive();
               },
             }),
@@ -470,7 +498,8 @@ export const useFraudReportFlow = ({
       ({ supportingDocumentCollection }) => supportingDocumentCollection.id,
     ),
     saving: state.saving,
-    error: state.error,
+    error: state.error.map(({ error }) => error),
+    errorCall: state.error.map(({ call }) => call),
     next,
     previous,
     cancel,
