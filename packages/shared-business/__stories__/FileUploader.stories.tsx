@@ -12,6 +12,9 @@ const styles = StyleSheet.create({
   storyPart: {
     maxWidth: 600,
   },
+  mobile: {
+    maxWidth: 390,
+  },
 });
 
 const ACCEPTED_FORMATS = ["application/pdf", "image/png", "image/jpeg", "image/svg+xml"];
@@ -176,5 +179,80 @@ export const UploadAndRemovalFailures: StoryObj<FailuresArgs> = {
     await user.click(canvas.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(canvas.queryByText("saved.pdf")).toBeNull());
     await expect(args.onRemoveFile).toHaveBeenCalledTimes(2);
+  },
+};
+
+const LONG_FILE_NAME = "police_report_klaus_lundi_2026_11_04_signed_copy.pdf";
+
+type LongFileArgs = { showIds: boolean };
+
+const expectButtonsClickable = async (canvas: ReturnType<typeof within>) => {
+  for (const label of ["Open", "Remove"]) {
+    const button = canvas.getByRole("button", { name: label });
+    const { left, top, width, height } = button.getBoundingClientRect();
+
+    await expect(
+      button.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+    ).toBe(true);
+  }
+};
+
+export const LongFileNameOnMobile: StoryObj<LongFileArgs> = {
+  args: { showIds: false },
+  render: ({ showIds }) => (
+    <StoryBlock title="Long file name on mobile">
+      <StoryPart title="" style={styles.mobile}>
+        <LakeLabel
+          label="Documents"
+          render={id => (
+            <FilesUploader
+              id={id}
+              showIds={showIds}
+              maxSize={20_000_000}
+              icon="document-regular"
+              accept={ACCEPTED_FORMATS}
+              initialFiles={[
+                {
+                  id: "3f2c9a6e-7b1d-4e58-9c0a-5d2f8b7e1a44",
+                  name: LONG_FILE_NAME,
+                  url: "https://swan.io",
+                  statusInfo: { status: "Uploaded" },
+                },
+              ]}
+              getUploadConfig={() => {}}
+              generateUpload={() =>
+                Future.value(Result.Ok({ id: crypto.randomUUID(), upload: {} }))
+              }
+              uploadFile={() => Future.value(Result.Ok<unknown, unknown>(undefined))}
+              onRemoveFile={() => Future.value(Result.Ok<unknown, unknown>(undefined))}
+            />
+          )}
+        />
+      </StoryPart>
+    </StoryBlock>
+  ),
+  play: async ({ canvas }) => {
+    await expectButtonsClickable(canvas);
+
+    const name = canvas.getByText(LONG_FILE_NAME);
+    await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+  },
+};
+
+export const LongIdOnMobile: StoryObj<LongFileArgs> = {
+  ...LongFileNameOnMobile,
+  args: { showIds: true },
+  parameters: { a11y: { config: { rules: [{ id: "color-contrast-enhanced", enabled: false }] } } },
+  play: async ({ canvas }) => {
+    await expectButtonsClickable(canvas);
+
+    const id = canvas.getByText(/^ID: /);
+    await expect(id.scrollWidth).toBeGreaterThan(id.clientWidth);
+
+    const copyIcon = id.parentElement?.querySelector("svg");
+    await expect(copyIcon).toBeVisible();
+    await expect(copyIcon?.getBoundingClientRect().right).toBeLessThanOrEqual(
+      canvas.getByRole("button", { name: "Open" }).getBoundingClientRect().left,
+    );
   },
 };

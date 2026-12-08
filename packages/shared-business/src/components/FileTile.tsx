@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
   },
   id: {
     alignSelf: "flex-start",
+    maxWidth: "100%",
   },
 });
 
@@ -127,7 +128,7 @@ export const FileTile = ({
 
             <Space width={16} />
 
-            <Box grow={1}>
+            <Box grow={1} shrink={1}>
               <LakeText numberOfLines={1} color={colors.gray[700]} style={commonStyles.fill}>
                 {name}
               </LakeText>
