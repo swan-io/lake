@@ -650,6 +650,7 @@ const MonthCalendar = ({
 
 export type DatePickerProps = {
   label: string;
+  optionalLabel?: string;
   value?: string;
   error?: string;
   format: DateFormat;
@@ -658,7 +659,10 @@ export type DatePickerProps = {
   onChange: (date: string) => void;
 };
 
-type DatePickerPopoverContentProps = Except<DatePickerProps, "label" | "error"> & {
+type DatePickerPopoverContentProps = Except<
+  DatePickerProps,
+  "label" | "optionalLabel" | "error"
+> & {
   desktop: boolean;
 };
 
@@ -715,6 +719,7 @@ const DatePickerPopoverContent = ({
 
 export const DatePicker = ({
   label,
+  optionalLabel,
   value,
   error,
   format,
@@ -732,6 +737,7 @@ export const DatePicker = ({
       <Box direction="row" alignItems="end">
         <LakeLabel
           label={label}
+          optionalLabel={optionalLabel}
           style={styles.label}
           actions={
             <LakeButton
@@ -776,7 +782,7 @@ export const DatePicker = ({
   );
 };
 
-type DatePickerModalProps = Except<DatePickerProps, "error"> & {
+type DatePickerModalProps = Except<DatePickerProps, "optionalLabel" | "error"> & {
   visible: boolean;
   cancelLabel: string;
   confirmLabel: string;
