@@ -54,13 +54,17 @@ export const FraudReportLayout = ({ activeStep, detailsSteps, children }: Props)
     <ResponsiveContainer breakpoint={breakpoints.medium} style={styles.root}>
       {({ small }) => (
         <SmallLayoutContext.Provider value={small}>
-          {small ? (
-            <MobileStepper steps={stepper.steps} activeStepId={stepper.activeStepId} />
-          ) : (
-            <LakeStepper steps={stepper.steps} activeStepId={stepper.activeStepId} />
-          )}
+          {activeStep === "Submitted" ? null : (
+            <>
+              {small ? (
+                <MobileStepper steps={stepper.steps} activeStepId={stepper.activeStepId} />
+              ) : (
+                <LakeStepper steps={stepper.steps} activeStepId={stepper.activeStepId} />
+              )}
 
-          <Space height={small ? 24 : 48} />
+              <Space height={32} />
+            </>
+          )}
 
           {children}
         </SmallLayoutContext.Provider>
@@ -88,17 +92,26 @@ export const FraudReportFooter = ({
 
   return (
     <>
-      <Space height={small ? 8 : 16} />
+      <Space height={16} />
 
       <LakeButtonGroup paddingBottom={0}>
         {isNotNullish(onPrevious) ? (
-          <LakeButton mode="secondary" color="gray" disabled={loading} onPress={onPrevious}>
+          <LakeButton
+            mode="secondary"
+            color="gray"
+            size={small ? "small" : "large"}
+            grow={small}
+            disabled={loading}
+            onPress={onPrevious}
+          >
             {t("common.previous")}
           </LakeButton>
         ) : null}
 
         <LakeButton
           color="current"
+          size={small ? "small" : "large"}
+          grow={small}
           ariaLabel={loading === true ? nextLabel : undefined}
           loading={loading}
           disabled={nextDisabled}

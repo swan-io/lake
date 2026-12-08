@@ -118,8 +118,8 @@ export const States = () => (
       </StoryPart>
 
       <StoryPart title="Last step">
-        <FraudReportLayout activeStep="Submitted" detailsSteps={detailsSteps}>
-          <StepContent step="Submitted" />
+        <FraudReportLayout activeStep="Review" detailsSteps={detailsSteps}>
+          <StepContent step="Review" />
         </FraudReportLayout>
       </StoryPart>
 
