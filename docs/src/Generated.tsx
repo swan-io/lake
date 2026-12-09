@@ -167,7 +167,7 @@ export const StatesMatrix = ({ doc }: { doc: Doc }) => {
             <th />
             <th>rest</th>
             {states.map(state => (
-              <th key={state}>{state}</th>
+              <th key={state}>{state.replace("testOnly_", "")}</th>
             ))}
           </tr>
         </thead>

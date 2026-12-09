@@ -44,6 +44,7 @@ const buildControls = (doc: Doc) => {
     if (
       SKIPPED.has(prop.name) ||
       prop.name.startsWith("aria") ||
+      prop.name.startsWith("testOnly_") ||
       settings.hide?.includes(prop.name)
     ) {
       continue;

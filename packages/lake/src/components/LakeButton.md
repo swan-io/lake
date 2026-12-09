@@ -10,7 +10,7 @@ examples:
   primary: { color: current }
   secondary: { color: gray }
   tertiary: { color: gray, icon: edit-regular }
-states: [disabled, loading]
+states: [testOnly_hovered, testOnly_pressed, disabled, loading]
 anatomy: { mode: primary, color: current, icon: add-circle-regular, pill: true, children: New member }
 anatomyParts: [container, icon, icon-label, label, pill]
 playground:
@@ -70,7 +70,7 @@ The label stays on one line and truncates. While loading, the content is hidden 
 
 ## States
 
-Hover and pressed only show when you point at or press a button: try them in the playground. The story below comes straight from Storybook.
+Focus uses the browser’s outline: tab to the playground button to see it. The story below comes straight from Storybook.
 
 ::example{story="ButtonStates"}
 

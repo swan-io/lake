@@ -189,6 +189,10 @@ export type ButtonProps = {
   pill?: boolean;
   /** ISO date. Disabled with a countdown until that time. */
   disabledUntil?: string;
+  /** Shows the hover look without a pointer, for docs and visual tests. */
+  testOnly_hovered?: boolean;
+  /** Shows the pressed look without a press, for docs and visual tests. */
+  testOnly_pressed?: boolean;
   [key: `data-${string}`]: string | undefined;
 } & (
   | {
@@ -225,6 +229,8 @@ export const LakeButton = memo(
     hrefAttrs,
     pill = false,
     disabledUntil,
+    testOnly_hovered,
+    testOnly_pressed,
     ...dataAttributes
   }: ButtonProps) => {
     const [progressAnimation, setProgressAnimation] = useState<
@@ -297,6 +303,8 @@ export const LakeButton = memo(
         disabled={loading || disabled || progressAnimation.isSome()}
         ref={ref}
         onPress={onPress}
+        testOnly_hovered={testOnly_hovered}
+        testOnly_pressed={testOnly_pressed}
         style={({ hovered, pressed, focused }) => [
           styles.base,
 
