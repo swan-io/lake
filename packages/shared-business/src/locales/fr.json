@@ -211,6 +211,7 @@
   "fraudReport.incident.typology.Other": "Autre",
   "fraudReport.incident.typology.RomanceScam": "Arnaque sentimentale",
   "fraudReport.incident.typologyLabel": "Type de fraude",
+  "fraudReport.incident.typologyPlaceholder": "Sélectionner",
   "fraudReport.incident.typologyRequired": "Sélectionnez le type de fraude.",
   "fraudReport.incident.whatHappenedLabel": "Ce qui s'est passé",
   "fraudReport.incident.whatHappenedPlaceholder": "Dites-nous ce qui s'est passé. Pas de mots de passe, codes PIN ou codes.",
