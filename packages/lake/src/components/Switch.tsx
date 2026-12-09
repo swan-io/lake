@@ -1,7 +1,8 @@
 import { memo, Ref } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { backgroundColor, colors, shadows } from "../constants/design";
 import { Icon } from "./Icon";
+import { Pressable } from "./Pressable";
 
 const WIDTH = 36;
 const BUTTON_SIZE = 16;
