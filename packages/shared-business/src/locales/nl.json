@@ -241,7 +241,7 @@
   "fraudReport.picker.filters.startDate": "Startdatum",
   "fraudReport.picker.limitExceeded": "Je kunt maximaal {max} transacties per keer rapporteren. Verwijder {count} om door te gaan.",
   "fraudReport.picker.loadMore": "Meer transacties laden",
-  "fraudReport.picker.noMatchTitle": "Er komen geen transacties met je zoekopdracht overeen.",
+  "fraudReport.picker.noMatchTitle": "Er komen geen transacties met je zoekopdracht overeen",
   "fraudReport.picker.noneYetTitle": "Nog geen transacties gevonden.",
   "fraudReport.picker.search": "Zoeken",
   "fraudReport.picker.selectAll": "Selecteer alle transacties",

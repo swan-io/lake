@@ -241,7 +241,7 @@
   "fraudReport.picker.filters.startDate": "Aloituspäivä",
   "fraudReport.picker.limitExceeded": "Voit ilmoittaa enintään {max} tapahtumaa kerrallaan. Poista {count}, jotta voit jatkaa.",
   "fraudReport.picker.loadMore": "Lataa lisää tapahtumia",
-  "fraudReport.picker.noMatchTitle": "Yksikään tapahtuma ei vastaa hakuasi.",
+  "fraudReport.picker.noMatchTitle": "Yksikään tapahtuma ei vastaa hakuasi",
   "fraudReport.picker.noneYetTitle": "Tapahtumia ei löytynyt vielä",
   "fraudReport.picker.search": "Haku",
   "fraudReport.picker.selectAll": "Valitse kaikki tapahtumat",

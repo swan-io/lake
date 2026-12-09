@@ -241,7 +241,7 @@
   "fraudReport.picker.filters.startDate": "Start date",
   "fraudReport.picker.limitExceeded": "You can report up to {max} transactions at a time. Remove {count} to continue.",
   "fraudReport.picker.loadMore": "Load more transactions",
-  "fraudReport.picker.noMatchTitle": "No transactions match your search.",
+  "fraudReport.picker.noMatchTitle": "No transactions match your search",
   "fraudReport.picker.noneYetTitle": "No transactions found yet",
   "fraudReport.picker.search": "Search",
   "fraudReport.picker.selectAll": "Select all transactions",

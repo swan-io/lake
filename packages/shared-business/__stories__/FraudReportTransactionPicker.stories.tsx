@@ -954,9 +954,7 @@ export const SearchWithoutMatch: Story = {
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), "nothing");
 
-    await waitFor(() =>
-      expect(modal.getByText("No transactions match your search.")).toBeVisible(),
-    );
+    await waitFor(() => expect(modal.getByText("No transactions match your search")).toBeVisible());
     await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
     await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
       "aria-disabled",
