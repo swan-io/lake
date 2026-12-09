@@ -24,21 +24,21 @@ type Props = FraudReportStepProps<"fraudsterChannels" | "sharedInformationWithFr
 };
 
 export const getSharedInformationLabels = (): Record<SharedInformationItem, string> => ({
-  SwanPasscode: t("fraudReport.fraudster.shared.SwanPasscode"),
-  VerificationCode: t("fraudReport.fraudster.shared.VerificationCode"),
-  PartnerPassword: t("fraudReport.fraudster.shared.PartnerPassword"),
-  CardDetails: t("fraudReport.fraudster.shared.CardDetails"),
   BankDetails: t("fraudReport.fraudster.shared.BankDetails"),
+  CardDetails: t("fraudReport.fraudster.shared.CardDetails"),
+  VerificationCode: t("fraudReport.fraudster.shared.VerificationCode"),
+  SwanPasscode: t("fraudReport.fraudster.shared.SwanPasscode"),
+  PartnerPassword: t("fraudReport.fraudster.shared.PartnerPassword"),
   PersonalInformation: t("fraudReport.fraudster.shared.PersonalInformation"),
   Other: t("fraudReport.fraudster.shared.Other"),
 });
 
 export const getChannelLabels = (): Record<FraudsterChannel, string> => ({
+  Application: t("fraudReport.fraudster.channel.Application"),
+  Email: t("fraudReport.fraudster.channel.Email"),
   Phone: t("fraudReport.fraudster.channel.Phone"),
   Sms: t("fraudReport.fraudster.channel.Sms"),
-  Email: t("fraudReport.fraudster.channel.Email"),
   Website: t("fraudReport.fraudster.channel.Website"),
-  Application: t("fraudReport.fraudster.channel.Application"),
   Other: t("fraudReport.fraudster.channel.Other"),
 });
 

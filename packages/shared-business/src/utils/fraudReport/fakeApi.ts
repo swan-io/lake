@@ -137,7 +137,9 @@ const badUserInput = (message: string): ApiError<never> => ({
   error: new Error(`BAD_USER_INPUT: ${message}`),
 });
 
-export const createFakeFraudReportApi = (config: FakeFraudReportApiConfig): FraudReportApi => {
+export const createFakeFraudReportApi = (
+  config: FakeFraudReportApiConfig,
+): FraudReportApi & Required<Pick<FraudReportApi, "cancel">> => {
   const now = config.now ?? (() => new Date());
   const delay = config.delay ?? 0;
 

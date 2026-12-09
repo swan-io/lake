@@ -1,7 +1,6 @@
 import { Future, Result } from "@bloodyowl/boxed";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { FraudReportApi } from "../../utils/fraudReport/api";
 import {
   createFakeFraudReportApi,
   createFakeTransaction,
@@ -57,10 +56,12 @@ const setup = (
     }),
     resumeFrom,
     canReportForOthers = true,
+    withCancel = true,
   }: {
-    fake?: FraudReportApi;
+    fake?: ReturnType<typeof createFakeFraudReportApi>;
     resumeFrom?: FraudReportResumeFrom;
     canReportForOthers?: boolean;
+    withCancel?: boolean;
   } = {},
 ) => {
   const calls: Call[] = [];
@@ -78,10 +79,12 @@ const setup = (
       calls.push({ name: "submit", input });
       return fake.submit(input);
     },
-    cancel: input => {
-      calls.push({ name: "cancel", input });
-      return fake.cancel(input);
-    },
+    cancel: withCancel
+      ? input => {
+          calls.push({ name: "cancel", input });
+          return fake.cancel(input);
+        }
+      : undefined,
     findDrafts: input => {
       calls.push({ name: "findDrafts", input });
       return fake.findDrafts(input);
@@ -90,7 +93,7 @@ const setup = (
 
   const onExit = vi.fn();
   const onEvent = vi.fn();
-  const { result, unmount } = renderHook(() =>
+  const { result, rerender, unmount } = renderHook(() =>
     useFraudReportFlow({ api, onExit, onEvent, resumeFrom, canReportForOthers }),
   );
 
@@ -99,6 +102,7 @@ const setup = (
     fake,
     calls,
     onExit,
+    rerender,
     unmount,
     callNames: () => calls.map(({ name }) => name),
     events: () => onEvent.mock.calls.map(([event]) => event),
@@ -968,6 +972,20 @@ describe("errors", () => {
     expect(flow.result.current.errorCall.isNone()).toBe(true);
   });
 
+  test("exposes the same error object across re-renders", () => {
+    const flow = setup();
+    vi.spyOn(flow.fake, "draft").mockReturnValue(
+      Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") })),
+    );
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    const error = flow.result.current.error.toUndefined();
+
+    flow.rerender();
+
+    expect(error).toBeDefined();
+    expect(flow.result.current.error.toUndefined()).toBe(error);
+  });
+
   test.each([
     { name: "a network error", error: new Error("Network error") },
     { name: "a FORBIDDEN error", error: new Error("FORBIDDEN") },
@@ -1049,6 +1067,21 @@ describe("cancel", () => {
 
     expect(getStatus(flow, disputeCaseId)).toBe("Canceled");
     expect(flow.calls.at(-1)).toEqual({ name: "cancel", input: { disputeCaseId } });
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expectReset(flow);
+    expect(flow.result.current.saving).toBe(false);
+  });
+
+  test("leaves without calling the API, keeping the draft, when the adapter has no cancel", () => {
+    const flow = setup({}, { withCancel: false });
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    const disputeCaseId = flow.result.current.disputeCaseId.toUndefined();
+
+    flow.cancel();
+
+    expect(flow.callNames()).toEqual(["draft", "update"]);
+    expect(getStatus(flow, disputeCaseId)).toBe("Draft");
     expect(flow.onExit).toHaveBeenCalledTimes(1);
     expectReset(flow);
     expect(flow.result.current.saving).toBe(false);
@@ -1328,6 +1361,24 @@ describe("resume", () => {
 
     expect(flow.callNames()).toEqual(["findDrafts", "cancel", "draft"]);
     expect(flow.result.current.disputeCaseId.toUndefined()).not.toBe(disputeCaseId);
+  });
+
+  test("starts over without cancel: keeps the old draft and starts a new report", () => {
+    const earlier = leaveDraft();
+    const disputeCaseId = earlier.result.current.disputeCaseId.toUndefined();
+    const flow = setup({}, { fake: earlier.fake, resumeFrom: fromCard, withCancel: false });
+
+    flow.startOver();
+
+    expect(getOfferedId(flow)).toBeUndefined();
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.result.current.saving).toBe(false);
+
+    startReport(flow, { victim: "member-1", transactions: [card] });
+
+    expect(flow.callNames()).toEqual(["findDrafts", "draft"]);
+    expect(flow.result.current.disputeCaseId.toUndefined()).not.toBe(disputeCaseId);
+    expect(getStatus(flow, disputeCaseId)).toBe("Draft");
   });
 
   test("waits for the old draft's cancel before starting over", () => {

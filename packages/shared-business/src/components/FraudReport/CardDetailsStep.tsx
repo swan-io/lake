@@ -1,11 +1,9 @@
 import { Grid } from "@swan-io/lake/src/components/Grid";
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
-import { LakeText } from "@swan-io/lake/src/components/LakeText";
 import { MultiSelect, MultiSelectItem } from "@swan-io/lake/src/components/MultiSelect";
 import { RadioGroup } from "@swan-io/lake/src/components/RadioGroup";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
-import { colors } from "@swan-io/lake/src/constants/design";
 import { useForm } from "@swan-io/use-form";
 import { match } from "ts-pattern";
 import { CardAction, getCardActions, toCardValues } from "../../utils/fraudReport/card";
@@ -77,7 +75,7 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
 
   return (
     <>
-      <Tile title={t("fraudReport.card.title")}>
+      <Tile title={t("fraudReport.card.title")} description={t("fraudReport.card.blockCards")}>
         <Grid numColumns={small ? 1 : 2} horizontalSpace={24}>
           <Field name="isLostOrStolen">
             {({ value, onChange }) => (
@@ -122,20 +120,6 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
             }
           </FieldsListener>
         </Grid>
-
-        <FieldsListener names={["isLostOrStolen"]}>
-          {({ isLostOrStolen }) =>
-            isLostOrStolen.value === true ? (
-              <>
-                <Space height={24} />
-
-                <LakeText variant="smallRegular" color={colors.gray[500]}>
-                  {t("fraudReport.card.blockCards")}
-                </LakeText>
-              </>
-            ) : null
-          }
-        </FieldsListener>
       </Tile>
 
       <Space height={24} />
@@ -151,6 +135,7 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
                   id={id}
                   enableGroups={false}
                   placeholder={t("fraudReport.card.actionsPlaceholder")}
+                  emptyResultText={t("common.noResult")}
                   items={actionItems}
                   values={value}
                   onValueChange={onChange}

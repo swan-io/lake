@@ -35,9 +35,9 @@ type Props = FraudReportStepProps<
 
 export const getTypologyLabels = (): Record<FraudTypology, string> => ({
   FakeAdvisor: t("fraudReport.incident.typology.FakeAdvisor"),
-  ImpersonationOrPhishing: t("fraudReport.incident.typology.ImpersonationOrPhishing"),
-  FakeWebsite: t("fraudReport.incident.typology.FakeWebsite"),
   FakeSupplierOrInvoice: t("fraudReport.incident.typology.FakeSupplierOrInvoice"),
+  FakeWebsite: t("fraudReport.incident.typology.FakeWebsite"),
+  ImpersonationOrPhishing: t("fraudReport.incident.typology.ImpersonationOrPhishing"),
   InvestmentScam: t("fraudReport.incident.typology.InvestmentScam"),
   RomanceScam: t("fraudReport.incident.typology.RomanceScam"),
   Other: t("fraudReport.incident.typology.Other"),
@@ -147,6 +147,7 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
                     id={id}
                     ref={ref}
                     items={typologyItems}
+                    placeholder={t("fraudReport.incident.typologyPlaceholder")}
                     value={value}
                     error={
                       error === "Required" ? t("fraudReport.incident.typologyRequired") : undefined

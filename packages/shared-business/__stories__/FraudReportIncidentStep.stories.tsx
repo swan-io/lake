@@ -98,7 +98,7 @@ export const States: StoryObj<typeof IncidentStep> = {
     }
 
     await canvas.findByText("Select Yes or No.");
-    await canvas.findByText("Keep this under 2,000 characters.");
+    await canvas.findByText("Use 2,000 characters or fewer.");
   },
 };
 
@@ -113,6 +113,10 @@ export const MissingAnswers: StoryObj<typeof IncidentStep> = {
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole("button", { name: "Type of fraud" })).toHaveTextContent(
+      /^Select$/,
+    );
+
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await expect(await canvas.findByText("Select Yes or No.")).toBeVisible();
@@ -129,7 +133,7 @@ export const InvalidAnswers: StoryObj<typeof IncidentStep> = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
-    await expect(await canvas.findByText("Keep this under 2,000 characters.")).toBeVisible();
+    await expect(await canvas.findByText("Use 2,000 characters or fewer.")).toBeVisible();
     await expect(await canvas.findByText("Enter a date that's today or earlier.")).toBeVisible();
     await expect(args.onNext).not.toHaveBeenCalled();
   },
@@ -216,6 +220,26 @@ export const Answer: StoryObj<typeof IncidentStep> = {
       description: "A fake advisor",
       discoveredAt: "2026-10-21",
     });
+  },
+};
+
+export const TypeOfFraudOrder: StoryObj<typeof IncidentStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Type of fraud" }));
+
+    const options = await within(document.body).findAllByRole("option");
+    await expect(options.map(option => option.textContent)).toEqual([
+      "Fake bank advisor",
+      "Fake supplier or invoice",
+      "Fake website",
+      "Impersonation or phishing",
+      "Investment scam",
+      "Romance scam",
+      "Other",
+    ]);
   },
 };
 

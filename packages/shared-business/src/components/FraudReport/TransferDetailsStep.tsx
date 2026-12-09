@@ -47,6 +47,7 @@ export const TransferDetailsStep = ({ values, onNext, onPrevious, loading }: Pro
                   id={id}
                   enableGroups={false}
                   placeholder={t("fraudReport.transfer.actionsPlaceholder")}
+                  emptyResultText={t("common.noResult")}
                   items={actionItems}
                   values={value}
                   onValueChange={onChange}

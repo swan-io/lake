@@ -1,13 +1,15 @@
 import { Option } from "@bloodyowl/boxed";
+import { BulletList } from "@swan-io/lake/src/components/BulletList";
 import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
 import { Space } from "@swan-io/lake/src/components/Space";
+import { colors } from "@swan-io/lake/src/constants/design";
 import { ReactElement, ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { match } from "ts-pattern";
 import { useFraudReportFlow } from "../../hooks/useFraudReportFlow";
 import type { FraudReportApi } from "../../utils/fraudReport/api";
 import type { FraudReportDocument } from "../../utils/fraudReport/documents";
-import { getFlowErrorMessage } from "../../utils/fraudReport/messages";
+import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import type { FraudReportAccountMembership } from "../../utils/fraudReport/victim";
 import { CardDetailsStep } from "./CardDetailsStep";
@@ -19,6 +21,7 @@ import { IntroStep } from "./IntroStep";
 import { RejectedStep } from "./RejectedStep";
 import { ReviewStep } from "./ReviewStep";
 import { SubmittedStep } from "./SubmittedStep";
+import { formatTransactionAmount, formatTransactionDate } from "./TransactionRows";
 import { FraudReportTransactionPickerProps, TransactionsStep } from "./TransactionsStep";
 import { TransferDetailsStep } from "./TransferDetailsStep";
 import { VictimStep } from "./VictimStep";
@@ -40,19 +43,45 @@ type Props = {
 
 type StoredDocuments = { collectionId: string; documents: FraudReportDocument[] };
 
-const ErrorAlert = ({ message }: { message: string }) => {
+const ErrorAlert = ({
+  message,
+  details,
+}: {
+  message: string;
+  details: ReturnType<typeof getSentBackDetails>;
+}) => {
   const small = useFraudReportSmallLayout();
 
   return (
     <View role="alert">
-      <LakeAlert variant="error" title={message} />
+      <LakeAlert
+        variant="error"
+        title={message}
+        subtitle={details.map(({ description }) => description).toUndefined()}
+      >
+        {details
+          .map(({ transactions }) => (
+            <BulletList
+              color={colors.negative[700]}
+              items={transactions.map(transaction =>
+                [
+                  formatTransactionDate(transaction),
+                  transaction.counterparty,
+                  formatTransactionAmount(transaction),
+                ].join(" · "),
+              )}
+            />
+          ))
+          .toNull()}
+      </LakeAlert>
+
       <Space height={small ? 16 : 24} />
     </View>
   );
 };
 
 // Moves the focus to the step's heading, so a screen reader says which step the user is on.
-// When an error sent the user there, to the error first: it comes before the heading.
+// When an error shows, to the error first: it comes before the heading.
 const focusStep = (container: View | null) => {
   const element = container as unknown as HTMLElement | null;
   const target = element?.querySelector<HTMLElement>('[role="alert"], [role="heading"]') ?? element;
@@ -84,12 +113,16 @@ export const FraudReport = ({
   // The documents step forgets its files when it unmounts: they are kept here, for its case
   const [storedDocuments, setStoredDocuments] = useState<Option<StoredDocuments>>(Option.None());
 
+  const focusedError = step === "Intro" ? undefined : error.toUndefined();
+
   useEffect(() => {
-    if (previousStep.current !== step) {
-      previousStep.current = step;
+    const stepChanged = previousStep.current !== step;
+    previousStep.current = step;
+
+    if (stepChanged || focusedError != null) {
       focusStep(containerRef.current);
     }
-  }, [step]);
+  }, [step, focusedError]);
 
   const stepProps = { values, onNext: flow.next, onPrevious: flow.previous, loading: saving };
 
@@ -167,7 +200,10 @@ export const FraudReport = ({
           {shownError.match({
             None: () => null,
             Some: error => (
-              <ErrorAlert message={getFlowErrorMessage(error, errorCall.toUndefined())} />
+              <ErrorAlert
+                message={getFlowErrorMessage(error, errorCall.toUndefined())}
+                details={getSentBackDetails(error, values.transactions)}
+              />
             ),
           })}
 
