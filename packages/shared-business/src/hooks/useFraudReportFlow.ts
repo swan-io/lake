@@ -357,11 +357,17 @@ export const useFraudReportFlow = ({
   }, []);
 
   const sendCancel = useCallback(
-    (disputeCaseId: string) => {
+    ({
+      cancelCase,
+      disputeCaseId,
+    }: {
+      cancelCase: NonNullable<FraudReportFlowApi["cancel"]>;
+      disputeCaseId: string;
+    }) => {
       pending.current = true;
       setState(current => ({ ...current, saving: true, error: Option.None() }));
 
-      api.cancel({ disputeCaseId }).onResolve(result => {
+      cancelCase({ disputeCaseId }).onResolve(result => {
         result.match({
           Ok: exit,
           Error: error =>
@@ -393,7 +399,7 @@ export const useFraudReportFlow = ({
         });
       });
     },
-    [api, canReportForOthers, exit, state],
+    [canReportForOthers, exit, state],
   );
 
   const cancel = useCallback(() => {
@@ -406,8 +412,11 @@ export const useFraudReportFlow = ({
       ? Option.None<string>()
       : state.savedCase.map(({ id }) => id);
 
-    disputeCaseId.match({ None: exit, Some: sendCancel });
-  }, [exit, sendCancel, state]);
+    Option.allFromDict({ cancelCase: Option.fromUndefined(api.cancel), disputeCaseId }).match({
+      None: exit,
+      Some: sendCancel,
+    });
+  }, [api, exit, sendCancel, state]);
 
   const retry = useCallback(() => {
     if (pending.current || state.saving || state.step !== "Rejected") {
@@ -445,8 +454,17 @@ export const useFraudReportFlow = ({
       return;
     }
 
-    // Kept, the old draft would be offered again on the same transactions
     getDraft(state).tapSome(draft => {
+      if (api.cancel == null) {
+        setState(current => ({
+          ...current,
+          error: Option.None(),
+          resumable: closeOffer(current.resumable),
+        }));
+        return;
+      }
+
+      // Kept, the old draft would be offered again on the same transactions
       pending.current = true;
       setState(current => ({ ...current, saving: true, error: Option.None() }));
 

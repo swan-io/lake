@@ -37,7 +37,7 @@ export type FraudReportApi = {
   submit: (
     input: SubmitDisputeCaseInput,
   ) => FraudReportApiResult<FraudReportCase, SubmitDisputeCaseRejection>;
-  cancel: (
+  cancel?: (
     input: CancelDisputeCaseInput,
   ) => FraudReportApiResult<FraudReportCase, CancelDisputeCaseRejection>;
   // None when the case doesn't exist or the caller can't read it.
