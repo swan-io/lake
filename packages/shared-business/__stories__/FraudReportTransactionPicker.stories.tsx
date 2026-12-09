@@ -262,12 +262,18 @@ export const PagesWithoutRows: Story = {
     // The modal may still be fading in.
     await waitFor(() => expect(modal.getByText("No transactions found yet")).toBeVisible());
     await expect(modal.queryByText("REWE")).toBeNull();
-    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     await userEvent.click(loadMore);
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await expect(modal.queryByText("No transactions found yet")).toBeNull();
+    await expect(
+      modal.getByRole("checkbox", { name: "Select all transactions" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
     await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();
     await expect(modal.queryByText("Auchan")).toBeNull();
   },
@@ -319,7 +325,10 @@ export const NoTransactions: Story = {
 
     await waitFor(() => expect(modal.getByText("No transactions to report")).toBeVisible());
     await expect(modal.queryByText("Auchan")).toBeNull();
-    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await expect(modal.getByText("Paid to")).toBeVisible();
     await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeDisabled();
   },
@@ -949,7 +958,10 @@ export const SearchWithoutMatch: Story = {
       expect(modal.getByText("No transactions match your search.")).toBeVisible(),
     );
     await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
-    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   },
 };
 

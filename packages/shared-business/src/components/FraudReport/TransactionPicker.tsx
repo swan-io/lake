@@ -82,6 +82,7 @@ type Props = FraudReportTransactionPickerProps & {
 type ExtraInfo = {
   selection: FraudReportTransaction[];
   selectAllValue: boolean | "mixed";
+  selectAllDisabled: boolean;
   onToggle: (transaction: FraudReportTransaction) => void;
   onToggleAll: () => void;
 };
@@ -89,10 +90,12 @@ type ExtraInfo = {
 const CheckboxCell = ({
   value,
   label,
+  disabled = false,
   onPress,
 }: {
   value: boolean | "mixed";
   label: string;
+  disabled?: boolean;
   onPress: () => void;
 }) => (
   <Cell>
@@ -100,10 +103,11 @@ const CheckboxCell = ({
       role="checkbox"
       aria-checked={value}
       aria-label={label}
+      disabled={disabled}
       style={styles.checkbox}
       onPress={onPress}
     >
-      <LakeCheckbox value={value} />
+      <LakeCheckbox value={value} disabled={disabled} />
     </Pressable>
   </Cell>
 );
@@ -112,8 +116,13 @@ const checkboxColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
   id: "checkbox",
   width: 40,
   title: t("fraudReport.picker.selectAll"),
-  renderTitle: ({ title, extraInfo: { selectAllValue, onToggleAll } }) => (
-    <CheckboxCell value={selectAllValue} label={title} onPress={onToggleAll} />
+  renderTitle: ({ title, extraInfo: { selectAllValue, selectAllDisabled, onToggleAll } }) => (
+    <CheckboxCell
+      value={selectAllValue}
+      label={title}
+      disabled={selectAllDisabled}
+      onPress={onToggleAll}
+    />
   ),
   renderCell: ({ item, extraInfo: { selection, onToggle } }) => (
     <CheckboxCell
@@ -330,6 +339,7 @@ const TransactionPickerContent = ({
           extraInfo={{
             selection,
             selectAllValue: getSelectAllValue(selection, listed),
+            selectAllDisabled: listed.length === 0,
             onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
             onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, listed)),
           }}
