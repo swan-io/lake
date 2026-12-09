@@ -1,2 +1,0 @@
-import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{s as t}from"./iframe-4dCoUydN.js";var n,r,i;function a(){return(a=e((()=>{n=t(),r={},i=(e,{enabled:t=!0}={})=>{(0,n.useEffect)(()=>{if(!t)return;let n=r[e]??0;return r[e]=n+1,document.body.classList.add(e),()=>{let t=r[e]??0;r[e]=t-1,r[e]<=0&&document.body.classList.remove(e)}},[e,t])}})))()}export{i as n,a as t};
-//# sourceMappingURL=useBodyClassName-CUfJ_6xo.js.map
