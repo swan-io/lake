@@ -93,7 +93,7 @@ const setup = (
 
   const onExit = vi.fn();
   const onEvent = vi.fn();
-  const { result, unmount } = renderHook(() =>
+  const { result, rerender, unmount } = renderHook(() =>
     useFraudReportFlow({ api, onExit, onEvent, resumeFrom, canReportForOthers }),
   );
 
@@ -102,6 +102,7 @@ const setup = (
     fake,
     calls,
     onExit,
+    rerender,
     unmount,
     callNames: () => calls.map(({ name }) => name),
     events: () => onEvent.mock.calls.map(([event]) => event),
@@ -969,6 +970,20 @@ describe("errors", () => {
     flow.previous();
     expect(flow.result.current.error.isNone()).toBe(true);
     expect(flow.result.current.errorCall.isNone()).toBe(true);
+  });
+
+  test("exposes the same error object across re-renders", () => {
+    const flow = setup();
+    vi.spyOn(flow.fake, "draft").mockReturnValue(
+      Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") })),
+    );
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    const error = flow.result.current.error.toUndefined();
+
+    flow.rerender();
+
+    expect(error).toBeDefined();
+    expect(flow.result.current.error.toUndefined()).toBe(error);
   });
 
   test.each([
