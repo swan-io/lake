@@ -559,6 +559,7 @@ const expectReweSentBack = async (canvas: Canvas, title: string, sentence: strin
 
   await expect(alert).toHaveTextContent(title);
   await expect(alert).toHaveTextContent(sentence);
+  await waitFor(() => expect(alert).toHaveFocus());
   await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
   await expect(within(alert).getByRole("listitem")).toHaveTextContent(
     "04/11/2026 · REWE · €3,010.99",
