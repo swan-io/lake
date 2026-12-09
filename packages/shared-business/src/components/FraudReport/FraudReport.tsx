@@ -1,13 +1,15 @@
 import { Option } from "@bloodyowl/boxed";
+import { BulletList } from "@swan-io/lake/src/components/BulletList";
 import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
 import { Space } from "@swan-io/lake/src/components/Space";
+import { colors } from "@swan-io/lake/src/constants/design";
 import { ReactElement, ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { match } from "ts-pattern";
 import { useFraudReportFlow } from "../../hooks/useFraudReportFlow";
 import type { FraudReportApi } from "../../utils/fraudReport/api";
 import type { FraudReportDocument } from "../../utils/fraudReport/documents";
-import { getFlowErrorMessage } from "../../utils/fraudReport/messages";
+import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import type { FraudReportAccountMembership } from "../../utils/fraudReport/victim";
 import { CardDetailsStep } from "./CardDetailsStep";
@@ -19,6 +21,7 @@ import { IntroStep } from "./IntroStep";
 import { RejectedStep } from "./RejectedStep";
 import { ReviewStep } from "./ReviewStep";
 import { SubmittedStep } from "./SubmittedStep";
+import { formatTransactionAmount, formatTransactionDate } from "./TransactionRows";
 import { FraudReportTransactionPickerProps, TransactionsStep } from "./TransactionsStep";
 import { TransferDetailsStep } from "./TransferDetailsStep";
 import { VictimStep } from "./VictimStep";
@@ -40,12 +43,38 @@ type Props = {
 
 type StoredDocuments = { collectionId: string; documents: FraudReportDocument[] };
 
-const ErrorAlert = ({ message }: { message: string }) => {
+const ErrorAlert = ({
+  message,
+  details,
+}: {
+  message: string;
+  details: ReturnType<typeof getSentBackDetails>;
+}) => {
   const small = useFraudReportSmallLayout();
 
   return (
     <View role="alert">
-      <LakeAlert variant="error" title={message} />
+      <LakeAlert
+        variant="error"
+        title={message}
+        subtitle={details.map(({ description }) => description).toUndefined()}
+      >
+        {details
+          .map(({ transactions }) => (
+            <BulletList
+              color={colors.negative[700]}
+              items={transactions.map(transaction =>
+                [
+                  formatTransactionDate(transaction),
+                  transaction.counterparty,
+                  formatTransactionAmount(transaction),
+                ].join(" · "),
+              )}
+            />
+          ))
+          .toNull()}
+      </LakeAlert>
+
       <Space height={small ? 16 : 24} />
     </View>
   );
@@ -167,7 +196,10 @@ export const FraudReport = ({
           {shownError.match({
             None: () => null,
             Some: error => (
-              <ErrorAlert message={getFlowErrorMessage(error, errorCall.toUndefined())} />
+              <ErrorAlert
+                message={getFlowErrorMessage(error, errorCall.toUndefined())}
+                details={getSentBackDetails(error, values.transactions)}
+              />
             ),
           })}
 
