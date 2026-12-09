@@ -81,7 +81,7 @@ const ErrorAlert = ({
 };
 
 // Moves the focus to the step's heading, so a screen reader says which step the user is on.
-// When an error sent the user there, to the error first: it comes before the heading.
+// When an error shows, to the error first: it comes before the heading.
 const focusStep = (container: View | null) => {
   const element = container as unknown as HTMLElement | null;
   const target = element?.querySelector<HTMLElement>('[role="alert"], [role="heading"]') ?? element;
@@ -113,12 +113,16 @@ export const FraudReport = ({
   // The documents step forgets its files when it unmounts: they are kept here, for its case
   const [storedDocuments, setStoredDocuments] = useState<Option<StoredDocuments>>(Option.None());
 
+  const focusedError = step === "Intro" ? undefined : error.toUndefined();
+
   useEffect(() => {
-    if (previousStep.current !== step) {
-      previousStep.current = step;
+    const stepChanged = previousStep.current !== step;
+    previousStep.current = step;
+
+    if (stepChanged || focusedError != null) {
       focusStep(containerRef.current);
     }
-  }, [step]);
+  }, [step, focusedError]);
 
   const stepProps = { values, onNext: flow.next, onPrevious: flow.previous, loading: saving };
 
