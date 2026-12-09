@@ -348,6 +348,10 @@ export const LoadError: Story = {
     await expect(modal.getByText("Paid to")).toBeVisible();
     await expect(args.onEndReached).not.toHaveBeenCalled();
 
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await userEvent.click(modal.getByRole("checkbox", { name: "Select all transactions" }));
     await expect(modal.getByText("€3,668.74")).toBeVisible();
 

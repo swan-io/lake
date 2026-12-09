@@ -382,7 +382,7 @@ const TransactionPickerContent = ({
           extraInfo={{
             selection,
             selectAllValue: getSelectAllValue(selection, shown),
-            selectAllDisabled: listed.length === 0,
+            selectAllDisabled: shown.length === 0,
             onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
             onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, shown)),
           }}
