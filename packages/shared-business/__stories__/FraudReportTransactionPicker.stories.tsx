@@ -183,7 +183,9 @@ export const Default: Story = {
 
     await waitFor(() => expect(modal.getByText("Select transactions")).toBeVisible());
     await expect(
-      modal.getByText(`Select up to ${MAX_TRANSACTIONS} transactions for this report.`),
+      modal.getByText(
+        `Select up to ${MAX_TRANSACTIONS} transactions. Transactions already reported, pending, or older than 13 months don't appear here.`,
+      ),
     ).toBeVisible();
     await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
       "aria-checked",
@@ -260,6 +262,7 @@ export const PagesWithoutRows: Story = {
     // The modal may still be fading in.
     await waitFor(() => expect(modal.getByText("No transactions found yet")).toBeVisible());
     await expect(modal.queryByText("REWE")).toBeNull();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
 
     await userEvent.click(loadMore);
 
@@ -316,6 +319,9 @@ export const NoTransactions: Story = {
 
     await waitFor(() => expect(modal.getByText("No transactions to report")).toBeVisible());
     await expect(modal.queryByText("Auchan")).toBeNull();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
+    await expect(modal.getByText("Paid to")).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeDisabled();
   },
 };
 
@@ -443,10 +449,15 @@ export const SelectAll: Story = {
 
     await expect(selectAll).toHaveAttribute("aria-checked", "false");
     await waitFor(() => expect(modal.getByText("€0.00")).toBeVisible());
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeDisabled();
 
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
 
-    await expect(args.onConfirm).toHaveBeenLastCalledWith([]);
+    await expect(args.onConfirm).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026"));
+
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeEnabled();
   },
 };
 
@@ -621,7 +632,7 @@ export const SelectAllOverLimit: Story = {
     const modal = within(document.body);
     const confirm = await modal.findByRole("button", { name: "Confirm selection" });
 
-    await expect(confirm).toBeEnabled();
+    await expect(confirm).toBeDisabled();
 
     await userEvent.click(await modal.findByRole("checkbox", { name: "Select all transactions" }));
 
@@ -935,9 +946,10 @@ export const SearchWithoutMatch: Story = {
     await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), "nothing");
 
     await waitFor(() =>
-      expect(modal.getByText("No transactions match these filters")).toBeVisible(),
+      expect(modal.getByText("No transactions match your search.")).toBeVisible(),
     );
     await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
   },
 };
 

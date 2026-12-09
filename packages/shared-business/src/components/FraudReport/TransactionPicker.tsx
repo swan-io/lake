@@ -277,10 +277,11 @@ const TransactionPickerContent = ({
   // A loaded page can hold no row for this victim: more pages may, so it isn't empty yet.
   const waiting = loading || requesting || (hasMore && listed.length === 0 && !paused);
 
-  // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT.
+  // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT. Without
+  // rows it keeps its loading rows' height, so the empty state doesn't resize the modal.
   const listHeight =
-    (large && listed.length > 0 ? HEADER_HEIGHT : 0) +
-    (listed.length + (waiting ? LOADING_ROWS : 0)) * rowHeight;
+    (large ? HEADER_HEIGHT : 0) +
+    (listed.length === 0 ? LOADING_ROWS : listed.length + (waiting ? LOADING_ROWS : 0)) * rowHeight;
 
   // The list asks for the next page when its end comes into view, once per callback. A new
   // callback after each page makes it ask again while the end is still in view, which happens
@@ -322,42 +323,42 @@ const TransactionPickerContent = ({
         </>
       )}
 
-      {listed.length === 0 && !waiting ? (
-        <EmptyView
-          icon="lake-inbox-empty"
-          borderedIcon={true}
-          title={t(
-            paused
-              ? "fraudReport.picker.noneYetTitle"
-              : hasPickerFilters(filters)
-                ? "fraudReport.picker.noMatchTitle"
-                : "fraudReport.picker.emptyTitle",
+      <View style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
+        <PlainListView
+          data={listed}
+          keyExtractor={({ id }) => id}
+          extraInfo={{
+            selection,
+            selectAllValue: getSelectAllValue(selection, listed),
+            onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
+            onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, listed)),
+          }}
+          columns={columns}
+          smallColumns={smallColumns}
+          // The picker already measured its width: the list follows it.
+          breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
+          headerHeight={HEADER_HEIGHT}
+          rowHeight={rowHeight}
+          // PlainListView counts one group header in its scroll height, even without groups.
+          groupHeaderHeight={0}
+          loading={{ isLoading: waiting, count: LOADING_ROWS }}
+          keepHeaderWhenEmpty={true}
+          renderEmptyList={() => (
+            <EmptyView
+              icon="lake-inbox-empty"
+              borderedIcon={true}
+              title={t(
+                paused
+                  ? "fraudReport.picker.noneYetTitle"
+                  : hasPickerFilters(filters)
+                    ? "fraudReport.picker.noMatchTitle"
+                    : "fraudReport.picker.emptyTitle",
+              )}
+            />
           )}
+          onEndReached={hasMore && !loading && !paused ? askForMore : undefined}
         />
-      ) : (
-        <View style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
-          <PlainListView
-            data={listed}
-            keyExtractor={({ id }) => id}
-            extraInfo={{
-              selection,
-              selectAllValue: getSelectAllValue(selection, listed),
-              onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
-              onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, listed)),
-            }}
-            columns={columns}
-            smallColumns={smallColumns}
-            // The picker already measured its width: the list follows it.
-            breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
-            headerHeight={HEADER_HEIGHT}
-            rowHeight={rowHeight}
-            // PlainListView counts one group header in its scroll height, even without groups.
-            groupHeaderHeight={0}
-            loading={{ isLoading: waiting, count: LOADING_ROWS }}
-            onEndReached={hasMore && !loading && !paused ? askForMore : undefined}
-          />
-        </View>
-      )}
+      </View>
 
       {paused && !requesting ? (
         <>
@@ -380,7 +381,7 @@ const TransactionPickerContent = ({
           color="current"
           size={large ? "small" : "large"}
           style={large ? undefined : styles.confirm}
-          disabled={overLimit > 0}
+          disabled={overLimit > 0 || selection.length === 0}
           onPress={onConfirm}
         >
           {t("fraudReport.picker.confirm")}
