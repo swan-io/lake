@@ -1,66 +1,44 @@
-import { useEffect } from "react";
-import type { Doc } from "./types";
+import { useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { LakeButton } from "../../packages/lake/src/components/LakeButton";
+import type { DocPage } from "./docs";
+import styles from "./index/index.css?inline";
+import markup from "./index/index.html?raw";
+import { mount } from "./index/mount.js";
+import { useStyles } from "./styles";
 
-const REPO = "https://github.com/swan-io/lake";
+// The index, as the "Lake components" index page: same markup, styles and script.
+// The Button card shows the real LakeButton.
+export const IndexPage = ({ pages }: { pages: DocPage[] }) => {
+  useStyles(styles);
+  const root = useRef<HTMLDivElement>(null);
 
-// The index: documented components from their Markdown, then every other component of the folder.
-export const IndexPage = ({ docs, components }: { docs: Doc[]; components: string[] }) => {
   useEffect(() => {
-    document.title = "Lake components";
-  }, []);
+    document.title = "Components";
+    const unmount = mount(
+      pages.map(page => ({
+        title: page.module.frontmatter.title,
+        slug: page.module.frontmatter.slug,
+      })),
+    );
+    const illustration = root.current?.querySelector('article[data-k^="button "] .sc');
+    const real = illustration == null ? null : createRoot(illustration);
+    real?.render(
+      <div className="row">
+        <LakeButton mode="secondary" color="gray" size="small">
+          Cancel
+        </LakeButton>
+        <LakeButton color="current" size="small">
+          Save
+        </LakeButton>
+      </div>,
+    );
+    return () => {
+      unmount();
+      setTimeout(() => real?.unmount());
+    };
+  }, [pages]);
 
-  const documented = new Set(docs.map(doc => doc.name));
-  const others = components.filter(name => !documented.has(name));
-
-  return (
-    <>
-      <header className="band" style={{ paddingBlock: "var(--spacing-48) var(--spacing-32)" }}>
-        <div className="wrap">
-          <h1>Lake components</h1>
-          <p className="desc">
-            What each component is for, how to use it, and how it really works: written next to the
-            code, rendered with the real components.
-          </p>
-          <div className="meta-line">
-            <span>
-              {docs.length} documented of {components.length} files in{" "}
-              <code>packages/lake/src/components</code>
-            </span>
-          </div>
-        </div>
-      </header>
-      <section className="band alt">
-        <div className="wrap">
-          <h2>Documented</h2>
-          <div className="cards">
-            {docs.map(doc => (
-              <a key={doc.slug} className="card" href={`#/${doc.slug}`}>
-                <span className={doc.meta.status === "stable" ? "status ok" : "status"}>
-                  {doc.meta.status === "stable" ? "Stable" : (doc.meta.status ?? "Draft")}
-                </span>
-                <b>{doc.meta.title ?? doc.name}</b>
-                <span className="small">{doc.meta.description}</span>
-                <span className="small">{doc.meta.group}</span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className="band">
-        <div className="wrap">
-          <h2>Not documented yet</h2>
-          <p className="small">
-            Add a <code>.md</code> file next to the component to give it a page.
-          </p>
-          <div className="chips">
-            {others.map(name => (
-              <a key={name} href={`${REPO}/blob/main/packages/lake/src/components/${name}.tsx`}>
-                {name}
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-    </>
-  );
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: the index markup is a file of this repo
+  return <div ref={root} dangerouslySetInnerHTML={{ __html: markup }} />;
 };

@@ -1,0 +1,50 @@
+/* Styles every page of the docs site shares. */
+
+/* Lake's main.css sizes the page for an app (full height, no page scroll): a docs page scrolls. */
+html,
+body {
+  height: auto;
+}
+body {
+  overflow: visible;
+}
+
+/* `current` is the partner colour in Lake. Pages show it as live, or sandbox from the playground. */
+:root {
+  --color-current-900: var(--color-live-900);
+  --color-current-800: var(--color-live-800);
+  --color-current-700: var(--color-live-700);
+  --color-current-600: var(--color-live-600);
+  --color-current-500: var(--color-live-500);
+  --color-current-400: var(--color-live-400);
+  --color-current-300: var(--color-live-300);
+  --color-current-200: var(--color-live-200);
+  --color-current-100: var(--color-live-100);
+  --color-current-50: var(--color-live-50);
+  --color-current-0: var(--color-live-0);
+  --color-current-primary: var(--color-live-primary);
+  --color-current-secondary: var(--color-live-secondary);
+  --color-current-contrast: var(--color-live-contrast);
+}
+:root.sbx {
+  --color-current-900: var(--color-sandbox-900);
+  --color-current-800: var(--color-sandbox-800);
+  --color-current-700: var(--color-sandbox-700);
+  --color-current-600: var(--color-sandbox-600);
+  --color-current-500: var(--color-sandbox-500);
+  --color-current-400: var(--color-sandbox-400);
+  --color-current-300: var(--color-sandbox-300);
+  --color-current-200: var(--color-sandbox-200);
+  --color-current-100: var(--color-sandbox-100);
+  --color-current-50: var(--color-sandbox-50);
+  --color-current-0: var(--color-sandbox-0);
+  --color-current-primary: var(--color-sandbox-primary);
+  --color-current-secondary: var(--color-sandbox-secondary);
+  --color-current-contrast: var(--color-sandbox-contrast);
+}
+
+/* main.css sets app placeholders (italic, faded); the docs pages keep their own. */
+::placeholder {
+  font-style: normal;
+  opacity: 1;
+}

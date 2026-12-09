@@ -1,43 +1,43 @@
-/* Additions for content that comes from Markdown and for the index. */
-.md > :first-child { margin-top: 0; }
-.md p { max-width: 72ch; }
-.md ul { list-style: none; padding: 0; margin: var(--spacing-8) 0 var(--spacing-24); border-top: 1px solid var(--color-gray-200); }
-.md ul li { margin: 0; padding: var(--spacing-12) 0; border-bottom: 1px solid var(--color-gray-100); text-wrap: pretty; }
-.md ol { list-style: none; padding: 0; margin: var(--spacing-8) 0 var(--spacing-24); counter-reset: n; border-top: 1px solid var(--color-gray-200); }
-.md ol li { position: relative; counter-increment: n; margin: 0; padding: var(--spacing-12) 0 var(--spacing-12) 36px; border-bottom: 1px solid var(--color-gray-100); }
-.md ol li:before { content: counter(n); position: absolute; left: 0; top: 13px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--current-500); background: var(--current-50); }
-.md li strong { font-weight: 500; color: var(--color-gray-900); }
-.md table { border-collapse: separate; border-spacing: 0; width: 100%; background: #fff; border: 1px solid var(--color-gray-100); border-radius: var(--radius-8); overflow: hidden; font-size: 14px; line-height: 1.45; margin-bottom: var(--spacing-24); }
-.md th, .md td { padding: var(--spacing-12) var(--spacing-20); border-bottom: 1px solid var(--color-gray-75); text-align: start; vertical-align: baseline; }
-.md thead th { color: var(--color-gray-500); font-size: 12px; font-weight: 500; border-bottom: 1px solid var(--color-gray-100); }
-.md tbody tr:last-child td { border-bottom: 0; }
-.md td:first-child { color: var(--color-gray-900); font-weight: 500; width: 20%; }
-.subs { margin-top: var(--spacing-40); }
-.subs h3 { margin-bottom: var(--spacing-12); }
-.tile-render { margin: var(--spacing-16) 0; display: flex; }
-.anat-stage { padding: 96px 24px; }
-.anat-big { transform: scale(1.8); transform-origin: center; }
-.sizes .box { display: flex; align-items: center; min-height: 64px; }
-.matrix td > * { display: inline-flex; }
-.token-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--spacing-8); }
-.token-line + .token-line { margin-top: 4px; }
-.story { margin: var(--spacing-32) 0 0; }
-.story-box { padding: var(--spacing-24); background: #fff; border: 1px solid var(--color-gray-100); border-radius: var(--radius-8); }
-.story figcaption { margin-top: var(--spacing-8); font-size: 13px; color: var(--color-gray-500); }
-.meta-line a { color: var(--color-gray-600); }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--spacing-16); }
-.card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-8); padding: var(--spacing-20); background: #fff; border: 1px solid var(--color-gray-100); border-radius: 12px; color: inherit; text-decoration: none; }
-.card b { font-size: 18px; color: var(--color-gray-900); }
-@media (hover: hover) { .card:hover { border-color: var(--color-gray-200); box-shadow: 0 8px 20px -12px rgba(22, 20, 26, 0.2); } }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chips a { padding: 4px 10px; border: 1px solid var(--color-gray-100); border-radius: 999px; background: #fff; font-size: 13px; color: var(--color-gray-600); text-decoration: none; }
-footer.band { padding-block: var(--spacing-32); }
-.pv-chips button[aria-pressed="true"] { background: var(--color-gray-900); border-color: var(--color-gray-900); color: #fff; }
-.pv-group { padding-block: var(--spacing-12); }
-.mscroll + .md { margin-top: var(--spacing-24); }
-.pv-canvas { display: block; padding: 0; }
-.pv-stick { position: sticky; top: 64px; display: flex; justify-content: center; align-items: center; min-height: 280px; padding: var(--spacing-48) var(--spacing-32); }
-.md pre code { background: none; padding: 0; }
-/* Lake's main.css sizes the page for an app (full height, no page scroll): a docs page scrolls. */
-html, body { height: auto; }
-body { overflow: visible; }
+/* What the docs site adds to the page styles of doc.css. */
+
+/* Sections alternate between the page colour and white, like the original pages. */
+.sections > section:nth-child(even) {
+  background: var(--color-background-default-accented);
+  border-block: 1px solid var(--color-gray-100);
+}
+.sections > section:nth-child(even) code {
+  background: var(--color-gray-50);
+}
+
+/* Demos: a row that keeps each component at its own width. */
+.still,
+.still-row {
+  display: flex;
+  align-items: center;
+}
+
+/* Headings placed like the original pages. */
+.cols > div > ul + h3,
+.cols > div > p + h3 {
+  margin-top: var(--spacing-40);
+}
+.tl + h3 {
+  margin: var(--spacing-48) 0 var(--spacing-16);
+}
+.anat-wrap + .sizes + .cols,
+.scroll + .cols {
+  margin-top: var(--spacing-48);
+}
+#props .scroll + .cols {
+  margin-top: var(--spacing-40);
+}
+pre + .scroll {
+  margin-top: var(--spacing-24);
+}
+
+/* The browser's focus outline, drawn on the "Focus" column of a state matrix. */
+.show-focus [data-part="container"] {
+  outline: 2px solid #101010;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px #fff;
+}
