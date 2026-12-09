@@ -29,6 +29,8 @@
     "release": "tsx scripts/release/createPullRequest.ts",
     "icons": "tsx scripts/fluent-icons/generateIcons.ts",
     "design-system": "tsx scripts/design-system/build.ts",
+    "start-docs": "vite --config docs/vite.config.ts",
+    "build-docs": "vite build --config docs/vite.config.ts",
     "sort-locales": "tsx scripts/locales/sort.ts",
     "pull-shared-business-locales": "localazy download shared-business -k localazy.keys.shared-business.json",
     "pull-locales": "pnpm pull-shared-business-locales && pnpm sort-locales && pnpm format-locales",
@@ -78,6 +80,7 @@
     "graphql": "^17.0.2",
     "jsdom": "^29.1.1",
     "lint-staged": "^17.0.8",
+    "marked": "^18.4.1",
     "pathe": "^2.0.3",
     "picocolors": "^1.1.1",
     "playwright": "^1.61.1",
@@ -93,6 +96,7 @@
     "typescript": "^7.0.2",
     "valienv": "^1.1.0",
     "vite": "^8.4.1",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "yaml": "^2.9.0"
   }
 }

@@ -144,24 +144,43 @@ const styles = StyleSheet.create({
 
 export type ButtonProps = {
   ref?: Ref<View>;
+  /** Id of the menu or panel the button opens. */
   ariaControls?: string;
+  /** Whether the menu or panel the button opens is open. */
   ariaExpanded?: boolean;
+  /** What kind of action it is. In practice `current`, `gray`, `negative` or `partner`. */
   color?: ColorVariants;
+  /** 50 % opacity, out of the tab order. */
   disabled?: boolean;
+  /** `column` stacks the icon above the label. */
   direction?: "column" | "row";
+  /** Shows a spinner, sets `aria-busy` and stops reacting. */
   loading?: boolean;
+  /** Fills the width of its row. */
   grow?: boolean;
+  /** Icon before or after the label. */
   icon?: IconName;
+  /** Where the icon sits. */
   iconPosition?: "start" | "end";
+  /** How loud the button is. */
   mode?: "primary" | "secondary" | "tertiary";
+  /** Runs on release. */
   onPress?: (event: GestureResponderEvent) => void;
+  /** 48 or 40 px high. */
   size?: "large" | "small";
+  /** Overrides the icon size. */
   iconSize?: number;
+  /** Escape hatch. Prefer the props above. */
   style?: StyleProp<ViewStyle> | ((props: PressableStateCallbackType) => StyleProp<ViewStyle>);
+  /** Secondary keeps a white fill, also when disabled. */
   forceBackground?: boolean;
+  /** Turns the button into a link, with the `link` role. */
   href?: string;
+  /** Link attributes: target, rel, download. */
   hrefAttrs?: HrefAttrs;
+  /** Red notification dot on the corner. */
   pill?: boolean;
+  /** ISO date. Disabled with a countdown until that time. */
   disabledUntil?: string;
   [key: `data-${string}`]: string | undefined;
 } & (

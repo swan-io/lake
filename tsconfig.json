@@ -1,6 +1,6 @@
 {
-  "include": ["packages", "scripts", "types"],
-  "exclude": ["node_modules"],
+  "include": ["docs", "packages", "scripts", "types"],
+  "exclude": ["node_modules", "docs/dist"],
   "references": [{ "path": "./tsconfig.node.json" }],
   "compilerOptions": {
     "module": "ESNext",
