@@ -29,6 +29,10 @@ const styles = StyleSheet.create({
   mobile: {
     maxWidth: 390,
   },
+  short: {
+    height: 400,
+    overflow: "scroll",
+  },
 });
 
 const julia: FraudReportAccountMembership = { id: "member-1", name: "Julia Fox" };
@@ -342,7 +346,11 @@ export const ErrorOnSave: Story = {
     },
   },
   parameters: { a11y: { test: "off" } },
-  render,
+  render: args => (
+    <View testID="scroller" style={styles.short}>
+      <Report {...args} />
+    </View>
+  ),
   play: async ({ canvas }) => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
 
@@ -350,10 +358,19 @@ export const ErrorOnSave: Story = {
     await continueTo(canvas, user, "Select transactions to report");
     await selectRewe(canvas, user);
 
+    const scroller = canvas.getByTestId("scroller");
+    scroller.scrollTop = scroller.scrollHeight;
+    await expect(
+      canvas.getByRole("heading", { name: "Select transactions to report" }).getBoundingClientRect()
+        .bottom,
+    ).toBeLessThanOrEqual(scroller.getBoundingClientRect().top);
     await user.click(canvas.getByRole("button", { name: "Continue" }));
 
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "We couldn't save your changes. Try again.",
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent("We couldn't save your changes. Try again.");
+    await waitFor(() => expect(alert).toHaveFocus());
+    await expect(alert.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      scroller.getBoundingClientRect().top,
     );
     await expect(
       canvas.getByRole("heading", { name: "Select transactions to report" }),
@@ -422,7 +439,9 @@ export const ErrorOnSubmit: Story = {
 
     await user.click(canvas.getByRole("button", { name: "Submit report" }));
 
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("An error occurred");
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent("An error occurred");
+    await waitFor(() => expect(alert).toHaveFocus());
     await expect(canvas.getByRole("heading", { name: "Check your report" })).toBeVisible();
 
     await continueTo(canvas, user, "Report submitted", "Submit report");
@@ -493,6 +512,9 @@ export const RejectedThenTryAgain: Story = {
     );
     await expect(canvas.getByRole("heading", { name: "Report not submitted" })).toBeVisible();
     await expect(canvas.queryByRole("alert")).toBeNull();
+    await waitFor(() =>
+      expect(canvas.getByRole("heading", { name: "Report not submitted" })).toHaveFocus(),
+    );
   },
 };
 
@@ -506,7 +528,9 @@ export const TryAgainFails: Story = {
 
     await user.click(canvas.getByRole("button", { name: "Try again" }));
 
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("An error occurred");
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent("An error occurred");
+    await waitFor(() => expect(alert).toHaveFocus());
     await expect(canvas.getByRole("heading", { name: "Report not submitted" })).toBeVisible();
   },
 };
