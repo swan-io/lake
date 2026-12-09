@@ -127,6 +127,29 @@ export const DetailsOfTheReport: StoryObj<typeof ReviewStep> = {
   },
 };
 
+export const AnswerLabels: StoryObj<typeof ReviewStep> = {
+  args: {
+    values: {
+      ...everyAnswer,
+      fraudsterChannels: ["Application", "Sms"],
+      sharedInformationWithFraudster: ["BankDetails", "PartnerPassword", "PersonalInformation"],
+    },
+    onSubmit: fn(),
+    onPrevious: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Application, SMS")).toBeVisible();
+    await expect(
+      canvas.getByText("Bank account details, Password for your banking app, Personal information"),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText("Merchant, Bank or recipient, Police — I have reported the fraud"),
+    ).toBeVisible();
+  },
+};
+
 export const Submit: StoryObj<typeof ReviewStep> = {
   args: { onSubmit: fn(), onPrevious: fn() },
   parameters: { a11y: { test: "off" } },

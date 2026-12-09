@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createFakeTransaction } from "../fraudReport/fakeApi";
-import { getInformedParties, getReviewFields } from "../fraudReport/review";
+import { getInformedParties, getLabelsInOrder, getReviewFields } from "../fraudReport/review";
 import type { FraudReportFormValues } from "../fraudReport/toInput";
 
 const card = createFakeTransaction("card-1", "CardOutDebit");
@@ -90,5 +90,17 @@ describe("getInformedParties", () => {
 
   test("leaves out the police complaint of a report with no card or transfer sub-step", () => {
     expect(getInformedParties({ ...answered, transactions: [] })).toEqual([]);
+  });
+});
+
+describe("getLabelsInOrder", () => {
+  test("lists the picked items' labels in the order of the label record, not the order they were picked", () => {
+    const labels = { Application: "Application", Email: "Email", Sms: "SMS", Other: "Other" };
+
+    expect(getLabelsInOrder(labels, ["Sms", "Other", "Application"])).toEqual([
+      "Application",
+      "SMS",
+      "Other",
+    ]);
   });
 });

@@ -25,6 +25,7 @@ import {
   type FraudReportInformedParty,
   type FraudReportReviewField,
   getInformedParties,
+  getLabelsInOrder,
   getReviewFields,
 } from "../../utils/fraudReport/review";
 import { type FraudReportFormValues, toFilled } from "../../utils/fraudReport/toInput";
@@ -87,13 +88,14 @@ const getField = (
     }))
     .with("fraudsterChannels", () => ({
       label: t("fraudReport.review.fraudsterChannels"),
-      value: (values.fraudsterChannels ?? []).map(item => getChannelLabels()[item]).join(", "),
+      value: getLabelsInOrder(getChannelLabels(), values.fraudsterChannels ?? []).join(", "),
     }))
     .with("sharedInformation", () => ({
       label: t("fraudReport.review.sharedInformation"),
-      value: getSharedInformationChoice(values.sharedInformationWithFraudster)
-        .items.map(item => getSharedInformationLabels()[item])
-        .join(", "),
+      value: getLabelsInOrder(
+        getSharedInformationLabels(),
+        getSharedInformationChoice(values.sharedInformationWithFraudster).items,
+      ).join(", "),
     }))
     .with("isLostOrStolen", () => ({
       label: t("fraudReport.review.isLostOrStolen"),
