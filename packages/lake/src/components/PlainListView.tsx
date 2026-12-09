@@ -53,6 +53,7 @@ type Props<T, ExtraInfo> = {
   rowStyle?: (item: T, large: boolean) => ViewStyle | null | undefined;
   getRowLink?: (config: LinkConfig<T, ExtraInfo>) => ReactElement;
   renderEmptyList?: () => ReactNode;
+  keepHeaderWhenEmpty?: boolean;
   groupBy?: (item: T) => string;
   onActiveRowChange?: (element: HTMLElement) => void;
   activeRowId?: string;
@@ -233,6 +234,7 @@ export const PlainListView = <T, ExtraInfo>({
   getRowLink,
   activeRowId,
   renderEmptyList,
+  keepHeaderWhenEmpty = false,
   onActiveRowChange,
   groupBy,
   loading,
@@ -345,7 +347,7 @@ export const PlainListView = <T, ExtraInfo>({
             {cloneElement(listWrapper, {
               children: (
                 <>
-                  {!isEmpty && large ? (
+                  {(!isEmpty || keepHeaderWhenEmpty) && large ? (
                     <View
                       role="row"
                       style={[
@@ -448,7 +450,15 @@ export const PlainListView = <T, ExtraInfo>({
                   </View>
 
                   {isEmpty && isNotNullish(renderEmptyList) && !isLoading ? (
-                    <View style={styles.emptyListContainer}>{renderEmptyList()}</View>
+                    <View role="row" style={commonStyles.fill}>
+                      <View
+                        role="cell"
+                        aria-colspan={displayColumns.length}
+                        style={styles.emptyListContainer}
+                      >
+                        {renderEmptyList()}
+                      </View>
+                    </View>
                   ) : null}
 
                   <View
