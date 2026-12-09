@@ -211,6 +211,24 @@ export const Mobile: Story = {
   },
 };
 
+export const ToggleWithSpace: Story = {
+  args: { onConfirm: fn(), onClose: fn() },
+  render,
+  play: async ({ userEvent }) => {
+    await waitFor(() => expect(within(document.body).getByText("REWE")).toBeVisible());
+
+    const lidlCheckbox = getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026");
+    lidlCheckbox.focus();
+    await userEvent.keyboard(" ");
+    await expect(lidlCheckbox).toHaveAttribute("aria-checked", "true");
+
+    const selectAll = getRowCheckbox("Select all transactions");
+    selectAll.focus();
+    await userEvent.keyboard(" ");
+    await expect(selectAll).toHaveAttribute("aria-checked", "true");
+  },
+};
+
 export const Loading: Story = {
   args: { rows: [], selected: [], loading: true },
   render,
