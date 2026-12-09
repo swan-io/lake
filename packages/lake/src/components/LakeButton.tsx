@@ -142,6 +142,13 @@ const styles = StyleSheet.create({
   },
 });
 
+// Names each part in the DOM (data-part), so docs, tests and tools can find it.
+const PARTS = {
+  icon: { part: "icon" },
+  label: { part: "label" },
+  pill: { part: "pill" },
+};
+
 export type ButtonProps = {
   ref?: Ref<View>;
   /** Id of the menu or panel the button opens. */
@@ -277,6 +284,7 @@ export const LakeButton = memo(
 
     return (
       <Pressable
+        data-part="container"
         {...dataAttributes}
         href={href}
         hrefAttrs={hrefAttrs}
@@ -358,6 +366,7 @@ export const LakeButton = memo(
               {hasIconStart && (
                 <>
                   <Icon
+                    dataSet={PARTS.icon}
                     color={textColor}
                     name={icon}
                     size={iconSize}
@@ -370,6 +379,7 @@ export const LakeButton = memo(
 
               {typeof children === "string" || typeof children === "number" ? (
                 <LakeText
+                  dataSet={PARTS.label}
                   numberOfLines={1}
                   userSelect="none"
                   style={[
@@ -396,6 +406,7 @@ export const LakeButton = memo(
                   {isNotNullish(children) && <Space height={spaceHeight} width={spaceWidth} />}
 
                   <Icon
+                    dataSet={PARTS.icon}
                     color={textColor}
                     name={icon}
                     size={iconSize}
@@ -433,7 +444,7 @@ export const LakeButton = memo(
                 ))
                 .otherwise(() => null)}
 
-              {pill && <View style={styles.pill} />}
+              {pill && <View dataSet={PARTS.pill} style={styles.pill} />}
             </>
           );
         }}

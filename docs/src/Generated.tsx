@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as design from "../../packages/lake/src/constants/design";
 import { toHex } from "./color";
 import { Markdown } from "./Markdown";
@@ -53,17 +53,77 @@ export const Modes = ({ doc }: { doc: Doc }) => {
   );
 };
 
+type Marker = { n: number; x: number; y: number };
+
+// Places numbered markers on the parts the component names with data-part, in the order
+// of the Markdown legend. "a-b" marks the gap between parts a and b.
+const useMarkers = (parts: string[]) => {
+  const stage = useRef<HTMLDivElement>(null);
+  const [markers, setMarkers] = useState<Marker[]>([]);
+
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (element == null) {
+      return;
+    }
+    const place = () => {
+      const origin = element.getBoundingClientRect();
+      const box = (part: string) =>
+        element.querySelector(`[data-part="${part}"]`)?.getBoundingClientRect() ?? null;
+      const next = parts.flatMap((part, index): Marker[] => {
+        const [first = "", second] = part.split("-");
+        const a = box(first);
+        const b = second == null ? null : box(second);
+        if (a == null) {
+          return [];
+        }
+        const container = box("container") ?? a;
+        const n = index + 1;
+        if (b != null) {
+          return [
+            { n, x: (a.right + b.left) / 2 - origin.left, y: container.bottom + 22 - origin.top },
+          ];
+        }
+        if (first === "container") {
+          return [{ n, x: a.left + 28 - origin.left, y: a.bottom + 22 - origin.top }];
+        }
+        return [
+          {
+            n,
+            x: (a.left + a.right) / 2 - origin.left,
+            y: Math.min(a.top, container.top) - 22 - origin.top,
+          },
+        ];
+      });
+      setMarkers(next);
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    void document.fonts?.ready.then(place);
+    return () => observer.disconnect();
+  }, [parts]);
+
+  return { stage, markers };
+};
+
 export const Anatomy = ({ doc }: { doc: Doc }) => {
   const section = getSection(doc, "anatomy");
   const sizes = doc.props.find(prop => prop.name === "size")?.literals ?? [];
   const icon = doc.meta.anatomy?.icon;
+  const parts = useMemo(() => doc.meta.anatomyParts ?? [], [doc]);
+  const { stage, markers } = useMarkers(parts);
   return (
     <>
       <div className="anat-wrap" style={environmentStyle("live")}>
-        <div className="anat-stage">
+        <div className="anat-stage" ref={stage}>
           <div className="anat-big">
             {doc.meta.anatomy != null && <Real doc={doc} example={doc.meta.anatomy} />}
           </div>
+          {markers.map(marker => (
+            <span key={marker.n} className="mk" style={{ left: marker.x, top: marker.y }}>
+              {marker.n}
+            </span>
+          ))}
         </div>
         <div>{section != null && <Markdown html={section.intro} doc={doc} />}</div>
       </div>

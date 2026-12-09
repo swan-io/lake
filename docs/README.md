@@ -15,7 +15,7 @@ A component gets a page when it has a Markdown file next to its code, such as `p
 - **Read from the code**: the playground, the modes, the state matrix, the tokens and the props. They follow the component, so they can't go stale.
 - **Taken from Storybook**: a line `::example{story="ButtonStates"}` shows that story from `packages/lake/__stories__/<stories>.stories.tsx`.
 
-The front matter at the top of the Markdown sets the page title, status and group, and how the generated parts render the component (`variants`, `examples`, `states`, `anatomy`, `playground`). See `LakeButton.md`.
+The front matter at the top of the Markdown sets the page title, status and group, and how the generated parts render the component (`variants`, `examples`, `states`, `anatomy`, `playground`). `anatomyParts` lists, in the order of the Anatomy legend, the `data-part` names the component sets on its parts (`icon-label` marks the gap between two parts). See `LakeButton.md`.
 
 Prop descriptions come from the comments above each prop in the component's types (`/** … */`).
 

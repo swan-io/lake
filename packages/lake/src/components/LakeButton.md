@@ -12,6 +12,7 @@ examples:
   tertiary: { color: gray, icon: edit-regular }
 states: [disabled, loading]
 anatomy: { mode: primary, color: current, icon: add-circle-regular, pill: true, children: New member }
+anatomyParts: [container, icon, icon-label, label, pill]
 playground:
   children: Save limits
   color: current

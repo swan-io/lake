@@ -25,6 +25,7 @@ export type Meta = {
   examples?: Record<string, Example>;
   states?: string[];
   anatomy?: Example;
+  anatomyParts?: string[];
   playground?: {
     children?: string;
     color?: string;

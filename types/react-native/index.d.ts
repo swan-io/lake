@@ -204,6 +204,8 @@ declare module "react-native" {
 
   export interface ViewProps extends WebAccessibilityProps {
     role?: WebRole;
+    // Rendered as data-* attributes by react-native-web
+    dataSet?: Record<string, unknown>;
     onKeyDown?: (event: NativeSyntheticEvent<React.KeyboardEvent>) => void;
     onKeyDownCapture?: (event: NativeSyntheticEvent<React.KeyboardEvent>) => void;
     onKeyUp?: (event: NativeSyntheticEvent<React.KeyboardEvent>) => void;
