@@ -141,11 +141,14 @@ const continueTo = async (canvas: Canvas, user: User, heading: string, button = 
 const expectBusy = (canvas: Canvas, name: string) =>
   waitFor(() => expect(canvas.getByRole("button", { name })).toHaveAttribute("aria-busy", "true"));
 
-const selectRewe = async (canvas: Canvas, user: User) => {
+const selectRewe = async (canvas: Canvas, user: User, { withLidl = false } = {}) => {
   const modal = within(document.body);
 
   await user.click(canvas.getByRole("button", { name: "Select transactions" }));
   await user.click(await modal.findByRole("checkbox", { name: /^Select REWE/ }));
+  if (withLidl) {
+    await user.click(modal.getByRole("checkbox", { name: /^Select Lidl/ }));
+  }
   await user.click(modal.getByRole("button", { name: "Confirm selection" }));
   await waitFor(() =>
     expect(modal.queryByRole("button", { name: "Confirm selection" })).toBeNull(),
@@ -154,7 +157,10 @@ const selectRewe = async (canvas: Canvas, user: User) => {
 
 // Walks a transfer-only report, for the member themselves, up to the review step. With
 // `checkLoading`, the adapter must answer slowly: Continue shows its loading state while it saves.
-const walkToReview = async (canvas: Canvas, { checkLoading = false, forNicolas = false } = {}) => {
+const walkToReview = async (
+  canvas: Canvas,
+  { checkLoading = false, forNicolas = false, withLidl = false } = {},
+) => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   const modal = within(document.body);
 
@@ -177,7 +183,7 @@ const walkToReview = async (canvas: Canvas, { checkLoading = false, forNicolas =
   const transactionsHeading = await continueTo(canvas, user, "Select transactions to report");
   await waitFor(() => expect(transactionsHeading).toHaveFocus());
 
-  await selectRewe(canvas, user);
+  await selectRewe(canvas, user, { withLidl });
 
   await user.click(canvas.getByRole("button", { name: "Continue" }));
   if (checkLoading) {
@@ -520,5 +526,123 @@ export const Rejected: Story = {
   play: async ({ canvas }) => {
     const user = await walkToReview(canvas);
     await continueTo(canvas, user, "Report not submitted", "Submit report");
+  },
+};
+
+const expectReweSentBack = async (canvas: Canvas, title: string, sentence: string) => {
+  await findHeading(canvas, "Select transactions to report");
+  const alert = await canvas.findByRole("alert");
+
+  await expect(alert).toHaveTextContent(title);
+  await expect(alert).toHaveTextContent(sentence);
+  await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
+  await expect(within(alert).getByRole("listitem")).toHaveTextContent(
+    "04/11/2026 · REWE · €3,010.99",
+  );
+
+  await expect(canvas.getByRole("button", { name: /^Remove REWE/ })).toBeVisible();
+  await expect(canvas.getByRole("button", { name: /^Remove Lidl/ })).toBeVisible();
+};
+
+export const AlreadyReportedSentBack: Story = {
+  args: {
+    makeApi: () =>
+      createApi({ alreadyReported: [{ transactionId: rewe.id, disputeCaseId: null }] }),
+  },
+  render,
+  play: async ({ canvas }) => {
+    const user = await walkToReview(canvas, { withLidl: true });
+
+    await user.click(canvas.getByRole("button", { name: "Submit report" }));
+
+    await expectReweSentBack(
+      canvas,
+      "Some transactions were already reported",
+      "1 of the transactions you selected were already reported. Remove them to continue.",
+    );
+    await waitFor(() => expect(canvas.getByRole("alert")).toHaveFocus());
+  },
+};
+
+const saveReweAndLidl = async (canvas: Canvas) => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+  await user.click(canvas.getByRole("button", { name: "Start" }));
+  await findHeading(canvas, "Confirm who this report is for");
+  await continueTo(canvas, user, "Select transactions to report");
+  await selectRewe(canvas, user, { withLidl: true });
+  await user.click(canvas.getByRole("button", { name: "Continue" }));
+
+  return user;
+};
+
+const tooOld = () =>
+  createApi({
+    transactions: [
+      {
+        id: rewe.id,
+        type: "SepaCreditTransferOut",
+        accountId: ACCOUNT_ID,
+        reportingWindowEndsAt: "2026-01-01T00:00:00.000Z",
+      },
+      { id: lidl.id, type: "SepaInstantCreditTransferOut", accountId: ACCOUNT_ID },
+    ],
+  });
+
+export const TooOldSentBack: Story = {
+  args: { makeApi: tooOld },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    await saveReweAndLidl(canvas);
+
+    await expectReweSentBack(
+      canvas,
+      "Some transactions are too old to report",
+      "You can only report transactions from the last 13 months. Remove them to continue.",
+    );
+  },
+};
+
+export const NotReportableSentBack: Story = {
+  args: {
+    makeApi: () =>
+      createApi({
+        transactions: [
+          {
+            id: rewe.id,
+            type: "SepaCreditTransferOut",
+            accountId: ACCOUNT_ID,
+            notReportableReason: "TransactionStatusNotReportable",
+          },
+          { id: lidl.id, type: "SepaInstantCreditTransferOut", accountId: ACCOUNT_ID },
+        ],
+      }),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    await saveReweAndLidl(canvas);
+
+    await expectReweSentBack(
+      canvas,
+      "Some transactions can't be reported",
+      "Remove them from your report to continue.",
+    );
+  },
+};
+
+export const RemoveSentBackTransaction: Story = {
+  args: { makeApi: tooOld },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = await saveReweAndLidl(canvas);
+
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("REWE");
+    await user.click(canvas.getByRole("button", { name: /^Remove REWE/ }));
+
+    await continueTo(canvas, user, "Describe what happened");
+    await expect(canvas.queryByRole("alert")).toBeNull();
   },
 };

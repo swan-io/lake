@@ -2,7 +2,7 @@ import { Meta, StoryObj } from "@storybook/react";
 import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor";
 import { noop } from "@swan-io/lake/src/utils/function";
-import { ComponentProps, useCallback, useState } from "react";
+import { ComponentProps, useCallback, useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import { expect, fn, waitFor, within } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
@@ -183,7 +183,9 @@ export const Default: Story = {
 
     await waitFor(() => expect(modal.getByText("Select transactions")).toBeVisible());
     await expect(
-      modal.getByText(`Select up to ${MAX_TRANSACTIONS} transactions for this report.`),
+      modal.getByText(
+        `Select up to ${MAX_TRANSACTIONS} transactions. Transactions already reported, pending, or older than 13 months don't appear here.`,
+      ),
     ).toBeVisible();
     await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
       "aria-checked",
@@ -260,11 +262,18 @@ export const PagesWithoutRows: Story = {
     // The modal may still be fading in.
     await waitFor(() => expect(modal.getByText("No transactions found yet")).toBeVisible());
     await expect(modal.queryByText("REWE")).toBeNull();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     await userEvent.click(loadMore);
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await expect(modal.queryByText("No transactions found yet")).toBeNull();
+    await expect(
+      modal.getByRole("checkbox", { name: "Select all transactions" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
     await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();
     await expect(modal.queryByText("Auchan")).toBeNull();
   },
@@ -316,6 +325,135 @@ export const NoTransactions: Story = {
 
     await waitFor(() => expect(modal.getByText("No transactions to report")).toBeVisible());
     await expect(modal.queryByText("Auchan")).toBeNull();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(modal.getByText("Paid to")).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeDisabled();
+  },
+};
+
+export const LoadError: Story = {
+  args: { loadFailed: true, hasMore: true, onRetry: fn(), onEndReached: fn() },
+  render,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+    const alert = await modal.findByRole("alert");
+
+    await waitFor(() => expect(alert).toBeVisible());
+    await expect(alert).toHaveTextContent("No transactions");
+    await expect(alert).toHaveTextContent("We couldn't load your transactions. Try again.");
+    await expect(modal.queryByText("REWE")).toBeNull();
+    await expect(modal.getByText("Paid to")).toBeVisible();
+    await expect(args.onEndReached).not.toHaveBeenCalled();
+
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await userEvent.click(modal.getByRole("checkbox", { name: "Select all transactions" }));
+    await expect(modal.getByText("€3,668.74")).toBeVisible();
+
+    await userEvent.click(modal.getByRole("button", { name: "Try again" }));
+    await expect(args.onRetry).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const LoadErrorWithoutRetry: Story = {
+  args: { loadFailed: true },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async () => {
+    const modal = within(document.body);
+
+    await expect(await modal.findByRole("alert")).toHaveTextContent(
+      "We couldn't load your transactions. Try again.",
+    );
+    await expect(modal.queryByRole("button", { name: "Try again" })).toBeNull();
+  },
+};
+
+export const LoadErrorWhileRetrying: Story = {
+  args: { loadFailed: true, loading: true, onRetry: fn() },
+  render,
+  play: async () => {
+    const modal = within(document.body);
+
+    await expect(await modal.findByRole("button", { name: "Try again" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await expect(modal.getByRole("alert")).toHaveTextContent(
+      "We couldn't load your transactions. Try again.",
+    );
+  },
+};
+
+const Retried = ({ fails, onClose }: { fails: boolean; onClose?: () => void }) => {
+  const [state, setState] = useState<"failed" | "retrying" | "loaded">("failed");
+
+  useEffect(() => {
+    if (state === "retrying") {
+      const timeout = setTimeout(() => setState(fails ? "failed" : "loaded"), 500);
+      return () => clearTimeout(timeout);
+    }
+  }, [fails, state]);
+
+  return render({
+    selected: [],
+    loadFailed: state !== "loaded",
+    loading: state === "retrying",
+    onRetry: () => setState("retrying"),
+    onClose,
+  });
+};
+
+export const RetryAfterLoadError: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: () => <Retried fails={false} />,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+
+    const tryAgain = await modal.findByRole("button", { name: "Try again" });
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    tryAgain.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await expect(modal.queryByRole("alert")).toBeNull();
+    await waitFor(() => expect(modal.getByRole("table")).toHaveFocus());
+    await expect(modal.getByRole("table")).toHaveTextContent("REWE");
+  },
+};
+
+export const RetryFailsAgain: Story = {
+  args: { onClose: fn() },
+  parameters: { a11y: { test: "off" } },
+  render: ({ onClose }) => <Retried fails={true} onClose={onClose} />,
+  play: async ({ args, userEvent }) => {
+    const modal = within(document.body);
+
+    const tryAgain = await modal.findByRole("button", { name: "Try again" });
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    tryAgain.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(modal.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true"),
+    );
+    await waitFor(() => expect(modal.getByRole("table")).toHaveFocus());
+    await expect(modal.getByRole("alert")).not.toHaveFocus();
+
+    await waitFor(() =>
+      expect(modal.getByRole("button", { name: "Try again" })).toHaveAttribute(
+        "aria-busy",
+        "false",
+      ),
+    );
+
+    await waitFor(() => expect(modal.getByRole("alert")).toHaveFocus());
+    await userEvent.keyboard("{Escape}");
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -443,10 +581,15 @@ export const SelectAll: Story = {
 
     await expect(selectAll).toHaveAttribute("aria-checked", "false");
     await waitFor(() => expect(modal.getByText("€0.00")).toBeVisible());
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeDisabled();
 
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
 
-    await expect(args.onConfirm).toHaveBeenLastCalledWith([]);
+    await expect(args.onConfirm).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026"));
+
+    await expect(modal.getByRole("button", { name: "Confirm selection" })).toBeEnabled();
   },
 };
 
@@ -621,7 +764,7 @@ export const SelectAllOverLimit: Story = {
     const modal = within(document.body);
     const confirm = await modal.findByRole("button", { name: "Confirm selection" });
 
-    await expect(confirm).toBeEnabled();
+    await expect(confirm).toBeDisabled();
 
     await userEvent.click(await modal.findByRole("checkbox", { name: "Select all transactions" }));
 
@@ -934,10 +1077,12 @@ export const SearchWithoutMatch: Story = {
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await userEvent.type(modal.getByRole("searchbox", { name: "Search" }), "nothing");
 
-    await waitFor(() =>
-      expect(modal.getByText("No transactions match these filters")).toBeVisible(),
-    );
+    await waitFor(() => expect(modal.getByText("No transactions match your search")).toBeVisible());
     await expect(modal.getByRole("searchbox", { name: "Search" })).toBeVisible();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   },
 };
 

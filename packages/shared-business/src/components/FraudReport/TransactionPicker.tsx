@@ -77,11 +77,14 @@ type Props = FraudReportTransactionPickerProps & {
   // search after a pause in typing), and with none when the picker closes with some set: each
   // opening starts without filters. The app loads the matching rows and passes them as `rows`.
   onFiltersChange?: (filters: FraudReportPickerFilters) => void;
+  loadFailed?: boolean;
+  onRetry?: () => void;
 };
 
 type ExtraInfo = {
   selection: FraudReportTransaction[];
   selectAllValue: boolean | "mixed";
+  selectAllDisabled: boolean;
   onToggle: (transaction: FraudReportTransaction) => void;
   onToggleAll: () => void;
 };
@@ -89,10 +92,12 @@ type ExtraInfo = {
 const CheckboxCell = ({
   value,
   label,
+  disabled = false,
   onPress,
 }: {
   value: boolean | "mixed";
   label: string;
+  disabled?: boolean;
   onPress: () => void;
 }) => (
   <Cell>
@@ -100,10 +105,11 @@ const CheckboxCell = ({
       role="checkbox"
       aria-checked={value}
       aria-label={label}
+      disabled={disabled}
       style={styles.checkbox}
       onPress={onPress}
     >
-      <LakeCheckbox value={value} />
+      <LakeCheckbox value={value} disabled={disabled} />
     </Pressable>
   </Cell>
 );
@@ -112,8 +118,13 @@ const checkboxColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
   id: "checkbox",
   width: 40,
   title: t("fraudReport.picker.selectAll"),
-  renderTitle: ({ title, extraInfo: { selectAllValue, onToggleAll } }) => (
-    <CheckboxCell value={selectAllValue} label={title} onPress={onToggleAll} />
+  renderTitle: ({ title, extraInfo: { selectAllValue, selectAllDisabled, onToggleAll } }) => (
+    <CheckboxCell
+      value={selectAllValue}
+      label={title}
+      disabled={selectAllDisabled}
+      onPress={onToggleAll}
+    />
   ),
   renderCell: ({ item, extraInfo: { selection, onToggle } }) => (
     <CheckboxCell
@@ -209,7 +220,13 @@ const smallColumns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
 
 type ContentProps = Pick<
   Props,
-  "rows" | "victimAccountMembershipId" | "loading" | "hasMore" | "onEndReached"
+  | "rows"
+  | "victimAccountMembershipId"
+  | "loading"
+  | "hasMore"
+  | "onEndReached"
+  | "loadFailed"
+  | "onRetry"
 > & {
   large: boolean;
   filters: FraudReportPickerFilters;
@@ -225,10 +242,12 @@ const TransactionPickerContent = ({
   selection,
   loading = false,
   hasMore = false,
+  loadFailed = false,
   large,
   filters,
   onFiltersPatch,
   onEndReached,
+  onRetry,
   onSelectionChange,
   onConfirm,
 }: ContentProps) => {
@@ -236,6 +255,34 @@ const TransactionPickerContent = ({
     () => getPickerTransactions(rows, victimAccountMembershipId),
     [rows, victimAccountMembershipId],
   );
+  const shown = loadFailed ? [] : listed;
+  const errorRef = useRef<View>(null);
+  const listRef = useRef<View>(null);
+  const previousLoad = useRef({ loading, loadFailed });
+
+  useEffect(() => {
+    const previous = previousLoad.current;
+    previousLoad.current = { loading, loadFailed };
+
+    if (
+      !(previous.loadFailed || loadFailed) ||
+      (previous.loading === loading && previous.loadFailed === loadFailed)
+    ) {
+      return;
+    }
+
+    const list = listRef.current as unknown as HTMLElement | null;
+    const table = list?.querySelector<HTMLElement>('[role="table"]');
+    const active = document.activeElement;
+    const focusFellToPage = active == null || active === document.body;
+
+    if (!focusFellToPage && (active !== table || loading)) {
+      return;
+    }
+
+    const target = loadFailed && !loading ? errorRef.current : table;
+    (target as unknown as HTMLElement | null | undefined)?.focus();
+  }, [loading, loadFailed]);
 
   const [pages, setPages] = useState<PickerPages>({
     rowCount: rows.length,
@@ -252,7 +299,7 @@ const TransactionPickerContent = ({
   const [requested, setRequested] = useState(false);
   // The end of a load tells that another list arrived, even with as many rows as the one before.
   const [wasLoading, setWasLoading] = useState(loading);
-  const loaded = wasLoading && !loading;
+  const loaded = wasLoading && !loading && !loadFailed;
   const counted = countPagesWithoutRows(base, rows.length, listed.length, loaded);
   const currentPages = counted !== base && requested ? { ...counted, withoutRows: 0 } : counted;
 
@@ -275,12 +322,18 @@ const TransactionPickerContent = ({
 
   const rowHeight = large ? 56 : 72;
   // A loaded page can hold no row for this victim: more pages may, so it isn't empty yet.
-  const waiting = loading || requesting || (hasMore && listed.length === 0 && !paused);
+  const waiting =
+    !loadFailed && (loading || requesting || (hasMore && listed.length === 0 && !paused));
 
-  // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT.
+  // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT. Without
+  // rows it keeps its loading rows' height, so the empty state doesn't resize the modal; the load
+  // error takes one row more.
   const listHeight =
-    (large && listed.length > 0 ? HEADER_HEIGHT : 0) +
-    (listed.length + (waiting ? LOADING_ROWS : 0)) * rowHeight;
+    (large ? HEADER_HEIGHT : 0) +
+    (shown.length === 0
+      ? LOADING_ROWS + (loadFailed ? 1 : 0)
+      : shown.length + (waiting ? LOADING_ROWS : 0)) *
+      rowHeight;
 
   // The list asks for the next page when its end comes into view, once per callback. A new
   // callback after each page makes it ask again while the end is still in view, which happens
@@ -322,44 +375,72 @@ const TransactionPickerContent = ({
         </>
       )}
 
-      {listed.length === 0 && !waiting ? (
-        <EmptyView
-          icon="lake-inbox-empty"
-          borderedIcon={true}
-          title={t(
-            paused
-              ? "fraudReport.picker.noneYetTitle"
-              : hasPickerFilters(filters)
-                ? "fraudReport.picker.noMatchTitle"
-                : "fraudReport.picker.emptyTitle",
-          )}
-        />
-      ) : (
-        <View style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
-          <PlainListView
-            data={listed}
-            keyExtractor={({ id }) => id}
-            extraInfo={{
-              selection,
-              selectAllValue: getSelectAllValue(selection, listed),
-              onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
-              onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, listed)),
-            }}
-            columns={columns}
-            smallColumns={smallColumns}
-            // The picker already measured its width: the list follows it.
-            breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
-            headerHeight={HEADER_HEIGHT}
-            rowHeight={rowHeight}
-            // PlainListView counts one group header in its scroll height, even without groups.
-            groupHeaderHeight={0}
-            loading={{ isLoading: waiting, count: LOADING_ROWS }}
-            onEndReached={hasMore && !loading && !paused ? askForMore : undefined}
-          />
-        </View>
-      )}
+      <View ref={listRef} style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
+        <PlainListView
+          data={shown}
+          keyExtractor={({ id }) => id}
+          extraInfo={{
+            selection,
+            selectAllValue: getSelectAllValue(selection, shown),
+            selectAllDisabled: shown.length === 0,
+            onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
+            onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, shown)),
+          }}
+          columns={columns}
+          smallColumns={smallColumns}
+          // The picker already measured its width: the list follows it.
+          breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
+          headerHeight={HEADER_HEIGHT}
+          rowHeight={rowHeight}
+          // PlainListView counts one group header in its scroll height, even without groups.
+          groupHeaderHeight={0}
+          loading={{ isLoading: waiting, count: LOADING_ROWS }}
+          keepHeaderWhenEmpty={true}
+          renderEmptyList={() =>
+            loadFailed ? (
+              <View ref={errorRef} role="alert" tabIndex={-1}>
+                <EmptyView
+                  icon="lake-inbox-empty"
+                  borderedIcon={true}
+                  title={t("fraudReport.picker.loadErrorTitle")}
+                  subtitle={t("fraudReport.picker.loadError")}
+                >
+                  {onRetry == null ? null : (
+                    <>
+                      <Space height={16} />
 
-      {paused && !requesting ? (
+                      <LakeButton
+                        mode="secondary"
+                        size="small"
+                        loading={loading}
+                        ariaLabel={loading ? t("fraudReport.picker.tryAgain") : undefined}
+                        onPress={onRetry}
+                      >
+                        {t("fraudReport.picker.tryAgain")}
+                      </LakeButton>
+                    </>
+                  )}
+                </EmptyView>
+              </View>
+            ) : (
+              <EmptyView
+                icon="lake-inbox-empty"
+                borderedIcon={true}
+                title={t(
+                  paused
+                    ? "fraudReport.picker.noneYetTitle"
+                    : hasPickerFilters(filters)
+                      ? "fraudReport.picker.noMatchTitle"
+                      : "fraudReport.picker.emptyTitle",
+                )}
+              />
+            )
+          }
+          onEndReached={hasMore && !loading && !paused && !loadFailed ? askForMore : undefined}
+        />
+      </View>
+
+      {paused && !requesting && !loadFailed ? (
         <>
           <Space height={16} />
 
@@ -380,7 +461,7 @@ const TransactionPickerContent = ({
           color="current"
           size={large ? "small" : "large"}
           style={large ? undefined : styles.confirm}
-          disabled={overLimit > 0}
+          disabled={overLimit > 0 || selection.length === 0}
           onPress={onConfirm}
         >
           {t("fraudReport.picker.confirm")}
