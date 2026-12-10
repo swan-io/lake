@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{s as t}from"./iframe-D42jzyeD.js";var n,r;function i(){return(i=e((()=>{n=t(),r=e=>{let[t,r]=(0,n.useState)(e);return[t,(0,n.useMemo)(()=>({on:()=>r(!0),off:()=>r(!1),toggle:()=>r(e=>!e)}),[])]}})))()}export{r as n,i as t};
+//# sourceMappingURL=useBoolean-C3yFxGPN.js.map
