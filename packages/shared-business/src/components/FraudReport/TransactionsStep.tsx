@@ -22,8 +22,8 @@ import {
   formatTransactionDate,
   getTransactionColumns,
   getTransactionSmallColumns,
+  TransactionList,
   TransactionsTotals,
-  transactionListStyles,
 } from "./TransactionRows";
 
 export type FraudReportTransactionPickerProps = {
@@ -153,7 +153,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
             subtitle={small ? undefined : t("fraudReport.transactions.emptySubtitle")}
           />
         ) : (
-          <View style={small ? transactionListStyles.listSmall : transactionListStyles.list}>
+          <TransactionList>
             <PlainListView
               data={transactions}
               keyExtractor={({ id }) => id}
@@ -177,7 +177,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
               groupHeaderHeight={48}
               headerBackgroundColor={backgroundColor.accented}
             />
-          </View>
+          </TransactionList>
         )}
 
         {small ? (
