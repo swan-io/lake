@@ -1,0 +1,43 @@
+/* What the docs site adds to the page styles of doc.css. */
+
+/* Sections alternate between the page colour and white, like the original pages. */
+.sections > section:nth-child(even) {
+  background: var(--color-background-default-accented);
+  border-block: 1px solid var(--color-gray-100);
+}
+.sections > section:nth-child(even) code {
+  background: var(--color-gray-50);
+}
+
+/* Demos: a row that keeps each component at its own width. */
+.still,
+.still-row {
+  display: flex;
+  align-items: center;
+}
+
+/* Headings placed like the original pages. */
+.cols > div > ul + h3,
+.cols > div > p + h3 {
+  margin-top: var(--spacing-40);
+}
+.tl + h3 {
+  margin: var(--spacing-48) 0 var(--spacing-16);
+}
+.anat-wrap + .sizes + .cols,
+.scroll + .cols {
+  margin-top: var(--spacing-48);
+}
+#props .scroll + .cols {
+  margin-top: var(--spacing-40);
+}
+pre + .scroll {
+  margin-top: var(--spacing-24);
+}
+
+/* The browser's focus outline, drawn on the "Focus" column of a state matrix. */
+.show-focus [data-part="container"] {
+  outline: 2px solid #101010;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px #fff;
+}

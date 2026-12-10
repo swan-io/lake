@@ -1,0 +1,413 @@
+---
+title: Button
+slug: button
+status: Stable
+kind: Component · All apps
+description: Starts an action or moves the user forward, from “Save” to “Suspend card”, in every Swan app.
+---
+
+import { View } from "react-native";
+import { LakeButton } from "./LakeButton";
+
+export const note = <>Documents <code>LakeButton</code> as it works today. 5 known issues, listed in <a href="#issues" onClick={event => { event.preventDefault(); document.getElementById("issues")?.scrollIntoView(); }}>Known issues</a>.</>;
+
+<Section id="overview" nav="Overview">
+
+## Use it to start an action or to move forward
+
+<Cols>
+<div>
+
+A button does one thing: it runs an action (`onPress`) or goes somewhere (`href`). It comes in three modes, from loud to quiet, in two sizes, with an optional icon.
+
+Colour says what kind of action it is: the environment colour for the main action, gray for everything around it, red for what’s hard to undo. `current` is the live or sandbox colour in the Dashboard, and the partner’s brand colour in Web banking.
+
+### Use something else when
+
+- **The link sits in a sentence:** `Link`.
+- **It copies or downloads:** `LakeCopyButton`, `LakeDownloadButton`.
+- **It turns something on or off:** `Switch` or `Toggle`.
+- **It switches between views:** `SegmentedControl` or `TabView`.
+
+</div>
+
+<Moments label="Typical moments">
+  <Moment title="Submit a form" text="Save, Continue, Confirm: one primary per view.">
+    <LakeButton size="small" color="current">Save</LakeButton>
+  </Moment>
+  <Moment title="Step back or cancel" text="Cancel and Back sit before the primary.">
+    <LakeButton size="small" mode="secondary" color="gray">Cancel</LakeButton>
+  </Moment>
+  <Moment title="Confirm something risky" text="Suspend, delete, cancel a contract.">
+    <LakeButton size="small" color="negative">Suspend</LakeButton>
+  </Moment>
+  <Moment title="Act on a row or a list" text="Edit, reset filters, export: often icon only.">
+    <LakeButton size="small" mode="tertiary" color="gray" icon="edit-regular" ariaLabel="Edit" />
+  </Moment>
+  <Moment title="Go somewhere" text="Contact support, open the docs: href makes it a link.">
+    <LakeButton size="small" mode="secondary" color="gray">Contact support</LakeButton>
+  </Moment>
+</Moments>
+</Cols>
+
+<Small top={32}>Source: [`components/LakeButton.tsx`](https://github.com/swan-io/lake/blob/main/packages/lake/src/components/LakeButton.tsx) in swan-io/lake. Same component in the Dashboard, Identity, Web banking, Onboarding and Payment.</Small>
+
+</Section>
+
+<Section id="proto" nav="Playground" label="Button playground">
+
+## Playground
+
+The real button from `LakeButton.tsx`. Click it to see loading. Contrast is measured on the button as the browser draws it.
+
+<Playground
+  title="Card limits"
+  text="New spending limits apply right away to every payment."
+  initial={{ mode: "primary", color: "current", size: "large", icon: "none", state: "rest" }}
+  controls={[
+    { key: "mode", label: "Mode", options: [["primary", "Primary"], ["secondary", "Secondary"], ["tertiary", "Tertiary"]] },
+    { key: "color", label: "Colour", options: [["current", "current"], ["gray", "gray"], ["negative", "negative"], ["partner", "partner"], ["warning", "warning"]] },
+    { key: "size", label: "Size", options: [["large", "Large"], ["small", "Small"]] },
+    { key: "icon", label: "Icon", options: [["none", "None"], ["start", "Start"], ["end", "End"], ["only", "Only"]] },
+    { key: "state", label: "State", options: [["rest", "Rest"], ["disabled", "Disabled"], ["loading", "Loading"], ["countdown", "Countdown"]] },
+  ]}
+  after={state => state.state === "loading" ? [1400, { state: "rest" }] : state.state === "countdown" ? [5000, { state: "rest" }] : null}
+  render={(state, tools) => (
+    <LakeButton
+      mode={state.mode}
+      color={state.color}
+      size={state.size}
+      icon={state.icon === "none" ? undefined : state.icon === "end" ? "arrow-right-filled" : "lock-closed-regular"}
+      iconPosition={state.icon === "end" ? "end" : "start"}
+      ariaLabel="Save limits"
+      disabled={state.state === "disabled"}
+      loading={state.state === "loading"}
+      disabledUntil={state.state === "countdown" ? new Date(tools.since + 5000).toISOString() : undefined}
+      onPress={() => {
+        tools.toast("onPress fired");
+        tools.set({ state: "loading" });
+      }}
+    >
+      {state.icon === "only" ? undefined : "Save limits"}
+    </LakeButton>
+  )}
+  code={state => `<LakeButton mode="${state.mode}" color="${state.color}"${state.size === "small" ? ' size="small"' : ""}${state.icon === "none" ? "" : state.icon === "end" ? ' icon="arrow-right-filled" iconPosition="end"' : ' icon="lock-closed-regular"'}${state.icon === "only" ? ' ariaLabel="Save limits"' : ""}${state.state === "disabled" ? " disabled={true}" : state.state === "loading" ? " loading={true}" : state.state === "countdown" ? " disabledUntil={date}" : ""}${state.icon === "only" ? " />" : ">"}`}
+/>
+
+</Section>
+
+<Section id="modes" nav="Modes">
+
+## Three modes, one job each
+
+Mode sets how loud the button is. Colour should only say what kind of action it is, never decorate.
+
+<Tiles>
+  <Tile title="Primary" text="The one action that moves forward: Save, Continue, Confirm." note="Default colour in use: current">
+    <LakeButton color="current">Continue</LakeButton>
+  </Tile>
+  <Tile title="Secondary" text="Alternatives next to a primary: Cancel, Back, Request update." note="Default colour in use: gray">
+    <LakeButton mode="secondary" color="gray">Cancel</LakeButton>
+  </Tile>
+  <Tile title="Tertiary" text="Low-stakes or repeated actions: toolbars, rows, icon only." note="Default colour in use: gray">
+    <LakeButton mode="tertiary" color="gray" icon="edit-regular">Edit</LakeButton>
+  </Tile>
+</Tiles>
+
+</Section>
+
+<Section id="anatomy" nav="Anatomy">
+
+## Anatomy
+
+Every part uses an existing Lake primitive. Sizes are fixed in `LakeButton.tsx`, not in tokens.
+
+<Anatomy example={<LakeButton color="current" icon="add-circle-regular" pill={true}>New member</LakeButton>}>
+  <Part part="container" title="Container">48 px high (40 small), min 90 px wide, radius 6. Padding 20 px, or 26 / 24 px with a start icon.</Part>
+  <Part part="icon" title="Icon">20 px (18 small), same colour as the label. Optional, start or end.</Part>
+  <Part part="gap" title="Gap">12 px between icon and label (8 small).</Part>
+  <Part part="label" title="Label">semibold 16 (smallSemibold 14), one line, truncates.</Part>
+  <Part part="pill" title="Notification dot">10 px, negative-500, 2 px ring in the page colour, 3 px outside the corner.</Part>
+</Anatomy>
+
+<Sizes>
+  <Size title="Large" text="48 px · semibold 16"><LakeButton color="current">Continue</LakeButton></Size>
+  <Size title="Small" text="40 px · smallSemibold 14"><LakeButton color="current" size="small">Continue</LakeButton></Size>
+  <Size title="Icon only, large" text="48 × 48 px · icon 20"><LakeButton color="current" icon="add-circle-regular" ariaLabel="Add" /></Size>
+  <Size title="Icon only, small" text="40 × 40 px · icon 18"><LakeButton color="current" size="small" icon="add-circle-regular" ariaLabel="Add" /></Size>
+</Sizes>
+
+<Cols>
+<div>
+
+### Motion
+
+Background and text colour change in 150 ms on hover. Press is instant: primary darkens with a `gray-900` layer at 15 %, secondary and tertiary step one shade darker. No motion on focus. Lake turns every transition off when the system asks for reduced motion.
+
+</div>
+<div>
+
+### Details that matter
+
+The label stays on one line and truncates. While loading, the content is hidden but keeps its place, so the button never changes width. Icon and spinner share one size (20 or 18 px). The notification dot has a 2 px ring in the page colour so it stays readable on any button.
+
+</div>
+</Cols>
+
+</Section>
+
+<Section id="states" nav="States">
+
+## States
+
+Rendered by the real component, in the live environment.
+
+<StateMatrix
+  of={LakeButton}
+  base={{ size: "small", children: "Save" }}
+  rows={[
+    { label: "Primary", props: { mode: "primary", color: "current" } },
+    { label: "Secondary", props: { mode: "secondary", color: "gray" } },
+    { label: "Tertiary", props: { mode: "tertiary", color: "gray" } },
+    { label: "Destructive", props: { mode: "primary", color: "negative" } },
+  ]}
+  columns={[
+    { label: "Rest" },
+    { label: "Hover", props: { testOnly_hovered: true } },
+    { label: "Pressed", props: { testOnly_pressed: true } },
+    { label: "Focus (browser)", focus: true },
+    { label: "Disabled", props: { disabled: true } },
+    { label: "Loading", props: { loading: true } },
+  ]}
+/>
+
+<Gallery>
+  <Shot title="Countdown" text="disabledUntil: disabled with a progress fill and seconds left, for actions that must wait.">
+    <Countdown seconds={5}>{until => <LakeButton color="partner" disabledUntil={until}>I understand</LakeButton>}</Countdown>
+  </Shot>
+  <Shot title="Notification dot" text="pill: something needs attention, as on search filters.">
+    <LakeButton mode="secondary" color="gray" icon="alert-regular" ariaLabel="Notifications" pill={true} />
+  </Shot>
+  <Shot title="Long label" text="One line, truncated. Keep labels short instead of counting on this.">
+    <View style={{ width: 200 }}><LakeButton color="current">Request an update from the account holder</LakeButton></View>
+  </Shot>
+  <Shot title="Full width" text="grow: fills its row, mostly in mobile footers." fill={true}>
+    <LakeButton color="current" grow={true}>Continue</LakeButton>
+  </Shot>
+  <Shot title="Confirmation pair" text="Secondary gray first, primary last, 16 px apart." fill={true}>
+    <div className="pair"><LakeButton mode="secondary" color="gray" size="small">Cancel</LakeButton><LakeButton color="negative" size="small">Suspend</LakeButton></div>
+  </Shot>
+  <Shot title="Sandbox" text="Same button in sandbox, with sandbox-500. Known issue: 3.6:1 contrast.">
+    <Environment name="sandbox"><LakeButton color="current">Save</LakeButton></Environment>
+  </Shot>
+</Gallery>
+
+</Section>
+
+<Section id="behaviour" nav="Behaviour">
+
+## Behaviour, step by step
+
+A button only ever does one thing: run `onPress`, or follow `href`.
+
+<Steps>
+  <Step title="Rest" when="Default" meta="role button, or link with href">Shows its mode and colour. Disabled buttons sit at 50 % opacity with a not-allowed cursor.</Step>
+  <Step title="Hover" when="Pointer over it" meta="no announcement">Background and text step one shade darker in 150 ms. Nothing changes on touch screens.</Step>
+  <Step title="Press" when="Mouse down, Enter or Space" meta="onPress on release">Primary gets a 15 % dark layer, secondary and tertiary a darker fill. Instant, no transition.</Step>
+  <Step title="Loading" when="loading={true}, set by the app" meta="aria-busy · aria-disabled">Content hides but keeps its width, a spinner takes the icon size. The button stops reacting and, today, leaves the tab order.</Step>
+  <Step title="Back to rest, or countdown" when="The request ends" meta="focus is not restored today">The app sets loading back to false. With disabledUntil, the button waits with a fill and a seconds count, then wakes up.</Step>
+</Steps>
+
+### Keys
+
+<Keys>
+  <Key name="Tab">Moves focus to the button. Disabled and loading buttons are skipped (tabindex −1).</Key>
+  <Key name="↵ Enter">Activates a button or follows a link.</Key>
+  <Key name="Space">Activates a button. On a link, it scrolls the page, as browsers do.</Key>
+</Keys>
+
+</Section>
+
+<Section id="rules" nav="Rules" cols={true}>
+<div>
+
+## Usage rules
+
+- **One primary per view.** It’s the action that moves forward. Everything else is secondary or tertiary.
+- **Primary takes the environment colour.** `current` is live or sandbox in the Dashboard, the partner’s brand colour in Web banking. Never pick `live` or `swan` by hand.
+- **Red only for what can’t be undone easily.** Delete, suspend, cancel a contract. Primary `negative` for the final confirmation, secondary `negative` to open it.
+- **Cancel and Back are secondary gray**, placed before the primary.
+- **Tertiary for repeated or low-stakes actions**: toolbars, rows, icon-only buttons.
+- **Small in dense places only**: tables, toolbars, filters, side panels. Large everywhere else.
+- **Full width (`grow`) in narrow footers**, as in mobile banking forms.
+- **Groups use `LakeButtonGroup`**: 16 px between buttons.
+
+</div>
+<div>
+
+## Accessibility
+
+- **Icon-only buttons have a label.** The types require `ariaLabel` when there’s no text.
+- **Links are links.** With `href`, the role becomes `link`, so middle-click and “open in new tab” work.
+- **Loading is exposed** with `aria-busy`, and the button stops reacting.
+- **Disabled** sets `aria-disabled` and removes the button from the tab order.
+- **Focus** uses the browser’s default outline: Lake adds no style of its own.
+- **Targets are 40 px or more** in both sizes.
+- **Text contrast** passes AA except in sandbox and with warning.
+
+</div>
+</Section>
+
+<Section id="content" nav="Content" cols={true}>
+<div>
+
+## Content
+
+- **A verb, and the object when it helps**: “Suspend card”, not “OK” or “Yes”.
+- **Sentence case, no full stop**, 1 to 3 words.
+- **The confirm button repeats the dialog’s verb**: “Suspend card?” is answered by “Suspend”.
+- **One word per idea** within a flow: “Back” or “Previous”, not both.
+- **Shared labels live in `common.*`** in each app’s `locales/en.json`, so they’re translated once.
+
+</div>
+<div>
+
+| Label key | Where it shows |
+| --- | --- |
+| `common.cancel` | Dialogs, panels, forms |
+| `common.confirm` | Confirmation dialogs |
+| `common.new` | List headers |
+| `common.continue` | Onboarding and Identity steps |
+| `common.save` | Settings, edit panels |
+| `common.back` | Multi-step forms |
+| `common.next` | Multi-step forms |
+| `common.retry` | Error states |
+
+<Small top={12}>Shared keys most often used as button labels. Find them in each app’s `locales/en.json`.</Small>
+
+</div>
+</Section>
+
+<Section id="tokens" nav="Tokens" cols={true}>
+<div>
+
+## Tokens
+
+Primitives only, read through `colors[color]` in `constants/design.ts`: each colour gives `primary`, `secondary`, `contrast` and the 50 to 700 steps. Radius 6, text `semibold` and `smallSemibold`.
+
+</div>
+<div>
+
+| Element | Token |
+| --- | --- |
+| Primary background | <Swatch color="var(--color-live-500)" />`color.primary`, `color.secondary` on hover |
+| Primary text | <Swatch color="#fff" />`color.contrast` (white) |
+| Primary pressed | <Swatch color="rgba(22,20,26,.15)" />`gray.900` at 15 % |
+| Secondary border | <Swatch color="var(--color-gray-300)" />`color.300`, `color.600` on hover |
+| Secondary, tertiary text | <Swatch color="var(--color-gray-600)" />`color.600`, `color.700` on hover |
+| Hover and pressed fills | <Swatch color="var(--color-gray-50)" />`color.50` / `100` (secondary), `100` / `200` (tertiary) |
+| Disabled | `commonStyles.disabled`: opacity 0.5 |
+| Notification dot | <Swatch color="var(--color-negative-500)" />`negative.500`, ring `backgroundColor.default` |
+| Warning, primary | <Swatch color="var(--color-warning-500)" />`warning.500`, `600` on hover: an exception in the code |
+
+</div>
+</Section>
+
+<Section id="props" nav="Props">
+
+## Props
+
+From `ButtonProps` in `LakeButton.tsx`. Either `children` or `ariaLabel` is required.
+
+| Prop | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `mode` | primary · secondary · tertiary | `primary` | How loud the button is. |
+| `color` | any Lake colour | `gray` | What kind of action. In practice current, gray, negative or partner. |
+| `size` | large · small | `large` | 48 or 40 px high. |
+| `children` | text or nodes | | The label. Text is set on one line. |
+| `ariaLabel` | string | | Required for icon-only buttons. |
+| `icon` | Lake icon name | | Icon before or after the label. |
+| `iconPosition` | start · end | `start` | Where the icon sits. |
+| `iconSize` | number | `20 · 18` | Overrides the icon size. |
+| `onPress` | function | | Runs on release. |
+| `href` | string | | Turns it into a link, role link. |
+| `hrefAttrs` | target, rel, download | | Link attributes. |
+| `loading` | boolean | `false` | Spinner, aria-busy, stops reacting. |
+| `disabled` | boolean | `false` | 50 % opacity, out of the tab order. |
+| `disabledUntil` | ISO date | | Disabled with a countdown until that time. |
+| `grow` | boolean | `false` | Fills the width of its row. |
+| `direction` | row · column | `row` | Column stacks the icon above the label. |
+| `pill` | boolean | `false` | Red notification dot on the corner. |
+| `forceBackground` | boolean | `false` | Secondary keeps a white fill, also when disabled. |
+| `ariaControls · ariaExpanded` | string · boolean | | For buttons that open a menu or a panel. |
+| `style` | style or function | | Escape hatch. Prefer the props above. |
+
+<Cols>
+<div>
+
+### Example
+
+```tsx
+<LakeButtonGroup justifyContent="flex-end">
+  <LakeButton mode="secondary" onPress={onCancel}>
+    {t("common.cancel")}
+  </LakeButton>
+  <LakeButton color="negative" loading={isSuspending} onPress={onSuspend}>
+    {t("card.suspend")}
+  </LakeButton>
+</LakeButtonGroup>
+```
+
+</div>
+<div>
+
+### `LakeButtonGroup`
+
+Lays buttons in a row, 16 px apart, with 16 px above. `justifyContent` (default `flex-start`) and `paddingBottom` (default 16, or 0).
+
+</div>
+</Cols>
+
+</Section>
+
+<Section id="tracking" nav="Tracking" cols={true}>
+<div>
+
+## Tracking
+
+Button sends nothing on its own. It carries a stable action ID given by the screen, so the app can count the task that starts, not the button.
+
+- **Hooks.** `onPress`, and any `data-*` attribute, which `Pressable` passes to the DOM element.
+- **Name the task.** Put `data-faro-id` on buttons that start a key task, as a kebab-case verb and object. Apps read it today for click traces.
+- **Only key tasks.** Confirm, save, create, delete. Not Cancel, Close or Back.
+- **Never send** an ID built from data (`delete-webhook-${id}`), the translated label, or a label that holds a name.
+
+</div>
+<div>
+
+```tsx
+<LakeButton
+  mode="primary"
+  onPress={onInvite}
+  data-faro-id="invite-member"
+>
+  {t("members.invite")}
+</LakeButton>
+```
+
+</div>
+</Section>
+
+<Section id="issues" nav="Known issues">
+
+## Known issues
+
+What doesn’t work as it should today.
+
+1. **Contrast in sandbox and with warning.** White on sandbox-500 is 3.6:1, on warning-500 2.2:1; warning text on white 3.4:1.
+2. **No focus style of its own.** `--focus-ring-color` exists in `main.css` but nothing reads it.
+3. **Focus is lost after a submit.** Loading and disabled buttons leave the tab order.
+4. **Any of the 13 colours can be picked.** No guard keeps colours to their intent, so the same action can look different.
+5. **Three Figma libraries have a button**, none linked to this code.
+
+</Section>

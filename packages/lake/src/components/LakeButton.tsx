@@ -142,27 +142,63 @@ const styles = StyleSheet.create({
   },
 });
 
+// Names each part in the DOM (data-part), so docs, tests and tools can find it.
+const PARTS = {
+  icon: { part: "icon" },
+  label: { part: "label" },
+  pill: { part: "pill" },
+};
+
 export type ButtonProps = {
   ref?: Ref<View>;
+  /** Id of the menu or panel the button opens. */
   ariaControls?: string;
+  /** Whether the menu or panel the button opens is open. */
   ariaExpanded?: boolean;
+  /** What kind of action it is. In practice `current`, `gray`, `negative` or `partner`. */
   color?: ColorVariants;
+  /** 50 % opacity, out of the tab order. */
   disabled?: boolean;
+  /** `column` stacks the icon above the label. */
   direction?: "column" | "row";
+  /** Shows a spinner, sets `aria-busy` and stops reacting. */
   loading?: boolean;
+  /** Fills the width of its row. */
   grow?: boolean;
+  /** Icon before or after the label. */
   icon?: IconName;
+  /** Where the icon sits. */
   iconPosition?: "start" | "end";
+  /** How loud the button is. */
   mode?: "primary" | "secondary" | "tertiary";
+  /** Runs on release. */
   onPress?: (event: GestureResponderEvent) => void;
+  /** 48 or 40 px high. */
   size?: "large" | "small";
+  /** Overrides the icon size. */
   iconSize?: number;
+  /** Escape hatch. Prefer the props above. */
   style?: StyleProp<ViewStyle> | ((props: PressableStateCallbackType) => StyleProp<ViewStyle>);
+  /** Secondary keeps a white fill, also when disabled. */
   forceBackground?: boolean;
+  /** Turns the button into a link, with the `link` role. */
   href?: string;
+  /** Link attributes: target, rel, download. */
   hrefAttrs?: HrefAttrs;
+  /** Red notification dot on the corner. */
   pill?: boolean;
+  /** ISO date. Disabled with a countdown until that time. */
   disabledUntil?: string;
+  /**
+   * Shows the hover look without a pointer, for docs and visual tests.
+   * @internal Not for product code.
+   */
+  testOnly_hovered?: boolean;
+  /**
+   * Shows the pressed look without a press, for docs and visual tests.
+   * @internal Not for product code.
+   */
+  testOnly_pressed?: boolean;
   [key: `data-${string}`]: string | undefined;
 } & (
   | {
@@ -199,6 +235,8 @@ export const LakeButton = memo(
     hrefAttrs,
     pill = false,
     disabledUntil,
+    testOnly_hovered,
+    testOnly_pressed,
     ...dataAttributes
   }: ButtonProps) => {
     const [progressAnimation, setProgressAnimation] = useState<
@@ -258,6 +296,7 @@ export const LakeButton = memo(
 
     return (
       <Pressable
+        data-part="container"
         {...dataAttributes}
         href={href}
         hrefAttrs={hrefAttrs}
@@ -270,6 +309,8 @@ export const LakeButton = memo(
         disabled={loading || disabled || progressAnimation.isSome()}
         ref={ref}
         onPress={onPress}
+        testOnly_hovered={testOnly_hovered}
+        testOnly_pressed={testOnly_pressed}
         style={({ hovered, pressed, focused }) => [
           styles.base,
 
@@ -339,6 +380,7 @@ export const LakeButton = memo(
               {hasIconStart && (
                 <>
                   <Icon
+                    dataSet={PARTS.icon}
                     color={textColor}
                     name={icon}
                     size={iconSize}
@@ -351,6 +393,7 @@ export const LakeButton = memo(
 
               {typeof children === "string" || typeof children === "number" ? (
                 <LakeText
+                  dataSet={PARTS.label}
                   numberOfLines={1}
                   userSelect="none"
                   style={[
@@ -377,6 +420,7 @@ export const LakeButton = memo(
                   {isNotNullish(children) && <Space height={spaceHeight} width={spaceWidth} />}
 
                   <Icon
+                    dataSet={PARTS.icon}
                     color={textColor}
                     name={icon}
                     size={iconSize}
@@ -414,7 +458,7 @@ export const LakeButton = memo(
                 ))
                 .otherwise(() => null)}
 
-              {pill && <View style={styles.pill} />}
+              {pill && <View dataSet={PARTS.pill} style={styles.pill} />}
             </>
           );
         }}

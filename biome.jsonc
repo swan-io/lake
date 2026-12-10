@@ -63,6 +63,9 @@
   "files": {
     "ignoreUnknown": true,
     "includes": [
+      "docs/**/*.ts",
+      "docs/**/*.tsx",
+      "!docs/dist",
       "packages/*/__stories__/**/*.ts",
       "packages/*/__stories__/**/*.tsx",
       "packages/*/src/**/*.ts",

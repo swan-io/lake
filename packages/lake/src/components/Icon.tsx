@@ -22,6 +22,7 @@ export type IconName = keyof typeof paths;
 
 type Props = WebAccessibilityProps & {
   color?: string;
+  dataSet?: Record<string, unknown>;
   name: IconName;
   size: number;
   style?: StyleProp<ViewStyle>;

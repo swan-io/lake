@@ -20,6 +20,10 @@ pnpm test packages/lake/src/__tests__/MyFile.test.ts
 
 # Validate/generate
 pnpm validate-locales   # Validate translation JSON files
+
+# Component docs
+pnpm start-docs         # Docs site at http://localhost:6007
+pnpm build-docs         # Build the docs site to docs/dist
 ```
 
 ## Architecture
@@ -61,6 +65,20 @@ Business-domain components that depend on `@swan-io/lake`. Source in `src/`:
 **State**: `react-atomic-state` for cross-component atom-based state (in shared-business).
 
 **Icons**: Fluent UI icons are generated from `icons.json` — add icons there and run `pnpm icons` rather than creating icon files manually.
+
+## Component docs
+
+A documented component has an MDX file next to its code, such as `packages/lake/src/components/LakeButton.mdx` beside `LakeButton.tsx`. The docs site in `docs/` (see `docs/README.md`) renders every `*.mdx` file as a page, with the real component inside. Read a component's `.mdx` before using or changing it: it holds the rules that the types can't express (when to use it, which mode and colour, labels, accessibility, tracking).
+
+When you change or create a component, update its docs in the same change:
+
+- **Changing a documented component**: update its `.mdx` wherever the change makes it wrong (props table, states, rules, known issues). If you add a prop, add it to the Props table.
+- **Creating a component**: add a `<Component>.mdx` next to it, built from the same sections and blocks as `LakeButton.mdx` (Overview, Playground, Modes, Anatomy, States, Behaviour, Rules, Content, Tokens, Props, Tracking, Known issues). Leave out a section that doesn't apply.
+- **Write what the code does today**, in plain English, without usage counts from private apps, internal tracking IDs or links to private documents: this repository is public.
+- **Examples use the real component**, imported at the top of the `.mdx`; never a drawing or a screenshot of it.
+- If the component has inner parts worth naming in the anatomy, give them a `data-part` attribute (`dataSet={{ part: "icon" }}` on a View or Icon).
+
+Check the page with `pnpm start-docs` and run `pnpm build-docs` before committing.
 
 ## Unit test
 
