@@ -69,9 +69,11 @@ const SectionNav = ({ links }: { links: Link[] }) => {
     return () => {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
-      document.body.classList.remove("navopen");
     };
   });
+
+  // Leaving the page closes the picker: only on unmount, not on every render.
+  useEffect(() => () => document.body.classList.remove("navopen"), []);
 
   // Keep the active link in view when the row scrolls.
   useEffect(() => {

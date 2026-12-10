@@ -4,17 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lake components</title>
-    <script>
-      // Stacked tables on phones: each cell shows its column name (as in the original pages).
-      new MutationObserver(() => {
-        for (const c of document.querySelectorAll(".stack td:not([data-l])")) {
-          let i = 0;
-          let p = c;
-          while ((p = p.previousElementSibling)) i += p.colSpan;
-          c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "";
-        }
-      }).observe(document, { childList: true, subtree: true });
-    </script>
   </head>
   <body>
     <div id="docs-root"></div>

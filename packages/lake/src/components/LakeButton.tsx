@@ -189,9 +189,15 @@ export type ButtonProps = {
   pill?: boolean;
   /** ISO date. Disabled with a countdown until that time. */
   disabledUntil?: string;
-  /** Shows the hover look without a pointer, for docs and visual tests. */
+  /**
+   * Shows the hover look without a pointer, for docs and visual tests.
+   * @internal Not for product code.
+   */
   testOnly_hovered?: boolean;
-  /** Shows the pressed look without a press, for docs and visual tests. */
+  /**
+   * Shows the pressed look without a press, for docs and visual tests.
+   * @internal Not for product code.
+   */
   testOnly_pressed?: boolean;
   [key: `data-${string}`]: string | undefined;
 } & (
