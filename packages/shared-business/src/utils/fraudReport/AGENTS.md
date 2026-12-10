@@ -18,7 +18,7 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - `components/FraudReport/`: the screens and the `FraudReport` component.
 - `__stories__/FraudReport.stories.tsx`: the whole flow, on the fake adapter. Each screen also has its own `__stories__/FraudReport<Screen>.stories.tsx`, with every state.
 - `utils/__tests__/fraudReport.<file>.test.ts`: unit tests of `utils/fraudReport/`. The flow hook's tests: `hooks/__tests__/useFraudReportFlow.test.ts`, on the fake adapter.
-- A screen's own interactions (a button calling its prop) are tested with a `play` function in its story, run by `pnpm test-a11y`. Turn the a11y check off on that story when another story of the screen already runs it.
+- A screen's own interactions (a button calling its prop) are tested in the unit project, which CI runs, like `FocusTrap.test.tsx` in "Patterns to copy". A `play` function in its story, run by `pnpm test-a11y`, covers only what needs a browser. Turn the a11y check off on that story when another story of the screen already runs it.
 - Strings: `locales/`, keys prefixed `fraudReport.`.
 - Rejection messages: `rejection.<__typename>` keys, shown with `translateError(error.rejection)`. One exception: `DisputeCaseTransactionsLimitExceededRejection` is shown with `getTransactionsLimitMessage` (`messages.ts`), so the message gives the limit. Passing the whole `FraudReportApiError` shows the generic error. `fraudReport.types.test.ts` checks that every rejection in `types.ts` has one.
 
@@ -109,6 +109,10 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - Focus after the focused element is removed, asserted in a story: `RemoveTransaction` and `RemoveLastTransaction` in `__stories__/FraudReportTransactionsStep.stories.tsx`. Focus on the missing field after a failed Continue: `MissingAnswer` in `__stories__/FraudReportVictimStep.stories.tsx`.
 - A check shared by several stories as one helper: `expectButtonsClickable` in `__stories__/FileUploader.stories.tsx`.
 - Branch on unions with `ts-pattern`. Use Boxed from `@bloodyowl/boxed` (`Option`, `Result`, `AsyncData`, `Future`) over null checks and thrown errors.
+
+## Decisions
+
+Known limitations kept on purpose, one line each: what stays as it is, why, and the PR or ticket that decided it. Remove a line once its limitation is fixed.
 
 ## Before opening a PR
 
