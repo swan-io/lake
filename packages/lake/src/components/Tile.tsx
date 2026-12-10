@@ -204,7 +204,7 @@ export const Tile = ({
               style={[styles.chevron, expanded && styles.chevronOpen]}
             />
           </>
-        ) : isNotNullish(headerEnd) ? (
+        ) : isNotNullish(headerEnd) && headerEnd !== false ? (
           <>
             <Space width={12} />
             <View>{headerEnd}</View>
