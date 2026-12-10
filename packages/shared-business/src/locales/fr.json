@@ -177,7 +177,7 @@
   "fraudReport.documents.policeReportDescription": "Ajoutez un dépôt de plainte ou un récépissé Perceval.",
   "fraudReport.documents.reviewReport": "Vérifier le signalement",
   "fraudReport.documents.title": "Ajoutez des justificatifs",
-  "fraudReport.fraudster.channel.Application": "Application",
+  "fraudReport.fraudster.channel.Application": "Application, messagerie ou réseau social",
   "fraudReport.fraudster.channel.Email": "E-mail",
   "fraudReport.fraudster.channel.Other": "Autre",
   "fraudReport.fraudster.channel.Phone": "Appel téléphonique",

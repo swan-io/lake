@@ -216,7 +216,7 @@
   "fraudReport.incident.whatHappenedLabel": "Mitä tapahtui?",
   "fraudReport.incident.whatHappenedPlaceholder": "Kerro meille, mitä tapahtui. Älä anna salasanoja, PIN-koodeja tai muita koodeja.",
   "fraudReport.incident.whatHappenedRequired": "Kerro meille, mitä tapahtui.",
-  "fraudReport.incident.whatHappenedTooLong": "Käytä enintään {max, number} merkkiä.",
+  "fraudReport.incident.whatHappenedTooLong": "Pidä tekstin pituus alle {max, number} merkissä.",
   "fraudReport.intro.description": "Ilmoita maksuista, joita pidät vilpillisinä, myös niistä, jotka sinut huijattiin hyväksymään.",
   "fraudReport.intro.falseInformation": "Tietoisesti väärien tietojen antaminen on lain mukaan rangaistavaa.",
   "fraudReport.intro.notForThisForm": "Jos joku yritti viedä rahaa siinä onnistumatta tai pääsee tällä hetkellä tilillesi, ota sen sijaan yhteyttä pankkipalvelujesi tarjoajaan.",
