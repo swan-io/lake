@@ -1,6 +1,7 @@
-import { Meta } from "@storybook/react";
+import { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { NativeSyntheticEvent, StyleSheet, View } from "react-native";
+import { expect, fn } from "storybook/test";
 import { Except } from "type-fest";
 import {
   CheckboxProps,
@@ -156,4 +157,51 @@ export const Colors = () => {
       </StoryPart>
     </StoryBlock>
   );
+};
+
+export const ToggleWithKeyboard: StoryObj<{
+  onKeyDown: (event: NativeSyntheticEvent<KeyboardEvent>) => void;
+}> = {
+  args: { onKeyDown: fn() },
+  render: ({ onKeyDown }) => (
+    <View style={styles.container} onKeyDown={onKeyDown}>
+      <InteractiveLabelledCheckbox label="Accept the terms" />
+      <InteractiveLabelledCheckbox label="Subscribe to the newsletter" />
+      <InteractiveLabelledCheckbox label="Disabled" disabled={true} />
+    </View>
+  ),
+  play: async ({ args, canvas, userEvent }) => {
+    const checkbox = canvas.getByRole("checkbox", { name: "Accept the terms" });
+    const newsletter = canvas.getByRole("checkbox", { name: "Subscribe to the newsletter" });
+    const disabled = canvas.getByRole("checkbox", { name: "Disabled" });
+
+    await userEvent.tab();
+    await expect(checkbox).toHaveFocus();
+
+    await userEvent.keyboard(" ");
+    await expect(checkbox).toHaveAttribute("aria-checked", "true");
+    await expect(args.onKeyDown).toHaveBeenLastCalledWith(
+      expect.objectContaining({ nativeEvent: expect.objectContaining({ defaultPrevented: true }) }),
+    );
+
+    await userEvent.keyboard(" ");
+    await expect(checkbox).toHaveAttribute("aria-checked", "false");
+
+    await userEvent.keyboard("{Enter}");
+    await expect(checkbox).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.keyboard("[Space>]{Tab}[/Space]");
+    await expect(newsletter).toHaveFocus();
+    await expect(checkbox).toHaveAttribute("aria-checked", "true");
+    await expect(newsletter).toHaveAttribute("aria-checked", "false");
+
+    await userEvent.keyboard("[Space>]{Shift>}{Tab}{/Shift}[/Space]");
+    await expect(checkbox).toHaveFocus();
+    await expect(checkbox).toHaveAttribute("aria-checked", "true");
+
+    await userEvent.click(disabled);
+    await expect(disabled).toHaveFocus();
+    await userEvent.keyboard(" ");
+    await expect(disabled).toHaveAttribute("aria-checked", "false");
+  },
 };

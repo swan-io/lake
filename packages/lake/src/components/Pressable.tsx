@@ -2,6 +2,7 @@
 
 import { ComponentType, FC, memo, ReactNode, Ref, useCallback, useMemo, useRef } from "react";
 import {
+  GestureResponderEvent,
   HrefAttrs,
   NativeSyntheticEvent,
   PressableStateCallbackType,
@@ -29,6 +30,12 @@ const styles = StyleSheet.create({
   },
 });
 
+const isSpaceToggle = (event: NativeSyntheticEvent<React.KeyboardEvent>, host: Element | null) =>
+  event.nativeEvent.key === " " &&
+  host != null &&
+  event.nativeEvent.target === host &&
+  ["checkbox", "radio", "switch"].includes(host.getAttribute("role") ?? "");
+
 type Props<BaseProps extends TextProps | TextInputProps> = Merge<
   BaseProps,
   {
@@ -44,6 +51,7 @@ type Props<BaseProps extends TextProps | TextInputProps> = Merge<
     onHoverIn?: (event: unknown) => void;
     onHoverOut?: (event: unknown) => void;
     onKeyDown?: (event: NativeSyntheticEvent<React.KeyboardEvent>) => void;
+    onKeyUp?: (event: NativeSyntheticEvent<React.KeyboardEvent>) => void;
     onLayout?: BaseProps["onLayout"];
     onLongPress?: PressResponderConfig["onLongPress"];
     onPress?: PressResponderConfig["onPress"];
@@ -81,6 +89,7 @@ const getPressable = <P extends Props<TextProps | TextInputProps>>(
       onHoverIn,
       onHoverOut,
       onKeyDown,
+      onKeyUp,
       onLongPress,
       onPress,
       onPressIn,
@@ -105,6 +114,7 @@ const getPressable = <P extends Props<TextProps | TextInputProps>>(
     const [pressed, setPressed] = useForceableState(testOnly_pressed === true);
 
     const hostRef = useRef<Element>(null);
+    const spaceDownRef = useRef(false);
     const setRef = useMergeRefs(ref, hostRef);
 
     const pressConfig = useMemo(
@@ -153,6 +163,7 @@ const getPressable = <P extends Props<TextProps | TextInputProps>>(
     const blurHandler = useCallback(
       (e: NativeSyntheticEvent<React.FocusEvent>) => {
         if (e.nativeEvent.target === hostRef.current) {
+          spaceDownRef.current = false;
           setFocused(false);
           onBlur?.(e);
         }
@@ -183,8 +194,28 @@ const getPressable = <P extends Props<TextProps | TextInputProps>>(
       (e: NativeSyntheticEvent<React.KeyboardEvent>) => {
         onKeyDownPress?.(e);
         onKeyDown?.(e);
+
+        if (!disabled && isSpaceToggle(e, hostRef.current)) {
+          e.preventDefault();
+          spaceDownRef.current = true;
+        }
       },
-      [onKeyDown, onKeyDownPress],
+      [disabled, onKeyDown, onKeyDownPress],
+    );
+
+    const keyUpHandler = useCallback(
+      (e: NativeSyntheticEvent<React.KeyboardEvent>) => {
+        onKeyUp?.(e);
+
+        if (spaceDownRef.current && isSpaceToggle(e, hostRef.current)) {
+          spaceDownRef.current = false;
+
+          if (!disabled) {
+            onPress?.(e as unknown as GestureResponderEvent);
+          }
+        }
+      },
+      [disabled, onKeyUp, onPress],
     );
 
     let _tabIndex: 0 | -1 | undefined;
@@ -205,6 +236,7 @@ const getPressable = <P extends Props<TextProps | TextInputProps>>(
         onContextmenu={contextMenuHandler}
         onFocus={focusHandler}
         onKeyDown={keyDownHandler}
+        onKeyUp={keyUpHandler}
         ref={setRef}
         style={[
           match({ disabled, applyPressStyle })

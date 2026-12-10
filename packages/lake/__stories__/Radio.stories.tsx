@@ -1,6 +1,20 @@
-import { Meta } from "@storybook/react";
+import { Meta, StoryObj } from "@storybook/react";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { expect } from "storybook/test";
 import { LakeRadio } from "../src/components/LakeRadio";
+import { LakeText } from "../src/components/LakeText";
+import { Pressable } from "../src/components/Pressable";
+import { Space } from "../src/components/Space";
+import { colors } from "../src/constants/design";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
+
+const styles = StyleSheet.create({
+  item: {
+    alignItems: "center",
+    flexDirection: "row",
+  },
+});
 
 export default {
   title: "Forms/Radio",
@@ -96,4 +110,46 @@ export const Colors = () => {
       </StoryPart>
     </StoryBlock>
   );
+};
+
+const frequencies = ["Monthly", "Yearly"];
+
+const FrequencyPicker = () => {
+  const [selected, setSelected] = useState(frequencies[0]);
+
+  return (
+    <View role="radiogroup" aria-label="Frequency">
+      {frequencies.map(frequency => (
+        <Pressable
+          key={frequency}
+          role="radio"
+          aria-checked={frequency === selected}
+          style={styles.item}
+          onPress={() => setSelected(frequency)}
+        >
+          <LakeRadio value={frequency === selected} />
+          <Space width={8} />
+          <LakeText color={colors.gray[900]}>{frequency}</LakeText>
+        </Pressable>
+      ))}
+    </View>
+  );
+};
+
+export const SelectWithSpace: StoryObj = {
+  render: () => <FrequencyPicker />,
+  play: async ({ canvas, userEvent }) => {
+    const yearly = canvas.getByRole("radio", { name: "Yearly" });
+
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(yearly).toHaveFocus();
+
+    await userEvent.keyboard(" ");
+    await expect(yearly).toHaveAttribute("aria-checked", "true");
+    await expect(canvas.getByRole("radio", { name: "Monthly" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+  },
 };
