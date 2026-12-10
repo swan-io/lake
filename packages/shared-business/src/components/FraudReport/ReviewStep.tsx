@@ -37,7 +37,7 @@ import { getTypologyLabels } from "./IncidentStep";
 import {
   getTransactionColumns,
   getTransactionSmallColumns,
-  transactionListStyles,
+  TransactionList,
 } from "./TransactionRows";
 
 const styles = StyleSheet.create({
@@ -223,7 +223,7 @@ export const ReviewStep = ({
           </>
         }
       >
-        <View style={small ? transactionListStyles.listSmall : transactionListStyles.list}>
+        <TransactionList>
           <PlainListView
             data={values.transactions}
             keyExtractor={({ id }) => id}
@@ -246,7 +246,7 @@ export const ReviewStep = ({
             groupHeaderHeight={48}
             headerBackgroundColor={backgroundColor.accented}
           />
-        </View>
+        </TransactionList>
       </Tile>
 
       <FraudReportFooter

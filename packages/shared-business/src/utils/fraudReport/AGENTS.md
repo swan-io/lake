@@ -18,7 +18,7 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - `components/FraudReport/`: the screens and the `FraudReport` component.
 - `__stories__/FraudReport.stories.tsx`: the whole flow, on the fake adapter. Each screen also has its own `__stories__/FraudReport<Screen>.stories.tsx`, with every state.
 - `utils/__tests__/fraudReport.<file>.test.ts`: unit tests of `utils/fraudReport/`. The flow hook's tests: `hooks/__tests__/useFraudReportFlow.test.ts`, on the fake adapter.
-- A screen's own interactions (a button calling its prop) are tested with a `play` function in its story, run by `pnpm test-a11y`. Turn the a11y check off on that story when another story of the screen already runs it.
+- A screen's own interactions (a button calling its prop) are tested in the unit project, which CI runs, like `FocusTrap.test.tsx` in "Patterns to copy". A `play` function in its story, run by `pnpm test-a11y`, covers only what needs a browser. Turn the a11y check off on that story when another story of the screen already runs it.
 - Strings: `locales/`, keys prefixed `fraudReport.`.
 - Rejection messages: `rejection.<__typename>` keys, shown with `translateError(error.rejection)`. One exception: `DisputeCaseTransactionsLimitExceededRejection` is shown with `getTransactionsLimitMessage` (`messages.ts`), so the message gives the limit. Passing the whole `FraudReportApiError` shows the generic error. `fraudReport.types.test.ts` checks that every rejection in `types.ts` has one.
 
@@ -102,4 +102,28 @@ Rules for code in the fraud report feature: reporting fraudulent transactions to
 - Data access through props and callbacks: `components/SupportingDocumentCollection.tsx`.
 - Stories: `__stories__/SupportingDocumentCollection.stories.tsx` and `__stories__/_StoriesComponents.tsx`.
 - Unit tests for pure logic: `utils/__tests__/validation.test.ts`.
+- A screen's mapping out of its component, with its unit test: `utils/fraudReport/card.ts` and `utils/__tests__/fraudReport.card.test.ts`.
+- A table of cases with the expected result as a column: `utils/__tests__/fraudReport.toInput.test.ts`.
+- Hook tests with `renderHook`, including an unmount during a pending call and a re-render that keeps the same object: `hooks/__tests__/useFraudReportFlow.test.ts`. For a hook without the fake adapter: `hooks/__tests__/useFilesUploader.test.ts`.
+- A component behaviour tested in the unit project, so CI runs it: `packages/lake/src/components/__tests__/FocusTrap.test.tsx`.
+- Focus after the focused element is removed, asserted in a story: `RemoveTransaction` and `RemoveLastTransaction` in `__stories__/FraudReportTransactionsStep.stories.tsx`. Focus on the missing field after a failed Continue: `MissingAnswer` in `__stories__/FraudReportVictimStep.stories.tsx`.
+- A check shared by several stories as one helper: `expectButtonsClickable` in `__stories__/FileUploader.stories.tsx`.
 - Branch on unions with `ts-pattern`. Use Boxed from `@bloodyowl/boxed` (`Option`, `Result`, `AsyncData`, `Future`) over null checks and thrown errors.
+
+## Decisions
+
+Known limitations kept on purpose, one line each: what stays as it is, why, and the PR or ticket that decided it. Remove a line once its limitation is fixed.
+
+## Before opening a PR
+
+Check each point against the final diff. They are the points reviews raised most often.
+
+- Flow paths: for a change to `useFraudReportFlow` or a step, walk a resumed draft, Previous then Next again, each rejection the call can return, a change that makes later answers wrong (victim, selection), and an unmount while a call is pending. No path loops, ends on a screen the user can't leave, or sends an answer given for something else.
+- Tests in CI: CI runs `pnpm test` (the unit project), not `pnpm test-a11y`. Any rule, mapping or hook behaviour the change relies on has a unit or `renderHook` test. A `play` function covers only what needs a browser.
+- Each test fails without the change, repeats no other test or story, has no branch or loop around its expectations, and doesn't depend on how the fake adapter is built. A count is asserted before a loop over elements. A test that pins a placeholder behaviour says so in its name.
+- Docs: no rule in this file, code comment or PR description line is made false by the change, and no two rules disagree. The PR description says what was kept on purpose and why, and links each known limitation to its Decisions line or follow-up ticket.
+- Focus: when the focused element disappears (a removed row, an alert with its button) or an error appears, the focus moves to a named place, and a story asserts it. Every new control has an accessible name, also with no label or placeholder.
+- Strings: each string is true in every state that shows it (cards only, transfers only, nothing listed, a filter without a search) and promises nothing the flow doesn't do yet. Sibling strings share their punctuation.
+- One source: a value, type, style or list that can be derived or imported is never written a second time.
+- Lake defaults: a custom render keeps what the default one gives (one line, selected style, empty result text), and a new screen matches its sibling steps' props (padding, colors, icon size).
+- Empty inputs: `""` and `undefined` behave the same, an optional field can be emptied again, an empty list shows its empty state, and a control that would do nothing is disabled.

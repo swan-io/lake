@@ -6,7 +6,7 @@ import { Tag } from "@swan-io/lake/src/components/Tag";
 import { colors, negativeSpacings } from "@swan-io/lake/src/constants/design";
 import dayjs from "dayjs";
 import { ReactNode } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { match } from "ts-pattern";
 import { getTransactionsTotal } from "../../utils/fraudReport/transactions";
 import type {
@@ -14,8 +14,9 @@ import type {
   FraudReportTransactionType,
 } from "../../utils/fraudReport/types";
 import { formatCurrencySymbol, formatNestedMessage, locale, t } from "../../utils/i18n";
+import { useFraudReportSmallLayout } from "./FraudReportLayout";
 
-export const transactionListStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   list: {
     marginHorizontal: negativeSpacings[32],
   },
@@ -24,6 +25,12 @@ export const transactionListStyles = StyleSheet.create({
     marginHorizontal: negativeSpacings[24],
   },
 });
+
+export const TransactionList = ({ children }: { children: ReactNode }) => {
+  const small = useFraudReportSmallLayout();
+
+  return <View style={small ? styles.listSmall : styles.list}>{children}</View>;
+};
 
 export const getPaymentMethodLabel = (type: FraudReportTransactionType) =>
   match(type)
