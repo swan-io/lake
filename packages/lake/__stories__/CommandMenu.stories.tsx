@@ -47,7 +47,14 @@ const item = (
   label: string,
   icon: CommandMenuItem["icon"],
   extra: Partial<CommandMenuItem> = {},
-): CommandMenuItem => ({ id, label, icon, onSelect: log(label), ...extra });
+): CommandMenuItem => ({
+  id,
+  label,
+  icon,
+  onSelect: log(label),
+  onSelectInNewTab: log(`${label} (new tab)`),
+  ...extra,
+});
 
 const seeAll = (query: string, list: string) =>
   item(`see-all-${list}`, `See all “${query}” in ${list}`, "search-filled", {
@@ -80,8 +87,14 @@ const ACTIONS: CommandMenuSection = {
   id: "actions",
   title: "Actions",
   items: [
-    item("switch-env", "Switch to sandbox", "flash-regular", { meta: "Keeps the current page" }),
-    item("switch-project", "Switch project", "apps-list-regular", { meta: "4 projects" }),
+    item("switch-env", "Switch to sandbox", "flash-regular", {
+      meta: "Keeps the current page",
+      onSelectInNewTab: undefined,
+    }),
+    item("switch-project", "Switch project", "apps-list-regular", {
+      meta: "4 projects",
+      onSelectInNewTab: undefined,
+    }),
   ],
 };
 

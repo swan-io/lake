@@ -42,6 +42,8 @@ export type CommandMenuItem = {
   icon: IconName;
   tag?: { label: string; color: ColorVariants };
   onSelect: () => void;
+  /** Called on ⌘↵ / Ctrl+↵. When set, the footer shows the "New tab" hint */
+  onSelectInNewTab?: () => void;
 };
 
 export type CommandMenuSection = {
@@ -390,7 +392,7 @@ export const CommandMenuView = <T extends string>({
   const handleKeyPress = useCallback(
     (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
       const { key } = event.nativeEvent;
-      const shiftKey = (event as unknown as KeyboardEvent).shiftKey;
+      const { shiftKey, metaKey, ctrlKey } = event as unknown as KeyboardEvent;
 
       if (key === "ArrowDown" || key === "ArrowUp") {
         event.preventDefault();
@@ -401,7 +403,12 @@ export const CommandMenuView = <T extends string>({
         }
       } else if (key === "Enter") {
         event.preventDefault();
-        selectedItem?.onSelect();
+
+        if ((metaKey || ctrlKey) && selectedItem?.onSelectInNewTab != null) {
+          selectedItem.onSelectInNewTab();
+        } else {
+          selectedItem?.onSelect();
+        }
       } else if (key === "Tab") {
         event.preventDefault();
         const index = tabs.findIndex(tab => tab.id === activeTab);
@@ -616,7 +623,7 @@ export const CommandMenuView = <T extends string>({
 
         <Hint keys={["↵"]} label={labels.open} />
         <Hint keys={["Tab"]} label={labels.switchType} />
-        <Hint keys={["⌘", "↵"]} label={labels.newTab} />
+        {selectedItem?.onSelectInNewTab != null && <Hint keys={["⌘", "↵"]} label={labels.newTab} />}
 
         <View style={styles.environment}>
           <View style={styles.dot} />
