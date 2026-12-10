@@ -90,6 +90,7 @@ const styles = StyleSheet.create({
   },
   headerTitleIcon: {
     flexGrow: 1,
+    flexShrink: 1,
   },
   row: {
     alignItems: "stretch",
@@ -193,14 +194,21 @@ export const Tile = ({
         </View>
 
         {collapsible ? (
-          <Icon
-            name="chevron-down-filled"
-            size={16}
-            color={colors.gray[500]}
-            style={[styles.chevron, expanded && styles.chevronOpen]}
-          />
-        ) : isNotNullish(headerEnd) ? (
-          <View>{headerEnd}</View>
+          <>
+            <Space width={12} />
+
+            <Icon
+              name="chevron-down-filled"
+              size={16}
+              color={colors.gray[500]}
+              style={[styles.chevron, expanded && styles.chevronOpen]}
+            />
+          </>
+        ) : isNotNullish(headerEnd) && headerEnd !== false ? (
+          <>
+            <Space width={12} />
+            <View>{headerEnd}</View>
+          </>
         ) : null}
       </View>
 

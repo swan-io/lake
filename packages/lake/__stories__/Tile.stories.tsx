@@ -14,6 +14,9 @@ const styles = StyleSheet.create({
   footer: {
     padding: 12,
   },
+  mobile: {
+    maxWidth: 390,
+  },
 });
 
 export default {
@@ -105,6 +108,22 @@ export const Default = () => {
           <Tile title="Tile title" />
           <Tile title="Tile title" />
         </TileGrid>
+      </StoryPart>
+
+      <StoryPart title="Long title, mobile" style={styles.mobile}>
+        <Tile title="Select who you informed about the fraud" />
+        <Space height={24} />
+
+        <Tile
+          title="Add the documents that support your report"
+          headerEnd={<LakeText>Edit</LakeText>}
+        />
+
+        <Space height={24} />
+
+        <Tile collapsible={true} title="Choose the transactions you want to dispute">
+          <LakeText>Collapsible content</LakeText>
+        </Tile>
       </StoryPart>
     </StoryBlock>
   );
