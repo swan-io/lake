@@ -376,3 +376,35 @@ export const KeyboardNavigation: Story = {
     );
   },
 };
+
+const CountrySelect = ({ id }: { id: string }) => {
+  const [value, setValue] = useState<string | undefined>("fr");
+
+  return (
+    <LakeSelect
+      id={id}
+      value={value}
+      onValueChange={setValue}
+      items={countryItems}
+      renderValue={item => (
+        <LakeText color={colors.gray[900]} numberOfLines={1}>
+          {`${item.name} (${item.isoCode})`}
+        </LakeText>
+      )}
+      style={styles.select}
+    />
+  );
+};
+
+export const CustomValue: Story = {
+  render: () => <LakeLabel label="Country" render={id => <CountrySelect id={id} />} />,
+  play: async ({ canvas, userEvent }) => {
+    const select = canvas.getByRole("button", { name: /Country/ });
+    await expect(select).toHaveTextContent("France (FR)");
+
+    await userEvent.click(select);
+    await userEvent.click(await within(document.body).findByRole("option", { name: "Germany" }));
+
+    await waitFor(() => expect(select).toHaveTextContent("Germany (DE)"));
+  },
+};

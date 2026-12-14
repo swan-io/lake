@@ -207,6 +207,7 @@ export type SelectProps<V, T extends Item<V> = Item<V>> = {
   onValueChange: (value: V) => void;
   disabledItems?: { value: V; message?: string }[];
   renderItem?: (item: T, isSelected: boolean) => ReactElement;
+  renderValue?: (item: T) => ReactElement;
   hideErrors?: boolean;
   id?: string;
   error?: string;
@@ -239,6 +240,7 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
   onValueChange,
   disabledItems = [],
   renderItem,
+  renderValue,
   PopoverFooter,
   style,
   hasSearch = false,
@@ -416,21 +418,27 @@ export const LakeSelect = <V, T extends Item<V> = Item<V>>({
 
                 {hasValue ? (
                   <Box direction="row" alignItems="center" style={commonStyles.fill}>
-                    {isNotNullish(itemValue?.icon) && (
+                    {isNotNullish(renderValue) && isNotNullish(itemValue) ? (
+                      renderValue(itemValue)
+                    ) : (
                       <>
-                        {itemValue?.icon}
+                        {isNotNullish(itemValue?.icon) && (
+                          <>
+                            {itemValue?.icon}
 
-                        <Space width={12} />
+                            <Space width={12} />
+                          </>
+                        )}
+
+                        <LakeText
+                          color={colors.gray[900]}
+                          variant={isSmall ? "smallRegular" : "regular"}
+                          style={[styles.itemText, valueStyle]}
+                        >
+                          {name}
+                        </LakeText>
                       </>
                     )}
-
-                    <LakeText
-                      color={colors.gray[900]}
-                      variant={isSmall ? "smallRegular" : "regular"}
-                      style={[styles.itemText, valueStyle]}
-                    >
-                      {name}
-                    </LakeText>
                   </Box>
                 ) : (
                   <LakeText
