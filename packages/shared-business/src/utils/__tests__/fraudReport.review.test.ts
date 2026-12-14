@@ -77,18 +77,18 @@ describe("getReviewFields", () => {
 });
 
 describe("getInformedParties", () => {
-  test("lists who was informed, in display order", () => {
+  test("lists who was informed in a card and transfer report, in display order", () => {
     expect(getInformedParties(answered)).toEqual(["Merchant", "BankOrBeneficiary", "Police"]);
   });
 
-  test("leaves out the answers of sub-steps the report doesn't go through", () => {
+  test("leaves out the merchant of a report with no card transaction", () => {
     expect(getInformedParties({ ...answered, transactions: [transfer] })).toEqual([
       "BankOrBeneficiary",
       "Police",
     ]);
   });
 
-  test("leaves out the police complaint of a report with no card or transfer sub-step", () => {
+  test("leaves out the police complaint of a report with no transaction", () => {
     expect(getInformedParties({ ...answered, transactions: [] })).toEqual([]);
   });
 });

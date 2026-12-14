@@ -9,6 +9,16 @@ describe("getCardActions", () => {
     ]);
   });
 
+  test("selects the bank or recipient when it was contacted", () => {
+    expect(
+      getCardActions({
+        hasContactedMerchant: undefined,
+        hasContactedBankOrBeneficiary: true,
+        hasFiledPoliceComplaint: true,
+      }),
+    ).toEqual(["BankOrBeneficiary", "Police"]);
+  });
+
   test("selects nothing for actions answered no or not answered", () => {
     expect(
       getCardActions({ hasContactedMerchant: false, hasFiledPoliceComplaint: undefined }),
@@ -30,6 +40,16 @@ describe("toCardValues", () => {
       hasContactedMerchant: true,
       hasFiledPoliceComplaint: true,
     });
+  });
+
+  test("sends the bank or recipient when it is selected", () => {
+    expect(
+      toCardValues({
+        isLostOrStolen: false,
+        lostOrStolenNoticedAt: undefined,
+        actions: ["BankOrBeneficiary"],
+      }).hasContactedBankOrBeneficiary,
+    ).toBe(true);
   });
 
   test.each([false, undefined])(

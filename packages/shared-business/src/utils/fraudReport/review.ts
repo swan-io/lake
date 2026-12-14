@@ -1,4 +1,5 @@
 import { getSharedInformationChoice } from "./fraudster";
+import { getCaseRail } from "./rail";
 import { getDetailsSteps } from "./stepper";
 import { type FraudReportFormValues, toFilled, toFilledList } from "./toInput";
 
@@ -21,9 +22,9 @@ export const getLabelsInOrder = <Item extends string>(
 ) => (Object.keys(labels) as Item[]).filter(item => items.includes(item)).map(item => labels[item]);
 
 export const getInformedParties = (values: FraudReportFormValues): FraudReportInformedParty[] => {
-  const steps = getDetailsSteps(values);
-  const hasCard = steps.includes("Card");
-  const hasTransfer = steps.includes("Transfer");
+  const caseRail = getCaseRail(values.transactions).toUndefined();
+  const hasCard = caseRail === "CardOnly" || caseRail === "Mixed";
+  const hasTransfer = caseRail === "TransferOnly" || caseRail === "Mixed";
 
   return [
     ...(hasCard && values.hasContactedMerchant === true ? ["Merchant" as const] : []),

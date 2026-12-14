@@ -20,13 +20,19 @@ describe("getDetailsSteps", () => {
       name: "a transfer, with a fraudster",
       transactions: [transfer],
       reportedReason: "Manipulated",
-      steps: ["Transfer", "Fraudster"],
+      steps: ["Fraudster", "Transfer"],
+    },
+    {
+      name: "a transfer and a card",
+      transactions: [transfer, card],
+      reportedReason: "Unauthorized",
+      steps: ["Card"],
     },
     {
       name: "a transfer and a card, with a fraudster",
       transactions: [transfer, card],
       reportedReason: "Manipulated",
-      steps: ["Card", "Transfer", "Fraudster"],
+      steps: ["Fraudster", "Card"],
     },
   ] as const)("goes through $steps for $name", ({ transactions, reportedReason, steps }) => {
     expect(getDetailsSteps({ transactions: [...transactions], reportedReason })).toEqual(steps);
@@ -66,15 +72,15 @@ describe("getFraudReportStepper", () => {
   test("orders the sub-steps for display and drops duplicates", () => {
     const stepper = getFraudReportStepper({
       activeStep: "Victim",
-      detailsSteps: ["Fraudster", "Card", "Card"],
+      detailsSteps: ["Card", "Fraudster", "Card"],
       getLabel,
     });
 
     expect(stepper.steps[3]).toEqual({
       label: "DETAILS",
       children: [
-        { id: "Card", label: "DETAILS" },
         { id: "Fraudster", label: "DETAILS" },
+        { id: "Card", label: "DETAILS" },
       ],
     });
   });
@@ -89,9 +95,9 @@ describe("getFraudReportStepper", () => {
     expect(stepper.steps[3]).toEqual({
       label: "DETAILS",
       children: [
+        { id: "Fraudster", label: "DETAILS" },
         { id: "Card", label: "DETAILS" },
         { id: "Transfer", label: "DETAILS" },
-        { id: "Fraudster", label: "DETAILS" },
       ],
     });
   });

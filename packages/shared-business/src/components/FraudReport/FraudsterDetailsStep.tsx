@@ -102,8 +102,9 @@ export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Pr
               render={id => (
                 <MultiSelect
                   id={id}
+                  enableFilter={false}
                   enableGroups={false}
-                  emptyResultText={t("common.noResult")}
+                  showCheckboxes={true}
                   items={channelItems}
                   values={value}
                   onValueChange={onChange}
@@ -142,8 +143,9 @@ export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Pr
                     render={id => (
                       <MultiSelect
                         id={id}
+                        enableFilter={false}
                         enableGroups={false}
-                        emptyResultText={t("common.noResult")}
+                        showCheckboxes={true}
                         items={sharedItems}
                         values={value}
                         onValueChange={onChange}

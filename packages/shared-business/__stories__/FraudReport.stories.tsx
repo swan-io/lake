@@ -59,6 +59,12 @@ const lidl = createFakeTransaction(
   },
 );
 
+const edeka = createFakeTransaction("5c1f0e7a-3d2b-4a8e-9f61-2b7c4d9e8a10", "CardOutDebit", {
+  counterparty: "Edeka",
+  executionDate: "2026-11-02T12:00:00.000Z",
+  amount: { value: "58.20", currency: "EUR" },
+});
+
 const rows: FraudReportPickerRow[] = [rewe, lidl].map(transaction => ({
   transaction,
   cardAccountMembershipId: null,
@@ -78,6 +84,7 @@ const createApi = (config: Partial<FakeFraudReportApiConfig> = {}) =>
 type ReportProps = {
   // Called once per mount, so each run of a story starts from a fresh adapter
   makeApi: () => FraudReportApi;
+  pickerRows?: FraudReportPickerRow[];
   canReportForOthers?: boolean;
   asOperator?: boolean;
   accountMembershipsLoadFailed?: boolean;
@@ -86,6 +93,7 @@ type ReportProps = {
 
 const Report = ({
   makeApi,
+  pickerRows = rows,
   canReportForOthers = false,
   asOperator = false,
   accountMembershipsLoadFailed,
@@ -99,7 +107,7 @@ const Report = ({
   const renderPicker = (props: FraudReportTransactionPickerProps) => (
     <TransactionPicker
       {...props}
-      rows={sortPickerRowsByDate(rows, sort)}
+      rows={sortPickerRowsByDate(pickerRows, sort)}
       victimAccountMembershipId={flow.values.victimAccountMembershipId}
       onSortChange={setSort}
     />
@@ -595,6 +603,63 @@ const expectSentBackFolds = async (canvas: Canvas, title: string, sentence: stri
   );
   await expect(alert).toHaveTextContent(sentence);
   await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
+};
+
+export const CardAndTransfer: Story = {
+  args: {
+    makeApi: () =>
+      createApi({
+        transactions: [
+          { id: rewe.id, type: "SepaCreditTransferOut", accountId: ACCOUNT_ID },
+          {
+            id: edeka.id,
+            type: "CardOutDebit",
+            accountId: ACCOUNT_ID,
+            cardholderAccountMembershipId: julia.id,
+          },
+        ],
+      }),
+    pickerRows: [
+      ...rows,
+      { transaction: edeka, cardAccountMembershipId: julia.id, alreadyReported: false },
+    ],
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const modal = within(document.body);
+
+    await user.click(canvas.getByRole("button", { name: "Start" }));
+    await findHeading(canvas, "Confirm who this report is for");
+    await continueTo(canvas, user, "Select transactions to report");
+
+    await user.click(canvas.getByRole("button", { name: "Select transactions" }));
+    await user.click(await modal.findByRole("checkbox", { name: /^Select REWE/ }));
+    await user.click(modal.getByRole("checkbox", { name: /^Select Edeka/ }));
+    await user.click(modal.getByRole("button", { name: "Confirm selection" }));
+    await waitFor(() =>
+      expect(modal.queryByRole("button", { name: "Confirm selection" })).toBeNull(),
+    );
+
+    await continueTo(canvas, user, "Describe what happened");
+    await user.type(
+      canvas.getByRole("textbox", { name: "What happened" }),
+      "Payments I didn't make",
+    );
+    await user.click(canvas.getByRole("button", { name: "Type of fraud" }));
+    const [typology] = await modal.findAllByRole("option");
+    if (typology != null) {
+      await user.click(typology);
+    }
+
+    await continueTo(canvas, user, "Confirm the status of your cards");
+    await user.click(canvas.getByRole("button", { name: /Select all that apply/ }));
+    await user.click(await modal.findByRole("option", { name: "Bank or recipient" }));
+    await user.keyboard("{Escape}");
+
+    await continueTo(canvas, user, "Add supporting documents");
+  },
 };
 
 export const AlreadyReportedSentBack: Story = {

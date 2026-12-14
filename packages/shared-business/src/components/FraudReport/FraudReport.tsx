@@ -12,6 +12,7 @@ import { useFraudReportFlow } from "../../hooks/useFraudReportFlow";
 import type { FraudReportApi } from "../../utils/fraudReport/api";
 import type { FraudReportDocument } from "../../utils/fraudReport/documents";
 import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
+import { getCaseRail } from "../../utils/fraudReport/rail";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import type { FraudReportAccountMembership } from "../../utils/fraudReport/victim";
 import { t } from "../../utils/i18n";
@@ -177,7 +178,12 @@ export const FraudReport = ({
     ))
     .with("Transactions", () => <TransactionsStep {...stepProps} renderPicker={renderPicker} />)
     .with("Incident", () => <IncidentStep {...stepProps} />)
-    .with("Card", () => <CardDetailsStep {...stepProps} />)
+    .with("Card", () => (
+      <CardDetailsStep
+        {...stepProps}
+        hasTransfers={getCaseRail(values.transactions).toUndefined() === "Mixed"}
+      />
+    ))
     .with("Transfer", () => <TransferDetailsStep {...stepProps} />)
     .with("Fraudster", () => <FraudsterDetailsStep {...stepProps} />)
     .with("Documents", () =>

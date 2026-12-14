@@ -28,9 +28,21 @@ const answers: Props["values"] = {
   hasFiledPoliceComplaint: true,
 };
 
-const Step = ({ values = {}, loading, onNext = noop, onPrevious = noop }: Partial<Props>) => (
+const Step = ({
+  values = {},
+  hasTransfers,
+  loading,
+  onNext = noop,
+  onPrevious = noop,
+}: Partial<Props>) => (
   <FraudReportLayout activeStep="Card" detailsSteps={["Card"]}>
-    <CardDetailsStep values={values} loading={loading} onNext={onNext} onPrevious={onPrevious} />
+    <CardDetailsStep
+      values={values}
+      hasTransfers={hasTransfers}
+      loading={loading}
+      onNext={onNext}
+      onPrevious={onPrevious}
+    />
   </FraudReportLayout>
 );
 
@@ -115,7 +127,15 @@ export const BlockCardsReminder: StoryObj<typeof CardDetailsStep> = {
     const reminder = canvas.getByText("If you haven't already, block the cards now.");
     const question = canvas.getByText("Were any of your cards lost or stolen?");
 
+    const link = canvas.getByRole("link", { name: "How to block your card" });
+
     await expect(reminder).toBeVisible();
+    await expect(link).toHaveAttribute(
+      "href",
+      "https://support.swan.io/hc/en-150/articles/18538920070045",
+    );
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(reminder).toContainElement(link);
     await expect(title.compareDocumentPosition(reminder)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await expect(reminder.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -124,6 +144,89 @@ export const BlockCardsReminder: StoryObj<typeof CardDetailsStep> = {
 
     await userEvent.click(canvas.getByText("No"));
     await expect(canvas.getByText("If you haven't already, block the cards now.")).toBeVisible();
+  },
+};
+
+export const NotLostOrStolenByDefault: StoryObj<typeof CardDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByText("When did you first notice a card was missing?")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      isLostOrStolen: false,
+      lostOrStolenNoticedAt: undefined,
+      hasContactedMerchant: undefined,
+      hasFiledPoliceComplaint: undefined,
+    });
+  },
+};
+
+export const TickAndUntick: StoryObj<typeof CardDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const list = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: /Select all that apply/ }));
+    await expect(await list.findByRole("listbox")).toBeVisible();
+    await expect(list.queryByRole("searchbox")).toBeNull();
+
+    await userEvent.click(list.getByRole("option", { name: "Merchant" }));
+
+    await expect(await list.findByRole("option", { name: "Merchant" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(
+      list.getByRole("option", { name: "Police — I have reported the fraud" }),
+    ).toHaveAttribute("aria-selected", "false");
+
+    await userEvent.click(list.getByRole("option", { name: "Merchant" }));
+
+    await expect(await list.findByRole("option", { name: "Merchant" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith(
+      expect.objectContaining({ hasContactedMerchant: undefined }),
+    );
+  },
+};
+
+export const WithTransfers: StoryObj<typeof CardDetailsStep> = {
+  args: { values: {}, hasTransfers: true, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const list = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: /Select all that apply/ }));
+    const options = await list.findAllByRole("option");
+    await expect(options.map(option => option.textContent)).toEqual([
+      "Merchant",
+      "Bank or recipient",
+      "Police — I have reported the fraud",
+    ]);
+
+    await userEvent.click(list.getByRole("option", { name: "Bank or recipient" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith(
+      expect.objectContaining({ hasContactedBankOrBeneficiary: true }),
+    );
   },
 };
 
@@ -260,19 +363,5 @@ export const Previous: StoryObj<typeof CardDetailsStep> = {
 
     await expect(args.onPrevious).toHaveBeenCalledTimes(1);
     await expect(args.onNext).not.toHaveBeenCalled();
-  },
-};
-
-export const SearchWithoutMatch: StoryObj<typeof CardDetailsStep> = {
-  args: { values: {}, onNext: fn(), onPrevious: fn() },
-  parameters: { a11y: { test: "off" } },
-  render,
-  play: async ({ canvas, userEvent }) => {
-    const list = within(document.body);
-
-    await userEvent.click(canvas.getByRole("button", { name: /Select all that apply/ }));
-    await userEvent.type(await list.findByRole("searchbox"), "Carrier pigeon");
-
-    await expect(await list.findByText("Empty result")).toBeVisible();
   },
 };
