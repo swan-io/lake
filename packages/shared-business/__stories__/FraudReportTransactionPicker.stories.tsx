@@ -202,12 +202,145 @@ export const Mobile: Story = {
     const modal = within(document.body);
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
-    await expect(modal.queryByRole("checkbox", { name: "Select all transactions" })).toBeNull();
+    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
 
     await userEvent.click(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026"));
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
 
     await expect(args.onConfirm).toHaveBeenCalledWith([...selected, lidl.transaction]);
+  },
+};
+
+const shortScreenRows = Array.from({ length: 30 }, (_, index) =>
+  createRow(
+    `short-screen-${index}`,
+    "SepaCreditTransferOut",
+    `Merchant ${index + 1}`,
+    `${index + 1}0.00`,
+    "2026-11-01T12:00:00.000Z",
+  ),
+);
+
+const expectInViewport = (element: HTMLElement) =>
+  expect(element.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+
+// No scrolling container around the element (the modal's) has content out of view.
+const expectNoScrollAround = (element: HTMLElement) => {
+  const overflows: number[] = [];
+
+  for (let parent = element.parentElement; parent != null; parent = parent.parentElement) {
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowY)) {
+      overflows.push(parent.scrollHeight - parent.clientHeight);
+    }
+  }
+
+  expect(overflows.length).toBeGreaterThan(0);
+  expect(overflows.filter(overflow => overflow > 0)).toEqual([]);
+};
+
+const shortViewports = {
+  viewport: {
+    options: {
+      shortMobile: {
+        name: "390 x 700",
+        styles: { width: "390px", height: "700px" },
+        type: "mobile",
+      },
+      shorterMobile: {
+        name: "390 x 600",
+        styles: { width: "390px", height: "600px" },
+        type: "mobile",
+      },
+      shortDesktop: {
+        name: "1280 x 600",
+        styles: { width: "1280px", height: "600px" },
+        type: "desktop",
+      },
+      // The modal takes its large paddings while the picker still shows compact rows.
+      shortTablet: {
+        name: "900 x 800",
+        styles: { width: "900px", height: "800px" },
+        type: "tablet",
+      },
+    },
+  },
+};
+
+const playShortScreen: Story["play"] = async ({ userEvent }) => {
+  const modal = within(document.body);
+
+  await userEvent.click(await modal.findByRole("checkbox", { name: "Select all transactions" }));
+
+  const confirm = modal.getByRole("button", { name: "Confirm selection" });
+
+  await waitFor(() => expectNoScrollAround(confirm));
+  expectInViewport(confirm);
+  expectInViewport(modal.getByText("€4,650.00"));
+};
+
+// The list shrinks so the total and "Confirm selection" stay in view without scrolling the modal.
+export const ShortScreen: Story = {
+  args: { rows: shortScreenRows, selected: [], onFiltersChange: fn() },
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: playShortScreen,
+};
+
+export const ShortTabletScreen: Story = {
+  ...ShortScreen,
+  globals: { viewport: { value: "shortTablet", isRotated: false } },
+};
+
+export const ShortDesktopScreen: Story = {
+  ...ShortScreen,
+  globals: { viewport: { value: "shortDesktop", isRotated: false } },
+};
+
+const expectConfirmInView = async () => {
+  const confirm = await within(document.body).findByRole("button", { name: "Confirm selection" });
+
+  await waitFor(() => expectNoScrollAround(confirm));
+  expectInViewport(confirm);
+};
+
+// Loading rows shrink like rows.
+export const LoadingOnShortScreen: Story = {
+  args: { rows: [], loading: true },
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: expectConfirmInView,
+};
+
+// The empty state shrinks like rows: its message scrolls in the list.
+export const EmptyOnShortScreen: Story = {
+  args: { rows: [auchan] },
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: async () => {
+    await within(document.body).findByText("No transactions to report");
+    await expectConfirmInView();
+  },
+};
+
+// The list doesn't shrink below what the load error needs: it and its "Try again" show whole.
+export const LoadErrorOnShortScreen: Story = {
+  args: { loadFailed: true, onRetry: fn() },
+  globals: { viewport: { value: "shorterMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: async () => {
+    const alert = await within(document.body).findByRole("alert");
+    const list = alert.closest<HTMLElement>('[role="table"]');
+
+    await expect(list).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        within(alert).getByRole("button", { name: "Try again" }).getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(list?.getBoundingClientRect().bottom ?? 0),
+    );
   },
 };
 
@@ -1101,6 +1234,16 @@ export const SearchWithoutMatch: Story = {
       "aria-disabled",
       "true",
     );
+  },
+};
+
+export const SearchWithoutMatchOnShortScreen: Story = {
+  ...SearchWithoutMatch,
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  play: async context => {
+    await SearchWithoutMatch.play?.(context);
+    await expectConfirmInView();
   },
 };
 
