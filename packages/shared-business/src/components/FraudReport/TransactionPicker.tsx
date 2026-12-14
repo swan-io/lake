@@ -368,20 +368,6 @@ const TransactionPickerContent = ({
 
       <Space height={24} />
 
-      {overLimit > 0 ? (
-        <>
-          {/* Announced when it shows: it comes above the row the user just ticked. */}
-          <View role="alert">
-            <LakeAlert
-              variant="error"
-              title={getTransactionsLimitMessage({ toRemove: overLimit })}
-            />
-          </View>
-
-          <Space height={24} />
-        </>
-      ) : null}
-
       {onFiltersPatch == null ? null : (
         <>
           <TransactionPickerFilters filters={filters} large={large} onChange={onFiltersPatch} />
@@ -467,6 +453,20 @@ const TransactionPickerContent = ({
       ) : null}
 
       <Space height={24} />
+
+      {overLimit > 0 ? (
+        <>
+          {/* Announced when it shows: it is below the list, away from the ticked row. */}
+          <View role="alert">
+            <LakeAlert
+              variant="error"
+              title={getTransactionsLimitMessage({ toRemove: overLimit })}
+            />
+          </View>
+
+          <Space height={24} />
+        </>
+      ) : null}
 
       <Box direction={large ? "row" : "column"} alignItems={large ? "center" : "stretch"}>
         <TransactionsTotals transactions={selection} overLimit={overLimit > 0} />

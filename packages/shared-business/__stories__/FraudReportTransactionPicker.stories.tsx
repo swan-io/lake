@@ -772,8 +772,14 @@ export const OverLimit: Story = {
     await waitFor(() =>
       expect(modal.getByText(`${LIMIT_MESSAGE} Remove 2 to continue.`)).toBeVisible(),
     );
-    await expect(modal.getByRole("alert")).toHaveTextContent(
-      `${LIMIT_MESSAGE} Remove 2 to continue.`,
+    const alert = modal.getByRole("alert");
+
+    await expect(alert).toHaveTextContent(`${LIMIT_MESSAGE} Remove 2 to continue.`);
+    await expect(modal.getByRole("table").compareDocumentPosition(alert)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await expect(alert.compareDocumentPosition(modal.getByText(/^Transactions selected:/))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await expect(confirm).toBeDisabled();
 
