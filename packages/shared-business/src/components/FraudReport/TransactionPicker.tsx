@@ -348,7 +348,7 @@ const TransactionPickerContent = ({
 
   return (
     <>
-      <LakeText color={colors.gray[700]}>
+      <LakeText variant="smallRegular" color={colors.gray[700]}>
         {t("fraudReport.picker.description", { max: MAX_TRANSACTIONS })}
       </LakeText>
 
@@ -486,6 +486,11 @@ export const TransactionPicker = ({
   const [filters, setFilters] = useState(NO_FILTERS);
   const [openCount, setOpenCount] = useState(0);
 
+  const listedCount = useMemo(
+    () => getPickerTransactions(props.rows, props.victimAccountMembershipId).length,
+    [props.rows, props.victimAccountMembershipId],
+  );
+
   // Each opening starts from the step's selection: what was ticked before a close is dropped.
   if (visible !== wasVisible) {
     setWasVisible(visible);
@@ -522,6 +527,7 @@ export const TransactionPicker = ({
     <LakeModal
       visible={visible}
       title={t("fraudReport.picker.title")}
+      titleEnd={listedCount > 0 ? <Tag color="gray">{String(listedCount)}</Tag> : undefined}
       maxWidth={915}
       onPressClose={() => leave(onClose)}
     >

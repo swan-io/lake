@@ -240,7 +240,7 @@
   "fraudReport.picker.filters.startAfterEnd": "Alkamispäivän on oltava viimeistään päättymispäivänä.",
   "fraudReport.picker.filters.startDate": "Aloituspäivä",
   "fraudReport.picker.limitExceeded": "Voit ilmoittaa enintään {max} tapahtumaa kerrallaan. Poista {count}, jotta voit jatkaa.",
-  "fraudReport.picker.loadError": "Tapahtumiesi lataaminen ei onnistunut. Yritä uudelleen.",
+  "fraudReport.picker.loadError": "Tapahtumien lataaminen ei onnistunut. Yritä uudelleen.",
   "fraudReport.picker.loadErrorTitle": "Ei tapahtumia",
   "fraudReport.picker.loadMore": "Lataa lisää tapahtumia",
   "fraudReport.picker.noMatchTitle": "Yksikään tapahtuma ei vastaa hakuasi",

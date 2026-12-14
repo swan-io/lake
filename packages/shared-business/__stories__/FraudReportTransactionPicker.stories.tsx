@@ -343,6 +343,9 @@ export const NoTransactions: Story = {
 
     await waitFor(() => expect(modal.getByText("No transactions to report")).toBeVisible());
     await expect(modal.queryByText("Auchan")).toBeNull();
+    await expect(
+      modal.getByRole("heading", { name: "Select transactions" }).parentElement,
+    ).toHaveTextContent(/^Select transactions$/);
     await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -361,7 +364,7 @@ export const LoadError: Story = {
 
     await waitFor(() => expect(alert).toBeVisible());
     await expect(alert).toHaveTextContent("No transactions");
-    await expect(alert).toHaveTextContent("We couldn't load your transactions. Try again.");
+    await expect(alert).toHaveTextContent("We couldn't load the transactions. Try again.");
     await expect(modal.queryByText("REWE")).toBeNull();
     await expect(modal.getByText("Paid to")).toBeVisible();
     await expect(args.onEndReached).not.toHaveBeenCalled();
@@ -386,7 +389,7 @@ export const LoadErrorWithoutRetry: Story = {
     const modal = within(document.body);
 
     await expect(await modal.findByRole("alert")).toHaveTextContent(
-      "We couldn't load your transactions. Try again.",
+      "We couldn't load the transactions. Try again.",
     );
     await expect(modal.queryByRole("button", { name: "Try again" })).toBeNull();
   },
@@ -403,7 +406,7 @@ export const LoadErrorWhileRetrying: Story = {
       "true",
     );
     await expect(modal.getByRole("alert")).toHaveTextContent(
-      "We couldn't load your transactions. Try again.",
+      "We couldn't load the transactions. Try again.",
     );
   },
 };
@@ -513,6 +516,9 @@ export const ReportedHidden: Story = {
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await expect(modal.queryByText("Zara")).toBeNull();
+    await expect(
+      modal.getByRole("heading", { name: "Select transactions" }).parentElement,
+    ).toHaveTextContent(/^Select transactions1$/);
 
     await userEvent.click(getRowCheckbox("Select all transactions"));
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
@@ -731,7 +737,9 @@ export const OverLimit: Story = {
     );
     await expect(confirm).toBeDisabled();
 
-    const overLimitColor = getComputedStyle(modal.getByText(String(MAX_TRANSACTIONS + 2))).color;
+    const selectedCount = (count: number) =>
+      within(modal.getByText(/^Transactions selected:/)).getByText(String(count));
+    const overLimitColor = getComputedStyle(selectedCount(MAX_TRANSACTIONS + 2)).color;
 
     await userEvent.click(confirm);
 
@@ -747,9 +755,7 @@ export const OverLimit: Story = {
     await expect(modal.queryByRole("alert")).toBeNull();
     await expect(confirm).toBeEnabled();
     // The count is no longer in the colour of an error.
-    await expect(getComputedStyle(modal.getByText(String(MAX_TRANSACTIONS))).color).not.toBe(
-      overLimitColor,
-    );
+    await expect(getComputedStyle(selectedCount(MAX_TRANSACTIONS)).color).not.toBe(overLimitColor);
 
     await userEvent.click(confirm);
 

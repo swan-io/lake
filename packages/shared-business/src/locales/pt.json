@@ -240,7 +240,7 @@
   "fraudReport.picker.filters.startAfterEnd": "A data de início não pode ser posterior à data de fim.",
   "fraudReport.picker.filters.startDate": "Data de início",
   "fraudReport.picker.limitExceeded": "Pode comunicar até {max} transações de cada vez. Remova {count} para continuar.",
-  "fraudReport.picker.loadError": "Não conseguimos carregar as suas transações. Tente novamente.",
+  "fraudReport.picker.loadError": "Não conseguimos carregar as transações. Tente novamente.",
   "fraudReport.picker.loadErrorTitle": "Nenhuma transação",
   "fraudReport.picker.loadMore": "Carregar mais transações",
   "fraudReport.picker.noMatchTitle": "Nenhuma transação corresponde à sua pesquisa",
