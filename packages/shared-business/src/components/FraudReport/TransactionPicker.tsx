@@ -55,6 +55,9 @@ const styles = StyleSheet.create({
   checkbox: {
     padding: 4,
   },
+  listRow: {
+    paddingHorizontal: 0,
+  },
   confirm: {
     alignSelf: "stretch",
   },
@@ -182,7 +185,7 @@ const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
   },
   {
     id: "transactionId",
-    width: 128,
+    width: 192,
     title: t("fraudReport.transactions.transactionId"),
     renderTitle: ({ title }) => <HeaderCell text={title} />,
     renderCell: ({ item }) => (
@@ -390,6 +393,8 @@ const TransactionPickerContent = ({
           }}
           columns={columns}
           smallColumns={smallColumns}
+          headerStyle={styles.listRow}
+          rowStyle={() => styles.listRow}
           // The picker already measured its width: the list follows it.
           breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
           headerHeight={HEADER_HEIGHT}
