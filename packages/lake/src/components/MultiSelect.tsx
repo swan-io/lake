@@ -12,6 +12,7 @@ import { Box } from "./Box";
 import { FlatList } from "./FlatList";
 import { Icon } from "./Icon";
 import { InputError } from "./InputError";
+import { LakeCheckbox } from "./LakeCheckbox";
 import { Popover } from "./Popover";
 import { Pressable, PressableText } from "./Pressable";
 import { SectionList } from "./SectionList";
@@ -77,6 +78,10 @@ const styles = StyleSheet.create({
     maxHeight: ITEM_ELEMENT_HEIGHT * NB_SUGGESTION_DISPLAYED,
     minHeight: 224,
   },
+  listWithoutFilter: {
+    minHeight: 0,
+    paddingTop: 8,
+  },
   options: {
     flexGrow: 1,
     flexShrink: 1,
@@ -140,6 +145,15 @@ const styles = StyleSheet.create({
   lineInGroup: {
     paddingLeft: 24,
   },
+  checkboxLine: {
+    alignItems: "center",
+    flexDirection: "row",
+  },
+  checkboxLabel: {
+    ...texts.regular,
+    flexShrink: 1,
+    marginLeft: 12,
+  },
   emptyList: {
     height: 136,
   },
@@ -160,7 +174,7 @@ export type MultiSelectProps<Value> = {
   disabled?: boolean;
   error?: string;
   emptyResultText?: string;
-  enableGroups?: boolean;
+  enableFilter?: boolean;
   filterPlaceholder?: string;
   items: MultiSelectItem<Value>[];
   onValueChange: (values: Value[]) => void;
@@ -169,12 +183,16 @@ export type MultiSelectProps<Value> = {
   style?: StyleProp<ViewStyle>;
   values: Value[];
   id?: string;
-};
+} & (
+  | { enableGroups?: true; showCheckboxes?: false }
+  | { enableGroups: false; showCheckboxes?: boolean }
+);
 
 export const MultiSelect = <Value,>({
   color = "gray",
   disabled = false,
   emptyResultText,
+  enableFilter = true,
   enableGroups = true,
   filterPlaceholder,
   items,
@@ -182,6 +200,7 @@ export const MultiSelect = <Value,>({
   placeholder,
   renderTagGroup,
   error,
+  showCheckboxes = false,
   style,
   values,
   id,
@@ -216,11 +235,6 @@ export const MultiSelect = <Value,>({
       first(getFocusableElements(listRef.current))?.focus();
     }
   }, [visible]);
-
-  const openList = () => {
-    reopenedRef.current = listRef.current != null;
-    open();
-  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies(values): rerun effect only when values change
   useEffect(() => {
@@ -258,9 +272,32 @@ export const MultiSelect = <Value,>({
     focusRestoreRef.current = index >= 0 ? { index, skipGroupHeaders } : null;
   };
 
+  const closeWhenNothingIsLeft = (picked: Value[]) => {
+    const nothingIsLeft =
+      !enableFilter &&
+      !showCheckboxes &&
+      filteredItems.every(({ value, disabled }) => disabled === true || picked.includes(value));
+
+    if (nothingIsLeft) {
+      close();
+      focusTrigger();
+    }
+
+    return nothingIsLeft;
+  };
+
   const handleSelectItem = (item: MultiSelectItem<Value>) => {
+    if (values.includes(item.value)) {
+      onValueChange(values.filter(value => value !== item.value));
+      return;
+    }
+
     shouldScrollToBottomRef.current = true;
-    rememberFocusedIndex({ skipGroupHeaders: true });
+
+    if (!closeWhenNothingIsLeft([item.value])) {
+      rememberFocusedIndex({ skipGroupHeaders: true });
+    }
+
     onValueChange([...values, item.value]);
   };
 
@@ -276,8 +313,12 @@ export const MultiSelect = <Value,>({
 
   const handleSelectGroup = (groupItems: readonly MultiSelectItem<Value>[]) => {
     shouldScrollToBottomRef.current = true;
-    rememberFocusedIndex({ skipGroupHeaders: false });
     const items = groupItems.map(item => item.value);
+
+    if (!closeWhenNothingIsLeft(items)) {
+      rememberFocusedIndex({ skipGroupHeaders: false });
+    }
+
     const newValue = [...new Set([...values, ...items])];
     onValueChange(newValue);
   };
@@ -297,13 +338,24 @@ export const MultiSelect = <Value,>({
   );
 
   const filteredItems = useMemo(() => {
-    const remainingTags = items.filter(item => !values.includes(item.value));
+    const remainingTags = showCheckboxes
+      ? items
+      : items.filter(item => !values.includes(item.value));
     const cleanedFilter = filter.trim().toLowerCase();
 
     return cleanedFilter === ""
       ? remainingTags
       : remainingTags.filter(({ label }) => label.toLowerCase().includes(cleanedFilter));
-  }, [filter, items, values]);
+  }, [filter, items, values, showCheckboxes]);
+
+  const openList = () => {
+    if (!enableFilter && filteredItems.every(({ disabled }) => disabled === true)) {
+      return;
+    }
+
+    reopenedRef.current = listRef.current != null;
+    open();
+  };
 
   const sections = useMemo(() => {
     return Array.filterMap(
@@ -407,7 +459,12 @@ export const MultiSelect = <Value,>({
       >
         <View
           ref={listRef}
-          style={styles.list}
+          style={[styles.list, !enableFilter && styles.listWithoutFilter]}
+          onFocus={() => {
+            if (!visibleRef.current) {
+              focusTrigger();
+            }
+          }}
           onKeyDownCapture={event => {
             const { key, altKey, ctrlKey, metaKey, shiftKey } = event.nativeEvent;
             const target = event.target as unknown as HTMLElement;
@@ -432,31 +489,33 @@ export const MultiSelect = <Value,>({
             }
           }}
         >
-          <Box direction="row" alignItems="center" style={styles.filterContainer}>
-            <TextInput
-              autoComplete="off"
-              inputMode="search"
-              multiline={false}
-              rows={1}
-              onChangeText={filterValue => setFilter(filterValue)}
-              aria-label={
-                isNotNullishOrEmpty(filterPlaceholder) ? filterPlaceholder : t("common.search")
-              }
-              placeholder={filterPlaceholder}
-              value={filter}
-              blurOnSubmit={false}
-              onFocus={() => (visibleRef.current ? setFilterFocused.on() : focusTrigger())}
-              onBlur={setFilterFocused.off}
-              style={[styles.filterInput, filterFocused && styles.filterFocused]}
-            />
+          {enableFilter && (
+            <Box direction="row" alignItems="center" style={styles.filterContainer}>
+              <TextInput
+                autoComplete="off"
+                inputMode="search"
+                multiline={false}
+                rows={1}
+                onChangeText={filterValue => setFilter(filterValue)}
+                aria-label={
+                  isNotNullishOrEmpty(filterPlaceholder) ? filterPlaceholder : t("common.search")
+                }
+                placeholder={filterPlaceholder}
+                value={filter}
+                blurOnSubmit={false}
+                onFocus={() => (visibleRef.current ? setFilterFocused.on() : focusTrigger())}
+                onBlur={setFilterFocused.off}
+                style={[styles.filterInput, filterFocused && styles.filterFocused]}
+              />
 
-            <Icon
-              name="search-filled"
-              color={colors[color].primary}
-              size={20}
-              style={styles.searchIcon}
-            />
-          </Box>
+              <Icon
+                name="search-filled"
+                color={colors[color].primary}
+                size={20}
+                style={styles.searchIcon}
+              />
+            </Box>
+          )}
 
           <View role="status">
             {filteredItems.length === 0 && (
@@ -516,6 +575,7 @@ export const MultiSelect = <Value,>({
                       filter={filter}
                       item={item}
                       handleSelectItem={handleSelectItem}
+                      selected={showCheckboxes ? values.includes(item.value) : undefined}
                       style={styles.lineInGroup}
                     />
                   )}
@@ -531,6 +591,7 @@ export const MultiSelect = <Value,>({
                       filter={filter}
                       item={item}
                       handleSelectItem={handleSelectItem}
+                      selected={showCheckboxes ? values.includes(item.value) : undefined}
                     />
                   )}
                 />
@@ -550,6 +611,7 @@ type LineItemProps<Value> = {
   filter: string;
   handleSelectItem: (item: MultiSelectItem<Value>) => void;
   item: MultiSelectItem<Value>;
+  selected?: boolean;
   style?: StyleProp<TextStyle>;
 };
 
@@ -558,6 +620,7 @@ const LineItem = <Value,>({
   color,
   filter,
   handleSelectItem,
+  selected,
   style,
 }: LineItemProps<Value>) => {
   const { label, disabled = false } = item;
@@ -570,6 +633,54 @@ const LineItem = <Value,>({
     () => (disabled || cleanFilter === "" ? label : safeSplitAround(label, cleanFilter)),
     [label, disabled, cleanFilter],
   );
+
+  const content =
+    typeof tokens === "string"
+      ? tokens
+      : tokens.map((token, index) => {
+          const colored = token.toLowerCase() === cleanFilter;
+
+          if (!colored) {
+            return token;
+          }
+
+          return (
+            <Text key={index} style={{ color }}>
+              {token}
+            </Text>
+          );
+        });
+
+  if (selected !== undefined) {
+    return (
+      <Pressable
+        role="option"
+        aria-selected={selected}
+        disabled={disabled}
+        onPress={() => handleSelectItem(item)}
+        style={({ hovered, pressed }) => [
+          styles.line,
+          styles.checkboxLine,
+          style,
+          (hovered || selected) && { backgroundColor: tint50 },
+          pressed && { backgroundColor: tint100 },
+          disabled && { backgroundColor: colors.gray[50] },
+        ]}
+      >
+        <LakeCheckbox value={selected} disabled={disabled} />
+
+        <Text
+          style={[
+            styles.checkboxLabel,
+            selected && { color: colors.current.primary },
+            disabled && { color: colors.gray[100] },
+          ]}
+        >
+          {content}
+        </Text>
+      </Pressable>
+    );
+  }
 
   return (
     <PressableText
@@ -586,21 +697,7 @@ const LineItem = <Value,>({
         disabled && { backgroundColor: colors.gray[50], color: colors.gray[100] },
       ]}
     >
-      {typeof tokens === "string"
-        ? tokens
-        : tokens.map((token, index) => {
-            const colored = token.toLowerCase() === cleanFilter;
-
-            if (!colored) {
-              return token;
-            }
-
-            return (
-              <Text key={index} style={{ color }}>
-                {token}
-              </Text>
-            );
-          })}
+      {content}
     </PressableText>
   );
 };
