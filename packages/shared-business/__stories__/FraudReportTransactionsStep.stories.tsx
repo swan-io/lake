@@ -6,7 +6,7 @@ import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor"
 import { noop } from "@swan-io/lake/src/utils/function";
 import { ComponentProps } from "react";
 import { StyleSheet } from "react-native";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
 import {
   FraudReportTransactionPickerProps,
@@ -139,6 +139,11 @@ export const States = () => (
   </WithCurrentColor>
 );
 
+const getRemoveLabels = () =>
+  within(document.body)
+    .getAllByRole("button", { name: /^Remove / })
+    .map(button => button.getAttribute("aria-label"));
+
 const render = (args: Props) => (
   <WithCurrentColor variant="live">
     <Step {...args} />
@@ -152,24 +157,42 @@ export const RemoveTransaction: StoryObj<typeof TransactionsStep> = {
   play: async ({ args, canvas, userEvent }) => {
     await expect(await canvas.findByText("€12,174.74")).toBeVisible();
     await expect(canvas.getAllByText("3")).toHaveLength(2);
+    await expect(
+      canvas.getByRole("img", { name: "Remove transaction from the report" }),
+    ).toBeVisible();
+    await expect(getRemoveLabels()).toEqual([
+      "Remove REWE, €3,010.99, 04/11/2026",
+      "Remove IKEA, €8,506.00, 26/07/2026",
+      "Remove Edeka, €657.75, 27/05/2026",
+    ]);
+
+    await userEvent.click(canvas.getByRole("columnheader", { name: "Date" }));
+
+    await waitFor(() =>
+      expect(getRemoveLabels()).toEqual([
+        "Remove Edeka, €657.75, 27/05/2026",
+        "Remove IKEA, €8,506.00, 26/07/2026",
+        "Remove REWE, €3,010.99, 04/11/2026",
+      ]),
+    );
 
     await userEvent.click(
-      canvas.getByRole("button", { name: "Remove IKEA, €8,506.00, 26/07/2026" }),
+      canvas.getByRole("button", { name: "Remove REWE, €3,010.99, 04/11/2026" }),
     );
 
-    await waitFor(() => expect(canvas.queryByText("IKEA")).toBeNull());
+    await waitFor(() => expect(canvas.queryByText("REWE")).toBeNull());
     await waitFor(() =>
       expect(
-        canvas.getByRole("button", { name: "Remove Edeka, €657.75, 27/05/2026" }),
+        canvas.getByRole("button", { name: "Remove IKEA, €8,506.00, 26/07/2026" }),
       ).toHaveFocus(),
     );
-    await expect(await canvas.findByText("€3,668.74")).toBeVisible();
+    await expect(await canvas.findByText("€9,163.75")).toBeVisible();
     await expect(canvas.getAllByText("2")).toHaveLength(2);
 
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await expect(args.onNext).toHaveBeenCalledTimes(1);
-    await expect(args.onNext).toHaveBeenCalledWith({ transactions: [rewe, edeka] });
+    await expect(args.onNext).toHaveBeenCalledWith({ transactions: [edeka, ikea] });
   },
 };
 

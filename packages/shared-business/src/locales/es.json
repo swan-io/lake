@@ -290,6 +290,7 @@
   "fraudReport.transactions.paymentMethod.sepaCreditTransfer": "Transferencia SEPA",
   "fraudReport.transactions.paymentMethod.sepaInstantCreditTransfer": "Transferencia SEPA inmediata",
   "fraudReport.transactions.remove": "Elimina {counterparty}, {amount}, {date}",
+  "fraudReport.transactions.removeHelp": "Quitar la transacción de la notificación",
   "fraudReport.transactions.select": "Seleccionar operaciones",
   "fraudReport.transactions.selectedCount": "Operaciones seleccionadas: <highlight>{count}</highlight>",
   "fraudReport.transactions.sentBack.alreadyReported": "{count} de las operaciones seleccionadas ya se habían denunciado. Elimínalas para continuar.",

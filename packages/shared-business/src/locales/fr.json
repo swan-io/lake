@@ -290,6 +290,7 @@
   "fraudReport.transactions.paymentMethod.sepaCreditTransfer": "Virement SEPA",
   "fraudReport.transactions.paymentMethod.sepaInstantCreditTransfer": "Virement SEPA instantané",
   "fraudReport.transactions.remove": "Retirer {counterparty}, {amount}, {date}",
+  "fraudReport.transactions.removeHelp": "Retirer la transaction du signalement",
   "fraudReport.transactions.select": "Sélectionner des transactions",
   "fraudReport.transactions.selectedCount": "Transactions sélectionnées : <highlight>{count}</highlight>",
   "fraudReport.transactions.sentBack.alreadyReported": "{count} des transactions que vous avez sélectionnées ont déjà été signalées. Retirez-les pour continuer.",

@@ -290,6 +290,7 @@
   "fraudReport.transactions.paymentMethod.sepaCreditTransfer": "SEPA-tilisiirto",
   "fraudReport.transactions.paymentMethod.sepaInstantCreditTransfer": "SEPA-pikasiirto",
   "fraudReport.transactions.remove": "Poista {counterparty}, {amount}, {date}",
+  "fraudReport.transactions.removeHelp": "Poista tapahtuma ilmoituksesta",
   "fraudReport.transactions.select": "Valitse tapahtumat",
   "fraudReport.transactions.selectedCount": "Valitut tapahtumat: <highlight>{count}</highlight>",
   "fraudReport.transactions.sentBack.alreadyReported": "{count} valitsemistasi tapahtumista on jo ilmoitettu. Poista ne, jotta voit jatkaa.",

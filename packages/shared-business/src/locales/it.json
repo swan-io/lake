@@ -290,6 +290,7 @@
   "fraudReport.transactions.paymentMethod.sepaCreditTransfer": "Bonifico SEPA",
   "fraudReport.transactions.paymentMethod.sepaInstantCreditTransfer": "Bonifico istantaneo SEPA",
   "fraudReport.transactions.remove": "Rimuovere {counterparty}, {amount}, {date}",
+  "fraudReport.transactions.removeHelp": "Rimuovi la transazione dalla segnalazione",
   "fraudReport.transactions.select": "Selezioni le transazioni",
   "fraudReport.transactions.selectedCount": "Transazioni selezionate: <highlight>{count}</highlight>",
   "fraudReport.transactions.sentBack.alreadyReported": "{count} delle transazioni selezionate sono già state segnalate. Le rimuova per continuare.",

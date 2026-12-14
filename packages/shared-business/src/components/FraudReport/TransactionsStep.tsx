@@ -1,13 +1,14 @@
 import { Box } from "@swan-io/lake/src/components/Box";
-import { Cell } from "@swan-io/lake/src/components/Cells";
+import { Cell, HeaderCell } from "@swan-io/lake/src/components/Cells";
 import { EmptyView } from "@swan-io/lake/src/components/EmptyView";
 import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
+import { InformationTooltip } from "@swan-io/lake/src/components/LakeTooltip";
 import { ColumnConfig, PlainListView } from "@swan-io/lake/src/components/PlainListView";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
 import { Tile } from "@swan-io/lake/src/components/Tile";
 import { backgroundColor } from "@swan-io/lake/src/constants/design";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { removeDuplicateTransactions } from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
@@ -39,8 +40,12 @@ type Props = FraudReportStepProps<"transactions"> & {
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
 };
 
+type DateSort = "Asc" | "Desc";
+
 type ExtraInfo = {
   disabled: boolean;
+  sort: DateSort;
+  onSortChange: (direction: DateSort) => void;
   onRemove: (id: string) => void;
   setRemoveButton: (id: string, element: View | null) => void;
 };
@@ -48,8 +53,18 @@ type ExtraInfo = {
 const removeColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
   id: "remove",
   width: 56,
-  title: "",
-  renderTitle: () => null,
+  title: t("fraudReport.transactions.removeHelp"),
+  renderTitle: ({ title }) => (
+    <Cell align="center">
+      <InformationTooltip
+        text={title}
+        focusable={true}
+        placement="left"
+        iconSize={18}
+        width={192}
+      />
+    </Cell>
+  ),
   renderCell: ({ item, extraInfo: { disabled, onRemove, setRemoveButton } }) => (
     <Cell align="right">
       <LakeButton
@@ -71,7 +86,17 @@ const removeColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
 };
 
 const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
-  ...getTransactionColumns<ExtraInfo>(),
+  ...getTransactionColumns<ExtraInfo>().map(
+    (column): ColumnConfig<FraudReportTransaction, ExtraInfo> =>
+      column.id === "date"
+        ? {
+            ...column,
+            renderTitle: ({ title, extraInfo: { sort, onSortChange } }) => (
+              <HeaderCell text={title} sort={sort} onPress={onSortChange} />
+            ),
+          }
+        : column,
+  ),
   removeColumn,
 ];
 
@@ -83,6 +108,7 @@ const smallColumns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
 export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPicker }: Props) => {
   const small = useFraudReportSmallLayout();
   const [transactions, setTransactions] = useState(values.transactions);
+  const [sort, setSort] = useState<DateSort>("Desc");
   const [pickerVisible, setPickerVisible] = useState(false);
   const removeButtons = useRef(new Map<string, View>());
   const selectButtonRef = useRef<View>(null);
@@ -99,9 +125,17 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
     }
   }, [focusAfterRemove]);
 
+  const sortedTransactions = useMemo(
+    () =>
+      [...transactions].sort(
+        (a, b) => (sort === "Asc" ? 1 : -1) * a.executionDate.localeCompare(b.executionDate),
+      ),
+    [transactions, sort],
+  );
+
   const removeTransaction = (id: string) => {
-    const index = transactions.findIndex(item => item.id === id);
-    const next = transactions[index + 1] ?? transactions[index - 1];
+    const index = sortedTransactions.findIndex(item => item.id === id);
+    const next = sortedTransactions[index + 1] ?? sortedTransactions[index - 1];
     setFocusAfterRemove({ id: next?.id ?? null });
     setTransactions(transactions.filter(item => item.id !== id));
   };
@@ -155,10 +189,12 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
         ) : (
           <TransactionList>
             <PlainListView
-              data={transactions}
+              data={sortedTransactions}
               keyExtractor={({ id }) => id}
               extraInfo={{
                 disabled: loading === true,
+                sort,
+                onSortChange: setSort,
                 onRemove: removeTransaction,
                 setRemoveButton: (id, element) => {
                   if (element === null) {

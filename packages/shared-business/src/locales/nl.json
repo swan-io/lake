@@ -290,6 +290,7 @@
   "fraudReport.transactions.paymentMethod.sepaCreditTransfer": "SEPA-overschrijving",
   "fraudReport.transactions.paymentMethod.sepaInstantCreditTransfer": "Instant SEPA-overschrijving",
   "fraudReport.transactions.remove": "Verwijder {counterparty}, {amount}, {date}",
+  "fraudReport.transactions.removeHelp": "Verwijder de transactie uit de melding",
   "fraudReport.transactions.select": "Selecteer transacties",
   "fraudReport.transactions.selectedCount": "Geselecteerde transacties: <highlight>{count}</highlight>",
   "fraudReport.transactions.sentBack.alreadyReported": "{count} van de transacties die je hebt geselecteerd, zijn al gemeld. Verwijder ze om door te gaan.",
