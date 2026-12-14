@@ -116,24 +116,24 @@ const Step = ({
 export const States = () => (
   <WithCurrentColor variant="live">
     <StoryBlock title="Transactions step" description={["The transactions the user reports"]}>
-      <StoryPart title="Selected transactions">
-        <Step />
-      </StoryPart>
-
       <StoryPart title="No transaction selected">
         <Step values={{ transactions: [] }} />
+      </StoryPart>
+
+      <StoryPart title="Selected transactions">
+        <Step />
       </StoryPart>
 
       <StoryPart title="Saving">
         <Step loading={true} />
       </StoryPart>
 
-      <StoryPart title="Selected transactions, mobile" style={styles.mobile}>
-        <Step />
-      </StoryPart>
-
       <StoryPart title="No transaction selected, mobile" style={styles.mobile}>
         <Step values={{ transactions: [] }} />
+      </StoryPart>
+
+      <StoryPart title="Selected transactions, mobile" style={styles.mobile}>
+        <Step />
       </StoryPart>
     </StoryBlock>
   </WithCurrentColor>
