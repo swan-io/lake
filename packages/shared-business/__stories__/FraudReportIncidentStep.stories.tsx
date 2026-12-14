@@ -98,7 +98,7 @@ export const States: StoryObj<typeof IncidentStep> = {
     }
 
     await canvas.findByText("Select Yes or No.");
-    await canvas.findByText("Use 2,000 characters or fewer.");
+    await canvas.findByText("Keep this under 2,000 characters.");
   },
 };
 
@@ -133,7 +133,7 @@ export const InvalidAnswers: StoryObj<typeof IncidentStep> = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
-    await expect(await canvas.findByText("Use 2,000 characters or fewer.")).toBeVisible();
+    await expect(await canvas.findByText("Keep this under 2,000 characters.")).toBeVisible();
     await expect(await canvas.findByText("Enter a date that's today or earlier.")).toBeVisible();
     await expect(args.onNext).not.toHaveBeenCalled();
   },
