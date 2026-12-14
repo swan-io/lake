@@ -9,10 +9,10 @@ import { InformationTooltip } from "@swan-io/lake/src/components/LakeTooltip";
 import { RadioGroup } from "@swan-io/lake/src/components/RadioGroup";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
-import { colors } from "@swan-io/lake/src/constants/design";
+import { colors, radii, spacings } from "@swan-io/lake/src/constants/design";
 import { isNotNullish, isNullishOrEmpty } from "@swan-io/lake/src/utils/nullish";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import {
   FraudReportAccountMembership,
@@ -23,13 +23,65 @@ import {
   getVictimChange,
   VictimAnswer,
 } from "../../utils/fraudReport/victim";
-import { formatNestedMessage, t } from "../../utils/i18n";
+import { t } from "../../utils/i18n";
 import { ConfirmModal } from "../ConfirmModal";
 import {
   FraudReportFooter,
   FraudReportStepProps,
   useFraudReportSmallLayout,
 } from "./FraudReportLayout";
+
+const styles = StyleSheet.create({
+  reportingFor: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 40,
+    paddingHorizontal: spacings[16],
+    borderRadius: radii[6],
+    borderWidth: 1,
+    borderColor: colors.gray[50],
+    backgroundColor: colors.gray[50],
+  },
+  name: {
+    flexShrink: 0,
+    maxWidth: "100%",
+  },
+  email: {
+    flexShrink: 1,
+    fontStyle: "italic",
+  },
+});
+
+const NameAndEmail = ({
+  name,
+  email,
+  nameColor = colors.gray[900],
+}: {
+  name: string;
+  email?: string;
+  nameColor?: string;
+}) => (
+  <>
+    <LakeText color={nameColor} numberOfLines={1} style={styles.name}>
+      {name}
+    </LakeText>
+
+    {isNullishOrEmpty(email) ? null : (
+      <>
+        <Space width={8} />
+
+        <LakeText
+          variant="smallRegular"
+          color={colors.gray[600]}
+          numberOfLines={1}
+          style={styles.email}
+        >
+          {email}
+        </LakeText>
+      </>
+    )}
+  </>
+);
 
 type Props = FraudReportStepProps<"victimAccountMembershipId"> & {
   transactions: FraudReportTransaction[];
@@ -53,7 +105,6 @@ export const VictimStep = ({
   const small = useFraudReportSmallLayout();
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
-  const answerRef = useRef<View>(null);
   const memberRef = useRef<View>(null);
   const loadFailedRef = useRef(accountMembershipsLoadFailed);
   const listedMemberships = accountMembershipsLoadFailed ? [] : accountMemberships;
@@ -91,9 +142,6 @@ export const VictimStep = ({
 
   const reportsForThemselvesOnly = currentAccountMembership.isSome() && !canReportForOthers;
 
-  const answerError =
-    showErrors && choice.answer.isNone() ? t("fraudReport.victim.forYourselfRequired") : undefined;
-
   const memberError =
     showErrors && selectedId.isNone() ? t("fraudReport.victim.memberRequired") : undefined;
 
@@ -105,13 +153,11 @@ export const VictimStep = ({
   const memberItems = getOtherAccountMemberships({
     currentAccountMembership,
     accountMemberships: listedMemberships,
-  }).map(({ id, name, phoneNumber }) => ({
+  }).map(({ id, name, email }) => ({
     name,
     value: id,
-    phoneNumber,
-    searchTerms: isNullishOrEmpty(phoneNumber)
-      ? undefined
-      : [phoneNumber, phoneNumber.replace(/\s/g, "")],
+    email,
+    searchTerms: isNullishOrEmpty(email) ? undefined : [email],
   }));
 
   const memberPicker = accountMembershipsLoadFailed ? (
@@ -139,7 +185,11 @@ export const VictimStep = ({
       label={t("fraudReport.victim.memberLabel")}
       help={
         small || currentAccountMembership.isNone() ? undefined : (
-          <InformationTooltip text={t("fraudReport.victim.memberHelp")} focusable={true} />
+          <InformationTooltip
+            text={t("fraudReport.victim.memberHelp")}
+            focusable={true}
+            width={180}
+          />
         )
       }
       render={id => (
@@ -150,18 +200,15 @@ export const VictimStep = ({
           hasSearch={true}
           searchPlaceholder={t("fraudReport.victim.searchMember")}
           renderItem={(item, isSelected) => (
-            <Box direction="column">
-              <LakeText color={isSelected ? colors.gray[800] : colors.gray[900]} numberOfLines={1}>
-                {item.name}
-              </LakeText>
-
-              {isNullishOrEmpty(item.phoneNumber) ? null : (
-                <LakeText variant="smallRegular" color={colors.gray[600]}>
-                  {item.phoneNumber}
-                </LakeText>
-              )}
+            <Box direction="row" alignItems="center">
+              <NameAndEmail
+                name={item.name}
+                email={item.email}
+                nameColor={isSelected ? colors.gray[800] : colors.gray[900]}
+              />
             </Box>
           )}
+          renderValue={item => <NameAndEmail name={item.name} email={item.email} />}
           value={selectedId.toUndefined()}
           error={memberError}
           onValueChange={value =>
@@ -189,13 +236,21 @@ export const VictimStep = ({
               <LakeLabel
                 type="view"
                 label={t("fraudReport.victim.yourselfLabel")}
-                help={
-                  small ? undefined : (
-                    <InformationTooltip
-                      text={t("fraudReport.victim.yourselfHelp")}
-                      focusable={true}
-                    />
-                  )
+                readOnlyColor={colors.gray[700]}
+                extra={
+                  small
+                    ? undefined
+                    : () => (
+                        <>
+                          <Space width={12} />
+
+                          <InformationTooltip
+                            text={t("fraudReport.victim.yourselfHelp")}
+                            focusable={true}
+                            width={180}
+                          />
+                        </>
+                      )
                 }
                 render={() => <LakeText color={colors.gray[900]}>{current.name}</LakeText>}
               />
@@ -206,10 +261,8 @@ export const VictimStep = ({
                   label={t("fraudReport.victim.forYourself")}
                   render={() => (
                     <RadioGroup
-                      ref={answerRef}
                       direction={small ? "column" : "row"}
                       items={answerItems}
-                      error={answerError}
                       value={choice.answer.toUndefined()}
                       onValueChange={answer => {
                         setShowErrors(false);
@@ -220,20 +273,16 @@ export const VictimStep = ({
                 />
 
                 {choice.answer.toUndefined() === "Myself" ? (
-                  <>
-                    <Space height={16} />
-
-                    <LakeText variant="medium" color={colors.gray[700]}>
-                      {formatNestedMessage("fraudReport.victim.reportingFor", {
-                        name: current.name,
-                        highlight: chunks => (
-                          <LakeText variant="medium" color={colors.current[500]}>
-                            {chunks}
-                          </LakeText>
-                        ),
-                      })}
-                    </LakeText>
-                  </>
+                  <LakeLabel
+                    type="view"
+                    label={t("fraudReport.victim.yourselfLabel")}
+                    readOnlyColor={colors.gray[700]}
+                    render={() => (
+                      <View style={styles.reportingFor}>
+                        <NameAndEmail name={current.name} email={current.email} />
+                      </View>
+                    )}
+                  />
                 ) : null}
 
                 {choice.answer.toUndefined() === "SomeoneElse" ? memberPicker : null}
@@ -247,7 +296,7 @@ export const VictimStep = ({
           setShowErrors(true);
 
           victim.match({
-            None: () => (memberRef.current ?? answerRef.current)?.focus(),
+            None: () => memberRef.current?.focus(),
             Some: victimAccountMembershipId => {
               const { removed } = getVictimChange({
                 transactions,

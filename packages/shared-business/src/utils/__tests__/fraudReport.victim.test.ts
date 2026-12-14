@@ -39,13 +39,25 @@ describe("getOtherAccountMemberships", () => {
 });
 
 describe("getInitialVictimChoice", () => {
-  test.each([
-    {
-      name: "nothing chosen yet",
+  test("starts a member who hasn't chosen yet on reporting for themselves", () => {
+    const choice = getInitialVictimChoice({
+      currentAccountMembership: asMember,
       victimAccountMembershipId: undefined,
-      answer: undefined,
-      victim: undefined,
-    },
+    });
+
+    expect(choice.answer.toUndefined()).toBe("Myself");
+
+    expect(
+      getVictimAccountMembershipId({
+        currentAccountMembership: asMember,
+        accountMemberships,
+        canReportForOthers: true,
+        choice,
+      }).toUndefined(),
+    ).toBe("member-1");
+  });
+
+  test.each([
     {
       name: "the member themselves",
       victimAccountMembershipId: "member-1",

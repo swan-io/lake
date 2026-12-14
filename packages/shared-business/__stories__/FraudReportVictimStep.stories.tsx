@@ -29,12 +29,12 @@ const styles = StyleSheet.create({
 const julia: FraudReportAccountMembership = {
   id: "member-1",
   name: "Julia Fox",
-  phoneNumber: "+33 6 12 34 56 78",
+  email: "julia-fox@company.io",
 };
 
 const accountMemberships: FraudReportAccountMembership[] = [
   julia,
-  { id: "member-2", name: "Nicolas Saison", phoneNumber: "+33 6 98 76 54 32" },
+  { id: "member-2", name: "Nicolas Saison", email: "nicolas.saison@company.io" },
   { id: "member-3", name: "Ada Lovelace" },
 ];
 
@@ -109,10 +109,6 @@ export const Interactive = () => (
 export const States = () => (
   <WithCurrentColor variant="live">
     <StoryBlock title="Victim step" description={["Victim step states"]}>
-      <StoryPart title="Member, no answer yet">
-        <Step currentAccountMembership={asMember} />
-      </StoryPart>
-
       <StoryPart title="Member, reporting for themselves">
         <Step currentAccountMembership={asMember} victimAccountMembershipId="member-1" />
       </StoryPart>
@@ -311,8 +307,8 @@ export const SearchMembers: StoryObj<typeof VictimStep> = {
     );
 
     const list = within(document.body);
-    const phoneNumber = await list.findByText("+33 6 98 76 54 32");
-    await waitFor(() => expect(phoneNumber).toBeVisible());
+    const email = await list.findByText("nicolas.saison@company.io");
+    await waitFor(() => expect(email).toBeVisible());
 
     await userEvent.type(list.getByPlaceholderText("Search for a member"), "Ada");
 
@@ -320,14 +316,16 @@ export const SearchMembers: StoryObj<typeof VictimStep> = {
     await expect(list.getByRole("option", { name: "Ada Lovelace" })).toBeVisible();
 
     await userEvent.clear(list.getByPlaceholderText("Search for a member"));
-    await userEvent.type(list.getByPlaceholderText("Search for a member"), "+33 6 98 76 54 32");
+    await userEvent.type(
+      list.getByPlaceholderText("Search for a member"),
+      "Nicolas.Saison@company.io",
+    );
 
-    await expect(await list.findByRole("option", { name: /Nicolas Saison/ })).toBeVisible();
+    await userEvent.click(await list.findByRole("option", { name: /Nicolas Saison/ }));
 
-    await userEvent.clear(list.getByPlaceholderText("Search for a member"));
-    await userEvent.type(list.getByPlaceholderText("Search for a member"), "+33698765432");
-
-    await expect(await list.findByRole("option", { name: /Nicolas Saison/ })).toBeVisible();
+    await expect(
+      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
+    ).toHaveTextContent("Nicolas Saisonnicolas.saison@company.io");
   },
 };
 
@@ -602,7 +600,7 @@ export const OperatorWithoutTheRight: StoryObj<typeof VictimStep> = {
   },
 };
 
-export const MissingAnswer: StoryObj<typeof VictimStep> = {
+export const ReportForYourselfByDefault: StoryObj<typeof VictimStep> = {
   args: {
     currentAccountMembership: asMember,
     accountMemberships,
@@ -613,26 +611,11 @@ export const MissingAnswer: StoryObj<typeof VictimStep> = {
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas, userEvent }) => {
-    const next = canvas.getByRole("button", { name: "Continue" });
-    await expect(next).toBeEnabled();
+    await expect(canvas.getByText("You are reporting for")).toBeVisible();
+    await expect(canvas.getByText("Julia Fox")).toBeVisible();
+    await expect(canvas.getByText("julia-fox@company.io")).toBeVisible();
 
-    await userEvent.click(next);
-
-    await expect(await canvas.findByText("Select Yes or No.")).toBeVisible();
-    await expect(canvas.getByText("Yes").closest('[tabindex="0"]')).toHaveFocus();
-    await expect(args.onNext).not.toHaveBeenCalled();
-
-    await userEvent.click(canvas.getByText("No"));
-
-    await expect(canvas.queryByText("Select Yes or No.")).toBeNull();
-    await expect(
-      await canvas.findByRole("button", { name: /Who are you reporting for\?/ }),
-    ).toBeVisible();
-    await expect(canvas.queryByText("Select who you're reporting for.")).toBeNull();
-
-    await userEvent.click(canvas.getByText("Yes"));
-
-    await userEvent.click(next);
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
   },
@@ -653,9 +636,16 @@ export const MissingMember: StoryObj<typeof VictimStep> = {
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
     await expect(await canvas.findByText("Select who you're reporting for.")).toBeVisible();
-    await expect(canvas.queryByText("Select Yes or No.")).toBeNull();
     await expect(canvas.getByRole("button", { name: /Who are you reporting for\?/ })).toHaveFocus();
     await expect(args.onNext).not.toHaveBeenCalled();
+
+    await userEvent.click(canvas.getByText("Yes"));
+
+    await expect(canvas.queryByText("Select who you're reporting for.")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await expect(args.onNext).toHaveBeenCalledWith({ victimAccountMembershipId: "member-1" });
   },
 };
 
