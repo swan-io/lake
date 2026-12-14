@@ -8,7 +8,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
 import { TransactionPicker } from "../src/components/FraudReport/TransactionPicker";
 import { TransactionsStep } from "../src/components/FraudReport/TransactionsStep";
-import { createFakeTransaction } from "../src/utils/fraudReport/fakeApi";
+import { createFakeTransaction, sortPickerRowsByDate } from "../src/utils/fraudReport/fakeApi";
 import { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
 import {
   FraudReportPickerFilters,
@@ -149,6 +149,21 @@ const zara = createRow(
 const rows = [rewe, edeka, lidl, ikea, carrefour, auchan, decathlon, primark, asos, tesco, zara];
 const selected = [rewe.transaction, edeka.transaction];
 
+const Picker = ({ rows: storyRows, onSortChange, ...props }: Props) => {
+  const [direction, setDirection] = useState<"Asc" | "Desc">("Desc");
+
+  return (
+    <TransactionPicker
+      {...props}
+      rows={sortPickerRowsByDate(storyRows, direction)}
+      onSortChange={next => {
+        setDirection(next);
+        onSortChange(next);
+      }}
+    />
+  );
+};
+
 const render = ({
   rows: storyRows = rows,
   selected: storySelected = selected,
@@ -156,10 +171,11 @@ const render = ({
   visible = true,
   onConfirm = noop,
   onClose = noop,
+  onSortChange = noop,
   ...props
 }: Partial<Props>) => (
   <WithCurrentColor variant="live">
-    <TransactionPicker
+    <Picker
       {...props}
       visible={visible}
       rows={storyRows}
@@ -167,6 +183,7 @@ const render = ({
       victimAccountMembershipId={victimAccountMembershipId}
       onConfirm={onConfirm}
       onClose={onClose}
+      onSortChange={onSortChange}
     />
   </WithCurrentColor>
 );
@@ -175,10 +192,16 @@ type Story = StoryObj<typeof TransactionPicker>;
 
 const getRowCheckbox = (name: string) => within(document.body).getByRole("checkbox", { name });
 
+const getRowLabels = () =>
+  within(document.body)
+    .getAllByRole("checkbox")
+    .map(checkbox => checkbox.getAttribute("aria-label"))
+    .filter(label => label !== "Select all transactions");
+
 export const Default: Story = {
-  args: { onConfirm: fn(), onClose: fn() },
+  args: { onConfirm: fn(), onClose: fn(), onSortChange: fn() },
   render,
-  play: async () => {
+  play: async ({ args, userEvent }) => {
     const modal = within(document.body);
 
     await waitFor(() => expect(modal.getByText("Select transactions")).toBeVisible());
@@ -191,6 +214,21 @@ export const Default: Story = {
       "aria-checked",
       "mixed",
     );
+    await expect(getRowLabels()[0]).toMatch(/^Select REWE,/);
+
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
+
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("Asc");
+    await waitFor(() => expect(getRowLabels()[0]).toMatch(/^Select Primark,/));
+    await expect(getRowCheckbox("Select REWE, €3,010.99, 04/11/2026")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
+
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("Desc");
+    await waitFor(() => expect(getRowLabels()[0]).toMatch(/^Select REWE,/));
   },
 };
 
@@ -636,7 +674,7 @@ export const KeepsRowsNotListed: Story = {
 };
 
 export const Close: Story = {
-  args: { onConfirm: fn(), onClose: fn() },
+  args: { onConfirm: fn(), onClose: fn(), onSortChange: fn() },
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, userEvent }) => {
@@ -645,9 +683,11 @@ export const Close: Story = {
     await userEvent.click(
       await modal.findByRole("checkbox", { name: "Select Lidl, €9,434.69, 03/11/2026" }),
     );
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
     await userEvent.click(modal.getByRole("button", { name: "Close" }));
 
     await expect(args.onClose).toHaveBeenCalledTimes(1);
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("Desc");
 
     await userEvent.keyboard("{Escape}");
 
@@ -664,7 +704,7 @@ const InStep = ({ onNext }: { onNext: ComponentProps<typeof TransactionsStep>["o
         onNext={onNext}
         onPrevious={noop}
         renderPicker={props => (
-          <TransactionPicker {...props} rows={rows} victimAccountMembershipId={VICTIM} />
+          <Picker {...props} rows={rows} victimAccountMembershipId={VICTIM} onSortChange={noop} />
         )}
       />
     </FraudReportLayout>
@@ -1250,6 +1290,20 @@ export const FiltersRestartPaging: Story = {
     await modal.findByRole("button", { name: "Load more transactions" });
     await userEvent.click(modal.getByRole("button", { name: "Amount" }));
     await userEvent.type(await modal.findByRole("textbox", { name: "Amount" }), "12{Enter}");
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();
+  },
+};
+
+export const SortRestartsPaging: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: () => <PagedWithFilters />,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+
+    await modal.findByRole("button", { name: "Load more transactions" });
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();

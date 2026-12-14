@@ -13,6 +13,7 @@ import {
   createFakeFraudReportApi,
   createFakeTransaction,
   FakeFraudReportApiConfig,
+  sortPickerRowsByDate,
 } from "../src/utils/fraudReport/fakeApi";
 import type { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
 import type { FraudReportAccountMembership } from "../src/utils/fraudReport/victim";
@@ -92,13 +93,15 @@ const Report = ({
 }: ReportProps) => {
   const [api] = useState(makeApi);
   const [left, setLeft] = useState(false);
+  const [sort, setSort] = useState<"Asc" | "Desc">("Desc");
   const flow = useFraudReportFlow({ api, onExit: () => setLeft(true), canReportForOthers });
 
   const renderPicker = (props: FraudReportTransactionPickerProps) => (
     <TransactionPicker
       {...props}
-      rows={rows}
+      rows={sortPickerRowsByDate(rows, sort)}
       victimAccountMembershipId={flow.values.victimAccountMembershipId}
+      onSortChange={setSort}
     />
   );
 

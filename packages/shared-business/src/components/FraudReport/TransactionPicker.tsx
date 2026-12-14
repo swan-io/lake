@@ -77,11 +77,16 @@ type Props = FraudReportTransactionPickerProps & {
   // search after a pause in typing), and with none when the picker closes with some set: each
   // opening starts without filters. The app loads the matching rows and passes them as `rows`.
   onFiltersChange?: (filters: FraudReportPickerFilters) => void;
+  onSortChange: (direction: DateSort) => void;
   loadFailed?: boolean;
   onRetry?: () => void;
 };
 
+type DateSort = "Asc" | "Desc";
+
 type ExtraInfo = {
+  sort: DateSort;
+  onSortChange: (direction: DateSort) => void;
   selection: FraudReportTransaction[];
   selectAllValue: boolean | "mixed";
   selectAllDisabled: boolean;
@@ -145,7 +150,9 @@ const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
     id: "date",
     width: 112,
     title: t("fraudReport.transactions.date"),
-    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderTitle: ({ title, extraInfo: { sort, onSortChange } }) => (
+      <HeaderCell text={title} sort={sort} onPress={onSortChange} />
+    ),
     renderCell: ({ item }) => <TextCell text={formatTransactionDate(item)} />,
   },
   {
@@ -231,6 +238,8 @@ type ContentProps = Pick<
   large: boolean;
   filters: FraudReportPickerFilters;
   onFiltersPatch?: (patch: FraudReportPickerFilters) => void;
+  sort: DateSort;
+  onSortChange: (direction: DateSort) => void;
   selection: FraudReportTransaction[];
   onSelectionChange: (selection: FraudReportTransaction[]) => void;
   onConfirm: () => void;
@@ -246,6 +255,8 @@ const TransactionPickerContent = ({
   large,
   filters,
   onFiltersPatch,
+  sort,
+  onSortChange,
   onEndReached,
   onRetry,
   onSelectionChange,
@@ -291,9 +302,12 @@ const TransactionPickerContent = ({
     restarted: false,
   });
 
-  // Other filters bring another list: its pages are counted from the start.
-  const [countedFilters, setCountedFilters] = useState(filters);
-  const base = filters === countedFilters ? pages : restartPickerPages(pages);
+  // Other filters or another order bring another list: its pages are counted from the start.
+  const [countedList, setCountedList] = useState({ filters, sort });
+  const base =
+    filters === countedList.filters && sort === countedList.sort
+      ? pages
+      : restartPickerPages(pages);
 
   // The user asked for more after a pause: the page it brings starts the count again.
   const [requested, setRequested] = useState(false);
@@ -309,7 +323,7 @@ const TransactionPickerContent = ({
 
   if (currentPages !== pages) {
     setPages(currentPages);
-    setCountedFilters(filters);
+    setCountedList({ filters, sort });
     setRequested(false);
   }
 
@@ -380,6 +394,8 @@ const TransactionPickerContent = ({
           data={shown}
           keyExtractor={({ id }) => id}
           extraInfo={{
+            sort,
+            onSortChange,
             selection,
             selectAllValue: getSelectAllValue(selection, shown),
             selectAllDisabled: shown.length === 0,
@@ -479,11 +495,13 @@ export const TransactionPicker = ({
   onConfirm,
   onClose,
   onFiltersChange,
+  onSortChange,
   ...props
 }: Props) => {
   const [selection, setSelection] = useState(selected);
   const [wasVisible, setWasVisible] = useState(visible);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState<DateSort>("Desc");
   const [openCount, setOpenCount] = useState(0);
 
   const listedCount = useMemo(
@@ -498,6 +516,7 @@ export const TransactionPicker = ({
     if (visible) {
       setSelection(selected);
       setFilters(NO_FILTERS);
+      setSort("Desc");
       setOpenCount(openCount + 1);
     }
   }
@@ -517,9 +536,17 @@ export const TransactionPicker = ({
     }
   };
 
+  const changeSort = (next: DateSort) => {
+    if (next !== sort) {
+      setSort(next);
+      onSortChange(next);
+    }
+  };
+
   // The app goes back to the rows without filters, ready for the next opening.
   const leave = (callback: () => void) => {
     changeFilters(NO_FILTERS);
+    changeSort("Desc");
     callback();
   };
 
@@ -550,6 +577,8 @@ export const TransactionPicker = ({
                     }
                   }
             }
+            sort={sort}
+            onSortChange={changeSort}
             selection={selection}
             onSelectionChange={setSelection}
             onConfirm={() => leave(() => onConfirm(selection))}
