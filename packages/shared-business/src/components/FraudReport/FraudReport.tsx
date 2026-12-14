@@ -1,8 +1,10 @@
 import { Option } from "@bloodyowl/boxed";
 import { BulletList } from "@swan-io/lake/src/components/BulletList";
 import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
+import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { colors } from "@swan-io/lake/src/constants/design";
+import { useBoolean } from "@swan-io/lake/src/hooks/useBoolean";
 import { ReactElement, ReactNode, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { match } from "ts-pattern";
@@ -12,6 +14,7 @@ import type { FraudReportDocument } from "../../utils/fraudReport/documents";
 import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import type { FraudReportAccountMembership } from "../../utils/fraudReport/victim";
+import { t } from "../../utils/i18n";
 import { CardDetailsStep } from "./CardDetailsStep";
 import { DocumentsStep } from "./DocumentsStep";
 import { FraudReportLayout, useFraudReportSmallLayout } from "./FraudReportLayout";
@@ -21,7 +24,11 @@ import { IntroStep } from "./IntroStep";
 import { RejectedStep } from "./RejectedStep";
 import { ReviewStep } from "./ReviewStep";
 import { SubmittedStep } from "./SubmittedStep";
-import { formatTransactionAmount, formatTransactionDate } from "./TransactionRows";
+import {
+  formatTransactionAmount,
+  formatTransactionDate,
+  getPaymentMethodLabel,
+} from "./TransactionRows";
 import { FraudReportTransactionPickerProps, TransactionsStep } from "./TransactionsStep";
 import { TransferDetailsStep } from "./TransferDetailsStep";
 import { VictimStep } from "./VictimStep";
@@ -51,23 +58,43 @@ const ErrorAlert = ({
   details: ReturnType<typeof getSentBackDetails>;
 }) => {
   const small = useFraudReportSmallLayout();
+  const [open, { toggle }] = useBoolean(true);
 
   return (
     <View role="alert">
       <LakeAlert
-        variant="error"
+        variant={details.isSome() ? "warning" : "error"}
         title={message}
-        subtitle={details.map(({ description }) => description).toUndefined()}
+        subtitle={open ? details.map(({ description }) => description).toUndefined() : undefined}
+        callToAction={
+          details.isSome() ? (
+            <LakeButton
+              mode="tertiary"
+              size="small"
+              color="warning"
+              icon={open ? "chevron-up-filled" : "chevron-down-filled"}
+              ariaLabel={
+                open
+                  ? t("fraudReport.transactions.sentBack.showLess")
+                  : t("fraudReport.transactions.sentBack.showMore")
+              }
+              ariaExpanded={open}
+              onPress={toggle}
+            />
+          ) : undefined
+        }
       >
         {details
+          .filter(() => open)
           .map(({ transactions }) => (
             <BulletList
-              color={colors.negative[700]}
+              color={colors.warning[700]}
               items={transactions.map(transaction =>
                 [
                   formatTransactionDate(transaction),
                   transaction.counterparty,
                   formatTransactionAmount(transaction),
+                  getPaymentMethodLabel(transaction.type),
                 ].join(" · "),
               )}
             />

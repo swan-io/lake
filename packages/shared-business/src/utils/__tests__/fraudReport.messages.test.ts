@@ -165,7 +165,7 @@ describe("getSentBackDetails", () => {
     expect(getSentBackDetails(alreadyReported([second.id, "transaction-9"]), selected)).toEqual(
       Option.Some({
         description:
-          "1 of the transactions you selected were already reported. Remove them to continue.",
+          "1 of the transactions you selected was already reported. Remove it to continue.",
         transactions: [second],
       }),
     );

@@ -565,11 +565,36 @@ const expectReweSentBack = async (canvas: Canvas, title: string, sentence: strin
   await waitFor(() => expect(alert).toHaveFocus());
   await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
   await expect(within(alert).getByRole("listitem")).toHaveTextContent(
-    "04/11/2026 · REWE · €3,010.99",
+    "04/11/2026 · REWE · €3,010.99 · SEPA Credit Transfer",
   );
 
   await expect(canvas.getByRole("button", { name: /^Remove REWE/ })).toBeVisible();
   await expect(canvas.getByRole("button", { name: /^Remove Lidl/ })).toBeVisible();
+};
+
+const expectSentBackFolds = async (canvas: Canvas, title: string, sentence: string) => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const alert = canvas.getByRole("alert");
+  const fold = within(alert).getByRole("button", { name: "Show less" });
+
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await user.click(fold);
+
+  const unfold = within(alert).getByRole("button", { name: "Show more" });
+
+  await expect(unfold).toHaveAttribute("aria-expanded", "false");
+  await expect(alert).toHaveTextContent(title);
+  await expect(alert).not.toHaveTextContent(sentence);
+  await expect(within(alert).queryByRole("listitem")).toBeNull();
+
+  await user.click(unfold);
+
+  await expect(within(alert).getByRole("button", { name: "Show less" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(alert).toHaveTextContent(sentence);
+  await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
 };
 
 export const AlreadyReportedSentBack: Story = {
@@ -586,7 +611,7 @@ export const AlreadyReportedSentBack: Story = {
     await expectReweSentBack(
       canvas,
       "Some transactions were already reported",
-      "1 of the transactions you selected were already reported. Remove them to continue.",
+      "1 of the transactions you selected was already reported. Remove it to continue.",
     );
     await waitFor(() => expect(canvas.getByRole("alert")).toHaveFocus());
   },
@@ -625,6 +650,11 @@ export const TooOldSentBack: Story = {
     await saveReweAndLidl(canvas);
 
     await expectReweSentBack(
+      canvas,
+      "Some transactions are too old to report",
+      "You can only report transactions from the last 13 months. Remove them to continue.",
+    );
+    await expectSentBackFolds(
       canvas,
       "Some transactions are too old to report",
       "You can only report transactions from the last 13 months. Remove them to continue.",
