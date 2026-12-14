@@ -739,6 +739,7 @@ export const DatePicker = ({
           label={label}
           optionalLabel={optionalLabel}
           style={styles.label}
+          actionsAlign="content"
           actions={
             <LakeButton
               mode="secondary"
