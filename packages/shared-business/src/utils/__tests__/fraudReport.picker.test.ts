@@ -3,6 +3,9 @@ import { createFakeTransaction } from "../fraudReport/fakeApi";
 import {
   countPagesWithoutRows,
   FraudReportPickerRow,
+  getPickerListHeight,
+  getPickerListMinHeight,
+  getPickerListRoom,
   getPickerTransactions,
   getSelectAllValue,
   restartPickerPages,
@@ -249,5 +252,69 @@ describe("restartPickerPages", () => {
 
     expect(countPagesWithoutRows(first, 60, 3).withoutRows).toBe(1);
     expect(countPagesWithoutRows(first, 60, 4).withoutRows).toBe(0);
+  });
+});
+
+describe("getPickerListHeight", () => {
+  const minHeight = 144;
+  const maxHeight = 420;
+
+  test.each([
+    { case: "a tall window", rowsHeight: 1000, room: 900, expected: maxHeight },
+    { case: "rows shorter than the room", rowsHeight: 200, room: 900, expected: 200 },
+    { case: "a short window", rowsHeight: 1000, room: 250, expected: 250 },
+    { case: "no room left", rowsHeight: 1000, room: 50, expected: minHeight },
+    { case: "fewer rows than the minimum", rowsHeight: 72, room: 50, expected: 72 },
+    { case: "a room not measured yet", rowsHeight: 1000, room: undefined, expected: maxHeight },
+  ])("$case: $expected", ({ rowsHeight, room, expected }) => {
+    expect(getPickerListHeight({ rowsHeight, room, minHeight, maxHeight })).toBe(expected);
+  });
+
+  test("a minimum above the maximum wins", () => {
+    expect(getPickerListHeight({ rowsHeight: 1000, room: 100, minHeight: 500, maxHeight })).toBe(
+      500,
+    );
+  });
+});
+
+describe("getPickerListRoom", () => {
+  test.each([
+    { case: "the large modal", modalLarge: true, expected: 700 - 192 - 300 },
+    { case: "the small modal", modalLarge: false, expected: 700 - 112 - 300 },
+  ])("leaves the window minus $case and the rest of the picker", ({ modalLarge, expected }) => {
+    expect(getPickerListRoom({ windowHeight: 700, modalLarge, aroundList: 300 })).toBe(expected);
+  });
+
+  test("is unknown until the rest of the picker is measured", () => {
+    expect(getPickerListRoom({ windowHeight: 700, modalLarge: true, aroundList: undefined })).toBe(
+      undefined,
+    );
+  });
+});
+
+describe("getPickerListMinHeight", () => {
+  const sizes = { headerHeight: 48, rowHeight: 56, rowsHeight: 48 + 6 * 56 };
+
+  test.each([
+    {
+      case: "rows, loading rows or an empty state",
+      loadFailed: false,
+      loadErrorHeight: undefined,
+      expected: 48 + 2 * 56,
+    },
+    {
+      case: "a load error not measured yet",
+      loadFailed: true,
+      loadErrorHeight: undefined,
+      expected: 48 + 6 * 56,
+    },
+    {
+      case: "a measured load error",
+      loadFailed: true,
+      loadErrorHeight: 230,
+      expected: 48 + 230 + 96,
+    },
+  ])("$case: $expected", ({ loadFailed, loadErrorHeight, expected }) => {
+    expect(getPickerListMinHeight({ ...sizes, loadFailed, loadErrorHeight })).toBe(expected);
   });
 });
