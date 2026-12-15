@@ -162,6 +162,14 @@ export const FraudReport = ({
     ...currentAccountMembership.match({ Some: current => [current], None: () => [] }),
   ].find(({ id }) => id === values.victimAccountMembershipId)?.name;
 
+  const documents = flow.supportingDocumentCollectionId
+    .flatMap(collectionId =>
+      storedDocuments.flatMap(stored =>
+        stored.collectionId === collectionId ? Option.Some(stored.documents) : Option.None(),
+      ),
+    )
+    .getOr([]);
+
   const content = match(step)
     .with("Intro", () => <IntroStep onStart={() => flow.next()} onCancel={flow.cancel} />)
     .with("Victim", () => (
@@ -195,15 +203,9 @@ export const FraudReport = ({
             key={collectionId}
             supportingDocumentCollectionId={collectionId}
             api={api}
-            initialDocuments={storedDocuments
-              .flatMap(stored =>
-                stored.collectionId === collectionId
-                  ? Option.Some(stored.documents)
-                  : Option.None(),
-              )
-              .getOr([])}
-            onDocumentsChange={documents =>
-              setStoredDocuments(Option.Some({ collectionId, documents }))
+            initialDocuments={documents}
+            onDocumentsChange={changed =>
+              setStoredDocuments(Option.Some({ collectionId, documents: changed }))
             }
             {...stepProps}
           />
@@ -214,6 +216,7 @@ export const FraudReport = ({
       <ReviewStep
         values={values}
         victimName={victimName}
+        documents={documents}
         onSubmit={() => flow.next()}
         onPrevious={flow.previous}
         loading={saving}

@@ -6,6 +6,7 @@ import { StyleSheet } from "react-native";
 import { expect, fn, waitFor } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
 import { ReviewStep } from "../src/components/FraudReport/ReviewStep";
+import type { FraudReportDocument } from "../src/utils/fraudReport/documents";
 import { createFakeTransaction } from "../src/utils/fraudReport/fakeApi";
 import { getDetailsSteps } from "../src/utils/fraudReport/stepper";
 import type { FraudReportFormValues } from "../src/utils/fraudReport/toInput";
@@ -60,6 +61,17 @@ const everyAnswer: FraudReportFormValues = {
   hasContactedBankOrBeneficiary: true,
 };
 
+const documents: FraudReportDocument[] = [
+  {
+    purpose: "PoliceReport",
+    file: { id: "file-1", name: "police-report.pdf", statusInfo: { status: "Uploaded" } },
+  },
+  {
+    purpose: "Other",
+    file: { id: "file-2", name: "bank-call-screenshot.png", statusInfo: { status: "Uploaded" } },
+  },
+];
+
 const transferOnly: FraudReportFormValues = {
   transactions: [edeka],
   reportedReason: "Unauthorized",
@@ -78,6 +90,7 @@ const tagBox = (text: HTMLElement) => {
 const Step = ({
   values = everyAnswer,
   victimName = "Nicolas Saison",
+  documents: stepDocuments = documents,
   loading,
   onSubmit = noop,
   onPrevious = noop,
@@ -87,6 +100,7 @@ const Step = ({
     <ReviewStep
       values={values}
       victimName={victimName}
+      documents={stepDocuments}
       loading={loading}
       onSubmit={onSubmit}
       onPrevious={onPrevious}
@@ -102,8 +116,8 @@ export const States = () => (
         <Step />
       </StoryPart>
 
-      <StoryPart title="Transfer only, optional answers left empty">
-        <Step values={transferOnly} />
+      <StoryPart title="Transfer only, optional answers left empty, no documents">
+        <Step values={transferOnly} documents={[]} />
       </StoryPart>
 
       <StoryPart title="Submitting">
@@ -385,6 +399,38 @@ export const TransactionsOnMobile: StoryObj<typeof ReviewStep> = {
       const arrow = link.querySelector("svg");
       await expect(arrow?.getBoundingClientRect().right).toBeCloseTo(right, 0);
     }
+  },
+};
+
+export const UploadedDocuments: StoryObj<typeof ReviewStep> = {
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("heading", { level: 3, name: /^Uploaded documents/ }),
+    ).toHaveTextContent(/^Uploaded documents\s*2$/);
+    await expect(canvas.getByText("police-report.pdf")).not.toBeVisible();
+
+    await openTile(canvas, userEvent, /^Uploaded documents/);
+
+    await expect(canvas.getByText("police-report.pdf")).toBeVisible();
+    await expect(canvas.getByText("bank-call-screenshot.png")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Remove" })).toBeNull();
+  },
+};
+
+export const NoDocuments: StoryObj<typeof ReviewStep> = {
+  args: { documents: [] },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("heading", { level: 3, name: /^Uploaded documents/ }),
+    ).toHaveTextContent(/^Uploaded documents\s*0$/);
+
+    await openTile(canvas, userEvent, /^Uploaded documents/);
+
+    await expect(canvas.getByText("No documents uploaded")).toBeVisible();
   },
 };
 

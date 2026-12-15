@@ -1,5 +1,6 @@
 import { Box } from "@swan-io/lake/src/components/Box";
 import { Cell } from "@swan-io/lake/src/components/Cells";
+import { EmptyView } from "@swan-io/lake/src/components/EmptyView";
 import { Icon, type IconName } from "@swan-io/lake/src/components/Icon";
 import { LakeHeading } from "@swan-io/lake/src/components/LakeHeading";
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
@@ -22,9 +23,10 @@ import {
 } from "@swan-io/lake/src/constants/design";
 import { isNotNullish } from "@swan-io/lake/src/utils/nullish";
 import dayjs from "dayjs";
-import { ReactElement } from "react";
+import { Fragment, ReactElement } from "react";
 import { StyleSheet, View } from "react-native";
 import { match } from "ts-pattern";
+import type { FraudReportDocument } from "../../utils/fraudReport/documents";
 import { getSharedInformationChoice } from "../../utils/fraudReport/fraudster";
 import {
   type FraudReportInformedParty,
@@ -36,6 +38,7 @@ import {
 import { type FraudReportFormValues, toFilled } from "../../utils/fraudReport/toInput";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { locale, t } from "../../utils/i18n";
+import { FileTile } from "../FileTile";
 import { FraudReportFooter, useFraudReportSmallLayout } from "./FraudReportLayout";
 import { getChannelLabels, getSharedInformationLabels } from "./FraudsterDetailsStep";
 import { getTypologyLabels } from "./IncidentStep";
@@ -74,6 +77,7 @@ const styles = StyleSheet.create({
 type Props = {
   values: FraudReportFormValues;
   victimName?: string;
+  documents: FraudReportDocument[];
   onSubmit: () => void;
   onPrevious: () => void;
   loading?: boolean;
@@ -200,6 +204,7 @@ const linkColumn: ColumnConfig<FraudReportTransaction, ExtraInfo> = {
 export const ReviewStep = ({
   values,
   victimName,
+  documents,
   onSubmit,
   onPrevious,
   loading,
@@ -309,6 +314,35 @@ export const ReviewStep = ({
             headerBackgroundColor={backgroundColor.accented}
           />
         </TransactionList>
+      </Tile>
+
+      <Space height={24} />
+
+      <Tile
+        collapsible={true}
+        defaultExpanded={false}
+        title={
+          <>
+            {t("fraudReport.review.documentsTitle")}
+            <Space width={8} />
+            <Tag color="gray">{String(documents.length)}</Tag>
+          </>
+        }
+      >
+        {documents.length === 0 ? (
+          <EmptyView
+            icon="lake-inbox-empty"
+            borderedIcon={true}
+            title={t("fraudReport.review.noDocuments")}
+          />
+        ) : (
+          documents.map(({ file }, index) => (
+            <Fragment key={file.id}>
+              {index > 0 ? <Space height={12} /> : null}
+              <FileTile file={file} />
+            </Fragment>
+          ))
+        )}
       </Tile>
 
       <FraudReportFooter

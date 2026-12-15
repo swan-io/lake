@@ -239,6 +239,12 @@ export const ReportForYourself: Story = {
     await expect(canvas.getByText("Julia Fox")).toBeVisible();
     await expect(canvas.getByText("Payments I didn't make")).toBeVisible();
 
+    await expect(
+      canvas.getByRole("heading", { level: 3, name: /^Uploaded documents/ }),
+    ).toHaveTextContent(/^Uploaded documents\s*1$/);
+    await user.click(canvas.getByRole("button", { name: /^Uploaded documents/ }));
+    await waitFor(() => expect(canvas.getByText("police_report.pdf")).toBeVisible());
+
     await continueTo(canvas, user, "Add supporting documents", "Previous");
     await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
     await continueTo(canvas, user, "Check your report", "Review report");
