@@ -65,8 +65,8 @@ const styles = StyleSheet.create({
   selectAll: {
     alignSelf: "flex-start",
     padding: 4,
-    // In line with the rows' checkboxes: the compact list's padding (16) plus the cell's (8).
-    marginLeft: spacings[24],
+    // In line with the rows' checkboxes: the cell's padding, the rows having none of their own.
+    marginLeft: spacings[8],
   },
   confirm: {
     alignSelf: "stretch",

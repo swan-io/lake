@@ -240,7 +240,18 @@ export const Mobile: Story = {
     const modal = within(document.body);
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
-    await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toBeVisible();
+    const selectAll = modal.getByRole("checkbox", { name: "Select all transactions" });
+    await expect(selectAll).toBeVisible();
+
+    const squareLeft = (checkbox: HTMLElement) =>
+      [checkbox, ...checkbox.querySelectorAll("*")]
+        .map(element => element.getBoundingClientRect())
+        .find(({ width, height }) => Math.round(width) === 16 && Math.round(height) === 16)?.left;
+
+    await expect(squareLeft(selectAll)).toBeCloseTo(
+      squareLeft(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026")) ?? 0,
+      0,
+    );
 
     await userEvent.click(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026"));
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
