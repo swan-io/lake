@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{U as t,W as n}from"./ScrollView-DCPYYGap.js";var r;function i(){return(i=e((()=>{n(),r=e=>{let n=e.split(`.`).pop()?.toLowerCase();return t(n).returnType().with(`png`,()=>`lake-document-png`).with(`xls`,()=>`lake-document-xls`).with(`pdf`,()=>`lake-document-pdf`).with(`jpg`,()=>`lake-document-jpg`).otherwise(()=>`document-regular`)}})))()}export{i as n,r as t};
+//# sourceMappingURL=file-BDDZsPAM.js.map
