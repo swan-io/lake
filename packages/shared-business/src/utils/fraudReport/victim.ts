@@ -2,7 +2,11 @@ import { Option } from "@bloodyowl/boxed";
 import { match } from "ts-pattern";
 import type { FraudReportTransaction } from "./types";
 
-export type FraudReportAccountMembership = { id: string; name: string; phoneNumber?: string };
+export type FraudReportAccountMembership = {
+  id: string;
+  name: string;
+  email?: string;
+};
 
 export type VictimAnswer = "Myself" | "SomeoneElse";
 
@@ -37,8 +41,11 @@ export const getInitialVictimChoice = ({
   const victim = Option.fromUndefined(victimAccountMembershipId);
 
   return {
-    answer: currentAccountMembership.flatMap(current =>
-      victim.map(id => (id === current.id ? "Myself" : "SomeoneElse")),
+    answer: currentAccountMembership.map(current =>
+      victim.match({
+        Some: (id): VictimAnswer => (id === current.id ? "Myself" : "SomeoneElse"),
+        None: () => "Myself",
+      }),
     ),
     selectedId: victim,
   };

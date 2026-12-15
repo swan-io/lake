@@ -2,6 +2,7 @@ import { ReactNode, useCallback, useId } from "react";
 import {
   StyleProp,
   StyleSheet,
+  Text,
   TextProps,
   unstable_createElement,
   View,
@@ -24,10 +25,13 @@ const styles = StyleSheet.create({
     ...texts.medium,
     fontFamily: fonts.primary,
     color: colors.gray[700],
-    display: "flex",
+    display: "block",
   },
   optionalLabel: {
     fontStyle: "italic",
+  },
+  optionalLabelStart: {
+    whiteSpace: "nowrap",
   },
   content: {
     alignSelf: "stretch",
@@ -62,6 +66,22 @@ const Label = (
   props: TextProps & { id: string; htmlFor: string; onClick: (event: React.MouseEvent) => void },
 ) => {
   return unstable_createElement("label", props);
+};
+
+const OptionalLabel = ({ text }: { text: string }) => {
+  const firstSpace = text.indexOf(" ");
+  const firstWord = firstSpace === -1 ? text : text.slice(0, firstSpace);
+  const rest = firstSpace === -1 ? "" : text.slice(firstSpace);
+
+  return (
+    <>
+      {" "}
+      <LakeText color={colors.gray[400]} style={styles.optionalLabel}>
+        <Text style={styles.optionalLabelStart}>{`- ${firstWord}`}</Text>
+        {rest}
+      </LakeText>
+    </>
+  );
 };
 
 const defaultLabelType: LabelType = "formSmall";
@@ -121,11 +141,7 @@ export const LakeLabel = ({
                 >
                   {label}
 
-                  {optionalLabel != null && (
-                    <LakeText color={colors.gray[400]} style={styles.optionalLabel}>
-                      {` - ${optionalLabel}`}
-                    </LakeText>
-                  )}
+                  {optionalLabel != null && <OptionalLabel text={optionalLabel} />}
                 </Label>
 
                 {description != null && (
@@ -139,11 +155,7 @@ export const LakeLabel = ({
               <LakeText variant="medium" color={readOnlyColor}>
                 {label}
 
-                {optionalLabel != null && (
-                  <LakeText color={colors.gray[400]} style={styles.optionalLabel}>
-                    {` - ${optionalLabel}`}
-                  </LakeText>
-                )}
+                {optionalLabel != null && <OptionalLabel text={optionalLabel} />}
               </LakeText>
             )}
 

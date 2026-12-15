@@ -285,6 +285,6 @@ export const fraudReportSteps = [
 
 export type FraudReportStep = (typeof fraudReportSteps)[number];
 
-export const fraudReportDetailsSteps = ["Card", "Transfer", "Fraudster"] as const;
+export const fraudReportDetailsSteps = ["Fraudster", "Card", "Transfer"] as const;
 
 export type FraudReportDetailsStep = (typeof fraudReportDetailsSteps)[number];

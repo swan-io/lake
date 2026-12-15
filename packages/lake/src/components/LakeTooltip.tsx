@@ -299,6 +299,7 @@ export const InformationTooltip = ({
   icon = "info-regular",
   iconSize = 24,
   focusable = false,
+  width = 300,
 }: {
   ref?: Ref<TooltipRef>;
   text: string;
@@ -306,13 +307,14 @@ export const InformationTooltip = ({
   icon?: IconName;
   iconSize?: number;
   focusable?: boolean;
+  width?: number;
 }) => (
   <LakeTooltip
     ref={ref}
     describedBy="copy"
     placement={placement}
     togglableOnFocus={true}
-    width={300}
+    width={width}
     content={text}
   >
     <View

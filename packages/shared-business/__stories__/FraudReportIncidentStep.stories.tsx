@@ -97,8 +97,8 @@ export const States: StoryObj<typeof IncidentStep> = {
       );
     }
 
-    await canvas.findByText("Select Yes or No.");
-    await canvas.findByText("Use 2,000 characters or fewer.");
+    await canvas.findByText("Tell us what happened.");
+    await canvas.findByText("Keep this under 2,000 characters.");
   },
 };
 
@@ -119,7 +119,6 @@ export const MissingAnswers: StoryObj<typeof IncidentStep> = {
 
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
-    await expect(await canvas.findByText("Select Yes or No.")).toBeVisible();
     await expect(await canvas.findByText("Tell us what happened.")).toBeVisible();
     await expect(await canvas.findByText("Select the type of fraud.")).toBeVisible();
     await expect(args.onNext).not.toHaveBeenCalled();
@@ -133,7 +132,7 @@ export const InvalidAnswers: StoryObj<typeof IncidentStep> = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 
-    await expect(await canvas.findByText("Use 2,000 characters or fewer.")).toBeVisible();
+    await expect(await canvas.findByText("Keep this under 2,000 characters.")).toBeVisible();
     await expect(await canvas.findByText("Enter a date that's today or earlier.")).toBeVisible();
     await expect(args.onNext).not.toHaveBeenCalled();
   },
@@ -219,6 +218,29 @@ export const Answer: StoryObj<typeof IncidentStep> = {
       reportedTypology: "FakeAdvisor",
       description: "A fake advisor",
       discoveredAt: "2026-10-21",
+    });
+  },
+};
+
+export const NotTrickedByDefault: StoryObj<typeof IncidentStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(
+      canvas.getByRole("textbox", { name: "What happened" }),
+      "I don't recognize this payment",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Type of fraud" }));
+    await userEvent.click(within(document.body).getByRole("option", { name: "Other" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      reportedReason: "Unauthorized",
+      reportedTypology: "Other",
+      description: "I don't recognize this payment",
+      discoveredAt: undefined,
     });
   },
 };

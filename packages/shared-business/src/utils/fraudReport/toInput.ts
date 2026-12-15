@@ -1,5 +1,6 @@
 import { Option } from "@bloodyowl/boxed";
 import { match, P } from "ts-pattern";
+import type { SharedInformationAnswer } from "./fraudster";
 import { getCaseRail } from "./rail";
 import { getDetailsSteps } from "./stepper";
 import type {
@@ -25,6 +26,7 @@ export type FraudReportFormValues = {
   discoveryDetails?: string;
   fraudsterChannels?: FraudsterChannel[];
   sharedInformationWithFraudster?: SharedInformationWithFraudster[];
+  sharedInformationAnswer?: SharedInformationAnswer;
   hasFiledPoliceComplaint?: boolean;
   isLostOrStolen?: boolean;
   lostOrStolenNoticedAt?: string;

@@ -8,7 +8,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
 import { TransactionPicker } from "../src/components/FraudReport/TransactionPicker";
 import { TransactionsStep } from "../src/components/FraudReport/TransactionsStep";
-import { createFakeTransaction } from "../src/utils/fraudReport/fakeApi";
+import { createFakeTransaction, sortPickerRowsByDate } from "../src/utils/fraudReport/fakeApi";
 import { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
 import {
   FraudReportPickerFilters,
@@ -149,6 +149,21 @@ const zara = createRow(
 const rows = [rewe, edeka, lidl, ikea, carrefour, auchan, decathlon, primark, asos, tesco, zara];
 const selected = [rewe.transaction, edeka.transaction];
 
+const Picker = ({ rows: storyRows, onSortChange, ...props }: Props) => {
+  const [direction, setDirection] = useState<"Asc" | "Desc">("Desc");
+
+  return (
+    <TransactionPicker
+      {...props}
+      rows={sortPickerRowsByDate(storyRows, direction)}
+      onSortChange={next => {
+        setDirection(next);
+        onSortChange(next);
+      }}
+    />
+  );
+};
+
 const render = ({
   rows: storyRows = rows,
   selected: storySelected = selected,
@@ -156,10 +171,11 @@ const render = ({
   visible = true,
   onConfirm = noop,
   onClose = noop,
+  onSortChange = noop,
   ...props
 }: Partial<Props>) => (
   <WithCurrentColor variant="live">
-    <TransactionPicker
+    <Picker
       {...props}
       visible={visible}
       rows={storyRows}
@@ -167,6 +183,7 @@ const render = ({
       victimAccountMembershipId={victimAccountMembershipId}
       onConfirm={onConfirm}
       onClose={onClose}
+      onSortChange={onSortChange}
     />
   </WithCurrentColor>
 );
@@ -175,10 +192,16 @@ type Story = StoryObj<typeof TransactionPicker>;
 
 const getRowCheckbox = (name: string) => within(document.body).getByRole("checkbox", { name });
 
+const getRowLabels = () =>
+  within(document.body)
+    .getAllByRole("checkbox")
+    .map(checkbox => checkbox.getAttribute("aria-label"))
+    .filter(label => label !== "Select all transactions");
+
 export const Default: Story = {
-  args: { onConfirm: fn(), onClose: fn() },
+  args: { onConfirm: fn(), onClose: fn(), onSortChange: fn() },
   render,
-  play: async () => {
+  play: async ({ args, userEvent }) => {
     const modal = within(document.body);
 
     await waitFor(() => expect(modal.getByText("Select transactions")).toBeVisible());
@@ -191,6 +214,21 @@ export const Default: Story = {
       "aria-checked",
       "mixed",
     );
+    await expect(getRowLabels()[0]).toMatch(/^Select REWE,/);
+
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
+
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("Asc");
+    await waitFor(() => expect(getRowLabels()[0]).toMatch(/^Select Primark,/));
+    await expect(getRowCheckbox("Select REWE, €3,010.99, 04/11/2026")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
+
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("Desc");
+    await waitFor(() => expect(getRowLabels()[0]).toMatch(/^Select REWE,/));
   },
 };
 
@@ -202,12 +240,156 @@ export const Mobile: Story = {
     const modal = within(document.body);
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
-    await expect(modal.queryByRole("checkbox", { name: "Select all transactions" })).toBeNull();
+    const selectAll = modal.getByRole("checkbox", { name: "Select all transactions" });
+    await expect(selectAll).toBeVisible();
+
+    const squareLeft = (checkbox: HTMLElement) =>
+      [checkbox, ...checkbox.querySelectorAll("*")]
+        .map(element => element.getBoundingClientRect())
+        .find(({ width, height }) => Math.round(width) === 16 && Math.round(height) === 16)?.left;
+
+    await expect(squareLeft(selectAll)).toBeCloseTo(
+      squareLeft(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026")) ?? 0,
+      0,
+    );
 
     await userEvent.click(getRowCheckbox("Select Lidl, €9,434.69, 03/11/2026"));
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
 
     await expect(args.onConfirm).toHaveBeenCalledWith([...selected, lidl.transaction]);
+  },
+};
+
+const shortScreenRows = Array.from({ length: 30 }, (_, index) =>
+  createRow(
+    `short-screen-${index}`,
+    "SepaCreditTransferOut",
+    `Merchant ${index + 1}`,
+    `${index + 1}0.00`,
+    "2026-11-01T12:00:00.000Z",
+  ),
+);
+
+const expectInViewport = (element: HTMLElement) =>
+  expect(element.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+
+// No scrolling container around the element (the modal's) has content out of view.
+const expectNoScrollAround = (element: HTMLElement) => {
+  const overflows: number[] = [];
+
+  for (let parent = element.parentElement; parent != null; parent = parent.parentElement) {
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowY)) {
+      overflows.push(parent.scrollHeight - parent.clientHeight);
+    }
+  }
+
+  expect(overflows.length).toBeGreaterThan(0);
+  expect(overflows.filter(overflow => overflow > 0)).toEqual([]);
+};
+
+const shortViewports = {
+  viewport: {
+    options: {
+      shortMobile: {
+        name: "390 x 700",
+        styles: { width: "390px", height: "700px" },
+        type: "mobile",
+      },
+      shorterMobile: {
+        name: "390 x 600",
+        styles: { width: "390px", height: "600px" },
+        type: "mobile",
+      },
+      shortDesktop: {
+        name: "1280 x 600",
+        styles: { width: "1280px", height: "600px" },
+        type: "desktop",
+      },
+      // The modal takes its large paddings while the picker still shows compact rows.
+      shortTablet: {
+        name: "900 x 800",
+        styles: { width: "900px", height: "800px" },
+        type: "tablet",
+      },
+    },
+  },
+};
+
+const playShortScreen: Story["play"] = async ({ userEvent }) => {
+  const modal = within(document.body);
+
+  await userEvent.click(await modal.findByRole("checkbox", { name: "Select all transactions" }));
+
+  const confirm = modal.getByRole("button", { name: "Confirm selection" });
+
+  await waitFor(() => expectNoScrollAround(confirm));
+  expectInViewport(confirm);
+  expectInViewport(modal.getByText("€4,650.00"));
+};
+
+// The list shrinks so the total and "Confirm selection" stay in view without scrolling the modal.
+export const ShortScreen: Story = {
+  args: { rows: shortScreenRows, selected: [], onFiltersChange: fn() },
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: playShortScreen,
+};
+
+export const ShortTabletScreen: Story = {
+  ...ShortScreen,
+  globals: { viewport: { value: "shortTablet", isRotated: false } },
+};
+
+export const ShortDesktopScreen: Story = {
+  ...ShortScreen,
+  globals: { viewport: { value: "shortDesktop", isRotated: false } },
+};
+
+const expectConfirmInView = async () => {
+  const confirm = await within(document.body).findByRole("button", { name: "Confirm selection" });
+
+  await waitFor(() => expectNoScrollAround(confirm));
+  expectInViewport(confirm);
+};
+
+// Loading rows shrink like rows.
+export const LoadingOnShortScreen: Story = {
+  args: { rows: [], loading: true },
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: expectConfirmInView,
+};
+
+// The empty state shrinks like rows: its message scrolls in the list.
+export const EmptyOnShortScreen: Story = {
+  args: { rows: [auchan] },
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: async () => {
+    await within(document.body).findByText("No transactions to report");
+    await expectConfirmInView();
+  },
+};
+
+// The list doesn't shrink below what the load error needs: it and its "Try again" show whole.
+export const LoadErrorOnShortScreen: Story = {
+  args: { loadFailed: true, onRetry: fn() },
+  globals: { viewport: { value: "shorterMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  render,
+  play: async () => {
+    const alert = await within(document.body).findByRole("alert");
+    const list = alert.closest<HTMLElement>('[role="table"]');
+
+    await expect(list).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        within(alert).getByRole("button", { name: "Try again" }).getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(list?.getBoundingClientRect().bottom ?? 0),
+    );
   },
 };
 
@@ -343,6 +525,9 @@ export const NoTransactions: Story = {
 
     await waitFor(() => expect(modal.getByText("No transactions to report")).toBeVisible());
     await expect(modal.queryByText("Auchan")).toBeNull();
+    await expect(
+      modal.getByRole("heading", { name: "Select transactions" }).parentElement,
+    ).toHaveTextContent(/^Select transactions$/);
     await expect(modal.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -361,7 +546,7 @@ export const LoadError: Story = {
 
     await waitFor(() => expect(alert).toBeVisible());
     await expect(alert).toHaveTextContent("No transactions");
-    await expect(alert).toHaveTextContent("We couldn't load your transactions. Try again.");
+    await expect(alert).toHaveTextContent("We couldn't load the transactions. Try again.");
     await expect(modal.queryByText("REWE")).toBeNull();
     await expect(modal.getByText("Paid to")).toBeVisible();
     await expect(args.onEndReached).not.toHaveBeenCalled();
@@ -386,7 +571,7 @@ export const LoadErrorWithoutRetry: Story = {
     const modal = within(document.body);
 
     await expect(await modal.findByRole("alert")).toHaveTextContent(
-      "We couldn't load your transactions. Try again.",
+      "We couldn't load the transactions. Try again.",
     );
     await expect(modal.queryByRole("button", { name: "Try again" })).toBeNull();
   },
@@ -403,7 +588,7 @@ export const LoadErrorWhileRetrying: Story = {
       "true",
     );
     await expect(modal.getByRole("alert")).toHaveTextContent(
-      "We couldn't load your transactions. Try again.",
+      "We couldn't load the transactions. Try again.",
     );
   },
 };
@@ -513,6 +698,9 @@ export const ReportedHidden: Story = {
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await expect(modal.queryByText("Zara")).toBeNull();
+    await expect(
+      modal.getByRole("heading", { name: "Select transactions" }).parentElement,
+    ).toHaveTextContent(/^Select transactions1$/);
 
     await userEvent.click(getRowCheckbox("Select all transactions"));
     await userEvent.click(modal.getByRole("button", { name: "Confirm selection" }));
@@ -630,7 +818,7 @@ export const KeepsRowsNotListed: Story = {
 };
 
 export const Close: Story = {
-  args: { onConfirm: fn(), onClose: fn() },
+  args: { onConfirm: fn(), onClose: fn(), onSortChange: fn() },
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, userEvent }) => {
@@ -639,9 +827,11 @@ export const Close: Story = {
     await userEvent.click(
       await modal.findByRole("checkbox", { name: "Select Lidl, €9,434.69, 03/11/2026" }),
     );
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
     await userEvent.click(modal.getByRole("button", { name: "Close" }));
 
     await expect(args.onClose).toHaveBeenCalledTimes(1);
+    await expect(args.onSortChange).toHaveBeenLastCalledWith("Desc");
 
     await userEvent.keyboard("{Escape}");
 
@@ -658,7 +848,7 @@ const InStep = ({ onNext }: { onNext: ComponentProps<typeof TransactionsStep>["o
         onNext={onNext}
         onPrevious={noop}
         renderPicker={props => (
-          <TransactionPicker {...props} rows={rows} victimAccountMembershipId={VICTIM} />
+          <Picker {...props} rows={rows} victimAccountMembershipId={VICTIM} onSortChange={noop} />
         )}
       />
     </FraudReportLayout>
@@ -726,12 +916,20 @@ export const OverLimit: Story = {
     await waitFor(() =>
       expect(modal.getByText(`${LIMIT_MESSAGE} Remove 2 to continue.`)).toBeVisible(),
     );
-    await expect(modal.getByRole("alert")).toHaveTextContent(
-      `${LIMIT_MESSAGE} Remove 2 to continue.`,
+    const alert = modal.getByRole("alert");
+
+    await expect(alert).toHaveTextContent(`${LIMIT_MESSAGE} Remove 2 to continue.`);
+    await expect(modal.getByRole("table").compareDocumentPosition(alert)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await expect(alert.compareDocumentPosition(modal.getByText(/^Transactions selected:/))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await expect(confirm).toBeDisabled();
 
-    const overLimitColor = getComputedStyle(modal.getByText(String(MAX_TRANSACTIONS + 2))).color;
+    const selectedCount = (count: number) =>
+      within(modal.getByText(/^Transactions selected:/)).getByText(String(count));
+    const overLimitColor = getComputedStyle(selectedCount(MAX_TRANSACTIONS + 2)).color;
 
     await userEvent.click(confirm);
 
@@ -747,9 +945,7 @@ export const OverLimit: Story = {
     await expect(modal.queryByRole("alert")).toBeNull();
     await expect(confirm).toBeEnabled();
     // The count is no longer in the colour of an error.
-    await expect(getComputedStyle(modal.getByText(String(MAX_TRANSACTIONS))).color).not.toBe(
-      overLimitColor,
-    );
+    await expect(getComputedStyle(selectedCount(MAX_TRANSACTIONS)).color).not.toBe(overLimitColor);
 
     await userEvent.click(confirm);
 
@@ -1104,6 +1300,16 @@ export const SearchWithoutMatch: Story = {
   },
 };
 
+export const SearchWithoutMatchOnShortScreen: Story = {
+  ...SearchWithoutMatch,
+  globals: { viewport: { value: "shortMobile", isRotated: false } },
+  parameters: { a11y: { test: "off" }, ...shortViewports },
+  play: async context => {
+    await SearchWithoutMatch.play?.(context);
+    await expectConfirmInView();
+  },
+};
+
 // REWE is selected, then filtered out of the list: it stays selected, counted and confirmed.
 export const SelectionSurvivesFilters: Story = {
   args: filterArgs,
@@ -1244,6 +1450,20 @@ export const FiltersRestartPaging: Story = {
     await modal.findByRole("button", { name: "Load more transactions" });
     await userEvent.click(modal.getByRole("button", { name: "Amount" }));
     await userEvent.type(await modal.findByRole("textbox", { name: "Amount" }), "12{Enter}");
+
+    await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
+    await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();
+  },
+};
+
+export const SortRestartsPaging: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: () => <PagedWithFilters />,
+  play: async ({ userEvent }) => {
+    const modal = within(document.body);
+
+    await modal.findByRole("button", { name: "Load more transactions" });
+    await userEvent.click(modal.getByRole("columnheader", { name: "Date" }));
 
     await waitFor(() => expect(modal.getByText("REWE")).toBeVisible());
     await expect(modal.queryByRole("button", { name: "Load more transactions" })).toBeNull();

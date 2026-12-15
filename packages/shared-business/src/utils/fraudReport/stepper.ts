@@ -34,7 +34,7 @@ export const getDetailsSteps = ({
   return fraudReportDetailsSteps.filter(step =>
     match(step)
       .with("Card", () => caseRail === "CardOnly" || caseRail === "Mixed")
-      .with("Transfer", () => caseRail === "TransferOnly" || caseRail === "Mixed")
+      .with("Transfer", () => caseRail === "TransferOnly")
       .with("Fraudster", () => reportedReason === "Manipulated")
       .exhaustive(),
   );

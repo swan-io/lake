@@ -48,14 +48,14 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
 
   const { Field, submitForm } = useForm<
     {
-      reportedReason: FraudReason | undefined;
+      reportedReason: FraudReason;
       reportedTypology: FraudTypology | undefined;
       description: string;
       discoveredAt: string | undefined;
     },
     FraudReportValidationError
   >({
-    reportedReason: { initialValue: values.reportedReason, validate: validateSelected },
+    reportedReason: { initialValue: values.reportedReason ?? "Unauthorized" },
     description: { initialValue: values.description ?? "", validate: validateDescription },
     reportedTypology: { initialValue: values.reportedTypology, validate: validateSelected },
     discoveredAt: {
@@ -91,7 +91,7 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
         description={t("fraudReport.incident.description")}
       >
         <Field name="reportedReason">
-          {({ value, error, onChange }) => (
+          {({ value, onChange }) => (
             <LakeLabel
               type="radioGroup"
               label={t("fraudReport.incident.reasonLabel")}
@@ -100,9 +100,6 @@ export const IncidentStep = ({ values, onNext, onPrevious, loading }: Props) => 
                   direction={small ? "column" : "row"}
                   items={reasonItems}
                   value={value}
-                  error={
-                    error === "Required" ? t("fraudReport.incident.reasonRequired") : undefined
-                  }
                   onValueChange={onChange}
                 />
               )}

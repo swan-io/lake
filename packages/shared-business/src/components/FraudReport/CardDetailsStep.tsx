@@ -1,12 +1,19 @@
 import { Grid } from "@swan-io/lake/src/components/Grid";
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
+import { Link } from "@swan-io/lake/src/components/Link";
 import { MultiSelect, MultiSelectItem } from "@swan-io/lake/src/components/MultiSelect";
 import { RadioGroup } from "@swan-io/lake/src/components/RadioGroup";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
+import { colors } from "@swan-io/lake/src/constants/design";
 import { useForm } from "@swan-io/use-form";
 import { match } from "ts-pattern";
-import { CardAction, getCardActions, toCardValues } from "../../utils/fraudReport/card";
+import {
+  CardAction,
+  getBlockCardsArticleUrl,
+  getCardActions,
+  toCardValues,
+} from "../../utils/fraudReport/card";
 import {
   FraudReportValidationError,
   isNotInFuture,
@@ -23,14 +30,39 @@ import {
 } from "./FraudReportLayout";
 
 type Props = FraudReportStepProps<
-  "isLostOrStolen" | "lostOrStolenNoticedAt" | "hasContactedMerchant" | "hasFiledPoliceComplaint"
+  | "isLostOrStolen"
+  | "lostOrStolenNoticedAt"
+  | "hasContactedMerchant"
+  | "hasContactedBankOrBeneficiary"
+  | "hasFiledPoliceComplaint"
 > & {
+  hasTransfers?: boolean;
   onPrevious: () => void;
   loading?: boolean;
 };
 
-export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) => {
+export const CardDetailsStep = ({
+  values,
+  hasTransfers = false,
+  onNext,
+  onPrevious,
+  loading,
+}: Props) => {
   const small = useFraudReportSmallLayout();
+
+  const actionItems: MultiSelectItem<CardAction>[] = [
+    { label: t("fraudReport.card.action.merchant"), value: "Merchant", group: "" },
+    ...(hasTransfers
+      ? [
+          {
+            label: t("fraudReport.transfer.action.bankOrBeneficiary"),
+            value: "BankOrBeneficiary" as const,
+            group: "",
+          },
+        ]
+      : []),
+    { label: t("fraudReport.card.action.police"), value: "Police", group: "" },
+  ];
 
   const { Field, FieldsListener, submitForm } = useForm<
     {
@@ -40,22 +72,21 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
     },
     FraudReportValidationError
   >({
-    isLostOrStolen: { initialValue: values.isLostOrStolen },
+    isLostOrStolen: { initialValue: values.isLostOrStolen ?? false },
     lostOrStolenNoticedAt: {
       initialValue: toDisplayedDate(values.lostOrStolenNoticedAt, locale.dateFormat),
       validate: validateDisplayedDate(locale.dateFormat),
     },
-    actions: { initialValue: getCardActions(values) },
+    actions: {
+      initialValue: getCardActions(values).filter(action =>
+        actionItems.some(({ value }) => value === action),
+      ),
+    },
   });
 
   const lostOrStolenItems: { name: string; value: boolean }[] = [
     { name: t("common.yes"), value: true },
     { name: t("common.no"), value: false },
-  ];
-
-  const actionItems: MultiSelectItem<CardAction>[] = [
-    { label: t("fraudReport.card.action.merchant"), value: "Merchant", group: "" },
-    { label: t("fraudReport.card.action.police"), value: "Police", group: "" },
   ];
 
   const onPressNext = () =>
@@ -75,7 +106,22 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
 
   return (
     <>
-      <Tile title={t("fraudReport.card.title")} description={t("fraudReport.card.blockCards")}>
+      <Tile
+        title={t("fraudReport.card.title")}
+        description={
+          <>
+            {`${t("fraudReport.card.blockCards")} `}
+
+            <Link
+              to={getBlockCardsArticleUrl(locale.language)}
+              target="blank"
+              style={{ color: colors.current.primary, textDecorationLine: "underline" }}
+            >
+              {t("fraudReport.card.blockCardsLink")}
+            </Link>
+          </>
+        }
+      >
         <Grid numColumns={small ? 1 : 2} horizontalSpace={24}>
           <Field name="isLostOrStolen">
             {({ value, onChange }) => (
@@ -133,9 +179,10 @@ export const CardDetailsStep = ({ values, onNext, onPrevious, loading }: Props) 
               render={id => (
                 <MultiSelect
                   id={id}
+                  enableFilter={false}
                   enableGroups={false}
+                  showCheckboxes={true}
                   placeholder={t("fraudReport.card.actionsPlaceholder")}
-                  emptyResultText={t("common.noResult")}
                   items={actionItems}
                   values={value}
                   onValueChange={onChange}

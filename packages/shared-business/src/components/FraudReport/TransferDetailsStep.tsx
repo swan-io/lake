@@ -45,9 +45,10 @@ export const TransferDetailsStep = ({ values, onNext, onPrevious, loading }: Pro
               render={id => (
                 <MultiSelect
                   id={id}
+                  enableFilter={false}
                   enableGroups={false}
+                  showCheckboxes={true}
                   placeholder={t("fraudReport.transfer.actionsPlaceholder")}
-                  emptyResultText={t("common.noResult")}
                   items={actionItems}
                   values={value}
                   onValueChange={onChange}

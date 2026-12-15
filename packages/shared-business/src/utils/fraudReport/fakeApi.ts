@@ -4,8 +4,9 @@ import { match } from "ts-pattern";
 import type { UploadOutput } from "../../components/SupportingDocumentCollection";
 import type { UploadOutputWithId } from "../../hooks/useFilesUploader";
 import type { FraudReportApi, FraudReportApiError } from "./api";
+import type { FraudReportPickerRow } from "./picker";
 import { DRAFT_LIFETIME_DAYS } from "./resume";
-import { MAX_TRANSACTIONS } from "./transactions";
+import { type FraudReportDateSort, MAX_TRANSACTIONS } from "./transactions";
 import type {
   AccountMembershipNotFoundRejection,
   DisputeCaseDetailsNotApplicableRejection,
@@ -76,6 +77,16 @@ export const createFakeTransaction = (
   counterparty: details.counterparty ?? `Merchant ${id}`,
   amount: details.amount ?? { value: "10.00", currency: "EUR" },
 });
+
+export const sortPickerRowsByDate = (
+  rows: FraudReportPickerRow[],
+  direction: FraudReportDateSort,
+) =>
+  [...rows].sort(
+    (a, b) =>
+      (direction === "Asc" ? 1 : -1) *
+      a.transaction.executionDate.localeCompare(b.transaction.executionDate),
+  );
 
 export type FakeAccountMembership = { id: string; accountId: string };
 

@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { createFakeTransaction } from "../fraudReport/fakeApi";
-import { getInformedParties, getLabelsInOrder, getReviewFields } from "../fraudReport/review";
+import {
+  getInformedParties,
+  getLabelsInOrder,
+  getReviewFields,
+  isReviewFieldAnswered,
+} from "../fraudReport/review";
 import type { FraudReportFormValues } from "../fraudReport/toInput";
 
 const card = createFakeTransaction("card-1", "CardOutDebit");
@@ -29,11 +34,11 @@ describe("getReviewFields", () => {
       "reportedTypology",
       "discoveredAt",
       "fraudsterChannels",
+      "sharedAnswer",
       "sharedInformation",
+      "informedParties",
       "isLostOrStolen",
       "lostOrStolenNoticedAt",
-      "sharedAnswer",
-      "informedParties",
     ]);
   });
 
@@ -43,7 +48,7 @@ describe("getReviewFields", () => {
     ).toEqual(["reportedReason", "reportedTypology", "discoveredAt", "informedParties"]);
   });
 
-  test("leaves out the optional answers left empty", () => {
+  test("keeps the optional questions the report asked, even left empty", () => {
     expect(
       getReviewFields({
         transactions: [card],
@@ -53,7 +58,26 @@ describe("getReviewFields", () => {
         discoveredAt: " ",
         fraudsterChannels: [],
       }),
-    ).toEqual(["reportedReason", "reportedTypology"]);
+    ).toEqual([
+      "reportedReason",
+      "reportedTypology",
+      "discoveredAt",
+      "fraudsterChannels",
+      "sharedAnswer",
+      "informedParties",
+      "isLostOrStolen",
+    ]);
+  });
+
+  test("keeps who was informed in a transfer report where nobody was", () => {
+    expect(
+      getReviewFields({
+        transactions: [transfer],
+        reportedReason: "Unauthorized",
+        reportedTypology: "Other",
+        description: "Payments I didn't make",
+      }),
+    ).toEqual(["reportedReason", "reportedTypology", "discoveredAt", "informedParties"]);
   });
 
   test("shows the shared answer without items when nothing was shared", () => {
@@ -63,8 +87,22 @@ describe("getReviewFields", () => {
     expect(fields).not.toContain("sharedInformation");
   });
 
-  test("leaves out the missing date when the card was lost or stolen without a date", () => {
-    expect(getReviewFields({ ...answered, lostOrStolenNoticedAt: "" })).not.toContain(
+  test("shows a Yes with nothing picked, with no answer under the information shared", () => {
+    const values: FraudReportFormValues = {
+      ...answered,
+      sharedInformationWithFraudster: undefined,
+      sharedInformationAnswer: "Yes",
+    };
+
+    expect(getReviewFields(values)).toEqual(
+      expect.arrayContaining(["sharedAnswer", "sharedInformation"]),
+    );
+    expect(isReviewFieldAnswered("sharedAnswer", values)).toBe(true);
+    expect(isReviewFieldAnswered("sharedInformation", values)).toBe(false);
+  });
+
+  test("keeps the missing date when the card was lost or stolen without a date", () => {
+    expect(getReviewFields({ ...answered, lostOrStolenNoticedAt: "" })).toContain(
       "lostOrStolenNoticedAt",
     );
   });
@@ -76,19 +114,69 @@ describe("getReviewFields", () => {
   });
 });
 
+describe("isReviewFieldAnswered", () => {
+  const requiredOnly: FraudReportFormValues = {
+    transactions: [card, transfer],
+    reportedReason: "Manipulated",
+    reportedTypology: "Other",
+    description: "Someone called me",
+  };
+
+  test("counts every answer of a filled report as answered", () => {
+    expect(
+      getReviewFields(answered).filter(field => !isReviewFieldAnswered(field, answered)),
+    ).toEqual([]);
+  });
+
+  test("counts No as an answer, and a yes or no left unpicked as none", () => {
+    expect(isReviewFieldAnswered("isLostOrStolen", requiredOnly)).toBe(false);
+    expect(
+      isReviewFieldAnswered("isLostOrStolen", { ...requiredOnly, isLostOrStolen: false }),
+    ).toBe(true);
+    expect(isReviewFieldAnswered("sharedAnswer", requiredOnly)).toBe(false);
+    expect(
+      isReviewFieldAnswered("sharedAnswer", {
+        ...requiredOnly,
+        sharedInformationWithFraudster: ["None"],
+      }),
+    ).toBe(true);
+  });
+
+  test("counts a missing or blank date as not answered", () => {
+    expect(isReviewFieldAnswered("discoveredAt", requiredOnly)).toBe(false);
+    expect(isReviewFieldAnswered("discoveredAt", { ...requiredOnly, discoveredAt: " " })).toBe(
+      false,
+    );
+    expect(
+      isReviewFieldAnswered("lostOrStolenNoticedAt", {
+        ...requiredOnly,
+        lostOrStolenNoticedAt: "",
+      }),
+    ).toBe(false);
+  });
+
+  test("counts a missing or empty list as not answered", () => {
+    expect(isReviewFieldAnswered("fraudsterChannels", requiredOnly)).toBe(false);
+    expect(
+      isReviewFieldAnswered("fraudsterChannels", { ...requiredOnly, fraudsterChannels: [] }),
+    ).toBe(false);
+    expect(isReviewFieldAnswered("informedParties", requiredOnly)).toBe(false);
+  });
+});
+
 describe("getInformedParties", () => {
-  test("lists who was informed, in display order", () => {
+  test("lists who was informed in a card and transfer report, in display order", () => {
     expect(getInformedParties(answered)).toEqual(["Merchant", "BankOrBeneficiary", "Police"]);
   });
 
-  test("leaves out the answers of sub-steps the report doesn't go through", () => {
+  test("leaves out the merchant of a report with no card transaction", () => {
     expect(getInformedParties({ ...answered, transactions: [transfer] })).toEqual([
       "BankOrBeneficiary",
       "Police",
     ]);
   });
 
-  test("leaves out the police complaint of a report with no card or transfer sub-step", () => {
+  test("leaves out the police complaint of a report with no transaction", () => {
     expect(getInformedParties({ ...answered, transactions: [] })).toEqual([]);
   });
 });

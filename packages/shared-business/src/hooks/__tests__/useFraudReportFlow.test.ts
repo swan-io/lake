@@ -184,9 +184,9 @@ describe("step moves", () => {
       backward.push(flow.result.current.step);
     }
 
-    expect(forward).toEqual(["Card", "Transfer", "Fraudster"]);
-    expect(backward).toEqual(["Fraudster", "Transfer", "Card", "Incident"]);
-    expect(flow.result.current.detailsSteps).toEqual(["Card", "Transfer", "Fraudster"]);
+    expect(forward).toEqual(["Fraudster", "Card"]);
+    expect(backward).toEqual(["Card", "Fraudster", "Incident"]);
+    expect(flow.result.current.detailsSteps).toEqual(["Fraudster", "Card"]);
   });
 
   test("goes back one step at a time without calling the API", () => {
@@ -230,8 +230,8 @@ describe("API calls", () => {
     expect(flow.callNames()).toEqual(["draft"]);
 
     flow.next({ ...incident, reportedReason: "Manipulated" });
-    flow.next();
     flow.next({ fraudsterChannels: ["Phone"] });
+    flow.next();
     expect(flow.callNames()).toEqual(["draft", "update", "update", "update"]);
 
     flow.next();
@@ -243,19 +243,22 @@ describe("API calls", () => {
 
   test("updates the draft when the selection changes after it exists", () => {
     const flow = setup();
-    startReport(flow, { victim: "member-1", transactions: [card] });
+    startReport(flow, { victim: "member-1", transactions: [transfer] });
     flow.previous();
-    flow.next({ transactions: [card, transfer] });
+    flow.next({ transactions: [transfer, card] });
 
     expect(flow.calls).toEqual([
-      { name: "draft", input: { transactionIds: ["card-1"] } },
+      {
+        name: "draft",
+        input: { transactionIds: ["transfer-1"], victimAccountMembershipId: "member-1" },
+      },
       {
         name: "update",
-        input: expect.objectContaining({ transactionIds: ["card-1", "transfer-1"] }),
+        input: expect.objectContaining({ transactionIds: ["transfer-1", "card-1"] }),
       },
     ]);
     expect(flow.result.current.step).toBe("Incident");
-    expect(flow.result.current.detailsSteps).toEqual(["Card", "Transfer"]);
+    expect(flow.result.current.detailsSteps).toEqual(["Card"]);
 
     flow.next(incident);
     expect(flow.calls.at(-1)?.input).not.toHaveProperty("transactionIds");
@@ -770,7 +773,7 @@ describe("rejections", () => {
   });
 
   test.each([
-    { reportedReason: "Manipulated", detailsSteps: ["Card", "Fraudster"], step: "Fraudster" },
+    { reportedReason: "Manipulated", detailsSteps: ["Fraudster", "Card"], step: "Fraudster" },
     { reportedReason: "Unauthorized", detailsSteps: ["Card"], step: "Incident" },
   ] as const)(
     "sends missing fraudster answers to $step when the report goes through $detailsSteps",
@@ -876,16 +879,18 @@ describe("rejections", () => {
     const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
     startReport(flow, { victim: "member-1", transactions: [card, transfer] });
     flow.next(incident);
-    flow.next();
 
     const { update } = flow.fake;
-    vi.spyOn(flow.fake, "update").mockImplementationOnce(input =>
-      update(input).mapOk(saved => ({ ...saved, transactions: [] })),
-    );
+    const savedWithoutTransactions = vi
+      .spyOn(flow.fake, "update")
+      .mockImplementationOnce(input =>
+        update(input).mapOk(saved => ({ ...saved, transactions: [] })),
+      );
     flow.next();
     flow.next();
     flow.next();
 
+    expect(savedWithoutTransactions).toHaveBeenCalledTimes(1);
     expect(flow.callNames().at(-1)).toBe("submit");
     expect(flow.result.current.step).toBe("Transactions");
     expectRejection(flow, {
@@ -1747,9 +1752,8 @@ describe("events", () => {
       ...untilVictimDone,
       { type: "StepDone", step: "Transactions" },
       { type: "StepDone", step: "Incident" },
-      { type: "StepDone", step: "Card" },
-      { type: "StepDone", step: "Transfer" },
       { type: "StepDone", step: "Fraudster" },
+      { type: "StepDone", step: "Card" },
       { type: "StepDone", step: "Documents" },
       { type: "Submitted", rail: "Mixed" },
     ]);

@@ -18,7 +18,9 @@ import {
   useFraudReportSmallLayout,
 } from "./FraudReportLayout";
 
-type Props = FraudReportStepProps<"fraudsterChannels" | "sharedInformationWithFraudster"> & {
+type Props = FraudReportStepProps<
+  "fraudsterChannels" | "sharedInformationWithFraudster" | "sharedInformationAnswer"
+> & {
   onPrevious: () => void;
   loading?: boolean;
 };
@@ -44,7 +46,10 @@ export const getChannelLabels = (): Record<FraudsterChannel, string> => ({
 
 export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Props) => {
   const small = useFraudReportSmallLayout();
-  const sharedInformation = getSharedInformationChoice(values.sharedInformationWithFraudster);
+  const sharedInformation = getSharedInformationChoice(
+    values.sharedInformationWithFraudster,
+    values.sharedInformationAnswer,
+  );
 
   const { Field, FieldsListener, submitForm } = useForm<{
     fraudsterChannels: FraudsterChannel[];
@@ -84,6 +89,7 @@ export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Pr
             answer: sharedInformationAnswer.toUndefined(),
             items: sharedInformationItems.getOr([]),
           }),
+          sharedInformationAnswer: sharedInformationAnswer.toUndefined(),
         });
       },
     });
@@ -102,8 +108,9 @@ export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Pr
               render={id => (
                 <MultiSelect
                   id={id}
+                  enableFilter={false}
                   enableGroups={false}
-                  emptyResultText={t("common.noResult")}
+                  showCheckboxes={true}
                   items={channelItems}
                   values={value}
                   onValueChange={onChange}
@@ -142,8 +149,9 @@ export const FraudsterDetailsStep = ({ values, onNext, onPrevious, loading }: Pr
                     render={id => (
                       <MultiSelect
                         id={id}
+                        enableFilter={false}
                         enableGroups={false}
-                        emptyResultText={t("common.noResult")}
+                        showCheckboxes={true}
                         items={sharedItems}
                         values={value}
                         onValueChange={onChange}

@@ -203,6 +203,15 @@ describe("getRejectionStep: incomplete", () => {
     ).toBe("Transactions");
   });
 
+  test("sends missing fraudster and card fields to the fraudster sub-step, which comes first", () => {
+    expect(
+      getRejectionStep(incomplete(["fraudCardDetails"], ["fraudDetails", "fraudsterChannels"]), {
+        ...context,
+        detailsSteps: ["Fraudster", "Card"],
+      }),
+    ).toBe("Fraudster");
+  });
+
   test("picks the earliest step after moving fields out of missing sub-steps", () => {
     expect(
       getRejectionStep(incomplete(["fraudCardDetails"], ["fraudDetails", "fraudsterChannels"]), {

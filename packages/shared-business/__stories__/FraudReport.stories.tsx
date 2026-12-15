@@ -13,6 +13,7 @@ import {
   createFakeFraudReportApi,
   createFakeTransaction,
   FakeFraudReportApiConfig,
+  sortPickerRowsByDate,
 } from "../src/utils/fraudReport/fakeApi";
 import type { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
 import type { FraudReportAccountMembership } from "../src/utils/fraudReport/victim";
@@ -58,6 +59,12 @@ const lidl = createFakeTransaction(
   },
 );
 
+const edeka = createFakeTransaction("5c1f0e7a-3d2b-4a8e-9f61-2b7c4d9e8a10", "CardOutDebit", {
+  counterparty: "Edeka",
+  executionDate: "2026-11-02T12:00:00.000Z",
+  amount: { value: "58.20", currency: "EUR" },
+});
+
 const rows: FraudReportPickerRow[] = [rewe, lidl].map(transaction => ({
   transaction,
   cardAccountMembershipId: null,
@@ -77,6 +84,7 @@ const createApi = (config: Partial<FakeFraudReportApiConfig> = {}) =>
 type ReportProps = {
   // Called once per mount, so each run of a story starts from a fresh adapter
   makeApi: () => FraudReportApi;
+  pickerRows?: FraudReportPickerRow[];
   canReportForOthers?: boolean;
   asOperator?: boolean;
   accountMembershipsLoadFailed?: boolean;
@@ -85,6 +93,7 @@ type ReportProps = {
 
 const Report = ({
   makeApi,
+  pickerRows = rows,
   canReportForOthers = false,
   asOperator = false,
   accountMembershipsLoadFailed,
@@ -92,13 +101,15 @@ const Report = ({
 }: ReportProps) => {
   const [api] = useState(makeApi);
   const [left, setLeft] = useState(false);
+  const [sort, setSort] = useState<"Asc" | "Desc">("Desc");
   const flow = useFraudReportFlow({ api, onExit: () => setLeft(true), canReportForOthers });
 
   const renderPicker = (props: FraudReportTransactionPickerProps) => (
     <TransactionPicker
       {...props}
-      rows={rows}
+      rows={sortPickerRowsByDate(pickerRows, sort)}
       victimAccountMembershipId={flow.values.victimAccountMembershipId}
+      onSortChange={setSort}
     />
   );
 
@@ -227,6 +238,12 @@ export const ReportForYourself: Story = {
 
     await expect(canvas.getByText("Julia Fox")).toBeVisible();
     await expect(canvas.getByText("Payments I didn't make")).toBeVisible();
+
+    await expect(
+      canvas.getByRole("heading", { level: 3, name: /^Uploaded documents/ }),
+    ).toHaveTextContent(/^Uploaded documents\s*1$/);
+    await user.click(canvas.getByRole("button", { name: /^Uploaded documents/ }));
+    await waitFor(() => expect(canvas.getByText("police_report.pdf")).toBeVisible());
 
     await continueTo(canvas, user, "Add supporting documents", "Previous");
     await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
@@ -562,11 +579,93 @@ const expectReweSentBack = async (canvas: Canvas, title: string, sentence: strin
   await waitFor(() => expect(alert).toHaveFocus());
   await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
   await expect(within(alert).getByRole("listitem")).toHaveTextContent(
-    "04/11/2026 · REWE · €3,010.99",
+    "04/11/2026 · REWE · €3,010.99 · SEPA Credit Transfer",
   );
 
   await expect(canvas.getByRole("button", { name: /^Remove REWE/ })).toBeVisible();
   await expect(canvas.getByRole("button", { name: /^Remove Lidl/ })).toBeVisible();
+};
+
+const expectSentBackFolds = async (canvas: Canvas, title: string, sentence: string) => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const alert = canvas.getByRole("alert");
+  const fold = within(alert).getByRole("button", { name: "Show less" });
+
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await user.click(fold);
+
+  const unfold = within(alert).getByRole("button", { name: "Show more" });
+
+  await expect(unfold).toHaveAttribute("aria-expanded", "false");
+  await expect(alert).toHaveTextContent(title);
+  await expect(alert).not.toHaveTextContent(sentence);
+  await expect(within(alert).queryByRole("listitem")).toBeNull();
+
+  await user.click(unfold);
+
+  await expect(within(alert).getByRole("button", { name: "Show less" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(alert).toHaveTextContent(sentence);
+  await expect(within(alert).getAllByRole("listitem")).toHaveLength(1);
+};
+
+export const CardAndTransfer: Story = {
+  args: {
+    makeApi: () =>
+      createApi({
+        transactions: [
+          { id: rewe.id, type: "SepaCreditTransferOut", accountId: ACCOUNT_ID },
+          {
+            id: edeka.id,
+            type: "CardOutDebit",
+            accountId: ACCOUNT_ID,
+            cardholderAccountMembershipId: julia.id,
+          },
+        ],
+      }),
+    pickerRows: [
+      ...rows,
+      { transaction: edeka, cardAccountMembershipId: julia.id, alreadyReported: false },
+    ],
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const modal = within(document.body);
+
+    await user.click(canvas.getByRole("button", { name: "Start" }));
+    await findHeading(canvas, "Confirm who this report is for");
+    await continueTo(canvas, user, "Select transactions to report");
+
+    await user.click(canvas.getByRole("button", { name: "Select transactions" }));
+    await user.click(await modal.findByRole("checkbox", { name: /^Select REWE/ }));
+    await user.click(modal.getByRole("checkbox", { name: /^Select Edeka/ }));
+    await user.click(modal.getByRole("button", { name: "Confirm selection" }));
+    await waitFor(() =>
+      expect(modal.queryByRole("button", { name: "Confirm selection" })).toBeNull(),
+    );
+
+    await continueTo(canvas, user, "Describe what happened");
+    await user.type(
+      canvas.getByRole("textbox", { name: "What happened" }),
+      "Payments I didn't make",
+    );
+    await user.click(canvas.getByRole("button", { name: "Type of fraud" }));
+    const [typology] = await modal.findAllByRole("option");
+    if (typology != null) {
+      await user.click(typology);
+    }
+
+    await continueTo(canvas, user, "Confirm the status of your cards");
+    await user.click(canvas.getByRole("button", { name: /Select all that apply/ }));
+    await user.click(await modal.findByRole("option", { name: "Bank or recipient" }));
+    await user.keyboard("{Escape}");
+
+    await continueTo(canvas, user, "Add supporting documents");
+  },
 };
 
 export const AlreadyReportedSentBack: Story = {
@@ -583,7 +682,7 @@ export const AlreadyReportedSentBack: Story = {
     await expectReweSentBack(
       canvas,
       "Some transactions were already reported",
-      "1 of the transactions you selected were already reported. Remove them to continue.",
+      "1 of the transactions you selected was already reported. Remove it to continue.",
     );
     await waitFor(() => expect(canvas.getByRole("alert")).toHaveFocus());
   },
@@ -622,6 +721,11 @@ export const TooOldSentBack: Story = {
     await saveReweAndLidl(canvas);
 
     await expectReweSentBack(
+      canvas,
+      "Some transactions are too old to report",
+      "You can only report transactions from the last 13 months. Remove them to continue.",
+    );
+    await expectSentBackFolds(
       canvas,
       "Some transactions are too old to report",
       "You can only report transactions from the last 13 months. Remove them to continue.",

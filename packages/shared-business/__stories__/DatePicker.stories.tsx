@@ -22,6 +22,9 @@ const styles = StyleSheet.create({
   container: {
     maxWidth: 430,
   },
+  narrow: {
+    maxWidth: 360,
+  },
   button: {
     alignSelf: "flex-start",
   },
@@ -81,6 +84,46 @@ export const Default = () => {
       </StoryBlock>
     </WithPartnerAccentColor>
   );
+};
+
+export const ButtonAlignedWithInput: StoryObj<typeof DatePicker> = {
+  parameters: { a11y: { test: "off" } },
+  render: () => (
+    <View style={styles.narrow}>
+      <InteractiveDatePicker label="Select a date" firstWeekDay="monday" format="DD/MM/YYYY" />
+      <Space height={24} />
+
+      <InteractiveDatePicker
+        label="When did you first notice a card was missing?"
+        optionalLabel="Optional"
+        firstWeekDay="monday"
+        format="DD/MM/YYYY"
+      />
+    </View>
+  ),
+  play: async ({ canvas }) => {
+    const center = (element: Element) => {
+      const { top, height } = element.getBoundingClientRect();
+      return top + height / 2;
+    };
+
+    const inputs = canvas.getAllByPlaceholderText("DD/MM/YYYY");
+    const buttons = canvas.getAllByRole("button", { name: "Open" });
+
+    await expect(inputs).toHaveLength(2);
+    await expect(buttons).toHaveLength(2);
+    await expect(
+      canvas.getByText("When did you first notice a card was missing?").getBoundingClientRect()
+        .height,
+    ).toBeGreaterThan(30);
+
+    for (const [index, input] of inputs.entries()) {
+      const button = buttons[index];
+      if (button != null) {
+        await expect(Math.abs(center(button) - center(input))).toBeLessThan(1);
+      }
+    }
+  },
 };
 
 export const ButtonWithModal = () => {

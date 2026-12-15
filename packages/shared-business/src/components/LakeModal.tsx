@@ -1,3 +1,4 @@
+import { Box } from "@swan-io/lake/src/components/Box";
 import { FocusTrap } from "@swan-io/lake/src/components/FocusTrap";
 import { Icon, IconName } from "@swan-io/lake/src/components/Icon";
 import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
@@ -28,6 +29,7 @@ import { t } from "../utils/i18n";
 export type LakeModalProps = {
   visible: boolean;
   title?: string;
+  titleEnd?: ReactNode;
   icon?: IconName;
   color?: ColorVariants;
   children: ReactNode | ((context: Context) => ReactNode);
@@ -145,6 +147,7 @@ export const LakeModal = ({
   visible,
   icon,
   title,
+  titleEnd,
   color = "current",
   children,
   maxWidth = 570,
@@ -217,9 +220,18 @@ export const LakeModal = ({
 
                             {title != null ? (
                               <>
-                                <LakeHeading id={titleId} level={2} variant="h3">
-                                  {title}
-                                </LakeHeading>
+                                <Box direction="row" alignItems="center">
+                                  <LakeHeading id={titleId} level={2} variant="h3">
+                                    {title}
+                                  </LakeHeading>
+
+                                  {titleEnd != null ? (
+                                    <>
+                                      <Space width={12} />
+                                      {titleEnd}
+                                    </>
+                                  ) : null}
+                                </Box>
 
                                 <Space height={12} />
                               </>

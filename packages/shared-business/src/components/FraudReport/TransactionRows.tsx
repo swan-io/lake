@@ -24,6 +24,9 @@ const styles = StyleSheet.create({
   listSmall: {
     marginHorizontal: negativeSpacings[24],
   },
+  lastRow: {
+    boxShadow: "none",
+  },
 });
 
 export const TransactionList = ({ children }: { children: ReactNode }) => {
@@ -31,6 +34,10 @@ export const TransactionList = ({ children }: { children: ReactNode }) => {
 
   return <View style={small ? styles.listSmall : styles.list}>{children}</View>;
 };
+
+export const getLastRowStyle =
+  (transactions: FraudReportTransaction[]) => (transaction: FraudReportTransaction) =>
+    transaction.id === transactions.at(-1)?.id ? styles.lastRow : null;
 
 export const getPaymentMethodLabel = (type: FraudReportTransactionType) =>
   match(type)

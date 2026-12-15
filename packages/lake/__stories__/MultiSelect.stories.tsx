@@ -82,6 +82,16 @@ export const Variations = () => {
         <EditableMultiSelect enableGroups={false} />
       </StoryPart>
 
+      <StoryPart title="With checkboxes">
+        <EditableMultiSelect
+          enableGroups={false}
+          enableFilter={false}
+          showCheckboxes={true}
+          items={items.slice(0, 3)}
+          initialValues={["camille"]}
+        />
+      </StoryPart>
+
       <StoryPart title="Disabled">
         <EditableMultiSelect disabled={true} />
       </StoryPart>
@@ -118,6 +128,20 @@ const fieldWithValues = () => <EditableMultiSelect initialValues={selection} />;
 
 const fieldWithoutGroups = () => (
   <EditableMultiSelect initialValues={selection} enableGroups={false} />
+);
+
+const fieldWithCheckboxes = () => (
+  <EditableMultiSelect
+    enableGroups={false}
+    enableFilter={false}
+    showCheckboxes={true}
+    items={items.slice(0, 3)}
+    initialValues={["camille"]}
+  />
+);
+
+const fieldWithoutFilter = () => (
+  <EditableMultiSelect enableGroups={false} enableFilter={false} items={items.slice(0, 2)} />
 );
 
 const getFieldBox = (field: HTMLElement) => field.closest("[tabindex='-1']") as HTMLElement;
@@ -311,6 +335,78 @@ export const PressingATagKeepsTheFocusedBorder: Story = {
   },
 };
 
+export const TickAndUntickWithCheckboxes: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithCheckboxes,
+  play: async ({ canvas, userEvent }) => {
+    const page = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: "People" }));
+
+    await expect(await page.findByRole("option", { name: "Camille" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(
+      getComputedStyle(page.getByRole("option", { name: "Camille" })).backgroundColor,
+    ).not.toBe(getComputedStyle(page.getByRole("option", { name: "Charlotte" })).backgroundColor);
+
+    await userEvent.click(page.getByRole("option", { name: "Charlotte" }));
+
+    await expect(await canvas.findByRole("button", { name: "Remove Charlotte" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Charlotte" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await userEvent.click(page.getByRole("option", { name: "Camille" }));
+
+    await waitFor(() =>
+      expect(canvas.queryByRole("button", { name: "Remove Camille" })).toBeNull(),
+    );
+    await expect(page.getByRole("option", { name: "Camille" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+    await expect(page.getByRole("option", { name: "Camille" })).toHaveFocus();
+    await expect(
+      getComputedStyle(
+        within(page.getByRole("option", { name: "Charlotte" })).getByText("Charlotte"),
+      ).color,
+    ).not.toBe(
+      getComputedStyle(within(page.getByRole("option", { name: "Camille" })).getByText("Camille"))
+        .color,
+    );
+  },
+};
+
+export const ListWithoutFilter: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithCheckboxes,
+  play: async ({ canvas, userEvent }) => {
+    const page = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: "People" }));
+
+    const list = await page.findByRole("listbox", { name: "People" });
+    const options = page.getAllByRole("option");
+    const optionsHeight = options.reduce(
+      (height, option) => height + option.getBoundingClientRect().height,
+      0,
+    );
+
+    await expect(page.queryByRole("searchbox")).toBeNull();
+    await expect(options).toHaveLength(3);
+    await waitFor(() => expect(options[0]).toHaveFocus());
+    await expect(list.parentElement?.getBoundingClientRect().height).toBeLessThan(
+      optionsHeight + 32,
+    );
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(options[1]).toHaveFocus();
+  },
+};
+
 export const SelectAnOption: Story = {
   parameters: { a11y: { test: "off" } },
   render: fieldWithValues,
@@ -434,6 +530,63 @@ export const ClosingTheBottomPanelBeforeItTakesFocus: Story = {
   globals: { viewport: { value: "mobile1", isRotated: false } },
   render: fieldWithValues,
   play: closeBeforeTheListTakesFocus,
+};
+
+export const ClosingAListWithoutSearchBeforeItTakesFocus: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithCheckboxes,
+  play: async context => {
+    await fireEvent.click(context.canvas.getByRole("button", { name: "People" }));
+    const [option] = await within(document.body).findAllByRole("option");
+    await expect(option).not.toHaveFocus();
+
+    await fireEvent.click(getOverlay());
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    await expectClosedWithFocusOnTheField(context);
+  },
+};
+
+export const PickingTheLastOptionWithoutSearchClosesTheList: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: fieldWithoutFilter,
+  play: async context => {
+    const page = within(document.body);
+    const field = context.canvas.getByRole("button", { name: "People" });
+
+    await context.userEvent.click(field);
+    await waitFor(() => expect(page.getByRole("option", { name: "Camille" })).toHaveFocus());
+    await context.userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(page.getByRole("option", { name: "Charlotte" })).toHaveFocus());
+    await context.userEvent.keyboard("{Enter}");
+
+    await expectClosedWithFocusOnTheField(context);
+
+    await context.userEvent.keyboard("{Enter}");
+    await expect(field).toHaveAttribute("aria-expanded", "false");
+  },
+};
+
+export const LongOptionsWrapWithCheckboxes: Story = {
+  parameters: { a11y: { test: "off" } },
+  render: () => (
+    <View style={{ maxWidth: 240 }}>
+      <EditableMultiSelect
+        enableGroups={false}
+        enableFilter={false}
+        showCheckboxes={true}
+        items={[{ label: "Police — I have reported the fraud", value: "police", group: "" }]}
+      />
+    </View>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "People" }));
+    const option = await within(document.body).findByRole("option", { name: /Police/ });
+    const text = within(option).getByText(/Police/);
+    const lineHeight = Number.parseFloat(getComputedStyle(text).lineHeight);
+
+    await expect(text.getBoundingClientRect().height).toBeGreaterThan(lineHeight * 1.5);
+  },
 };
 
 export const ReopenRightAfterClosing: Story = {

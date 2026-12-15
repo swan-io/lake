@@ -90,15 +90,15 @@ describe("getResumeStep", () => {
   test("opens the first unanswered sub-step, in the order of the Details sub-steps", () => {
     expect(
       getResumeStep({ transactions: [transfer, card], ...incident, reportedReason: "Manipulated" }),
-    ).toBe("Card");
+    ).toBe("Fraudster");
     expect(
       getResumeStep({
         transactions: [transfer, card],
         ...incident,
         reportedReason: "Manipulated",
-        isLostOrStolen: true,
+        fraudsterChannels: ["Email"],
       }),
-    ).toBe("Fraudster");
+    ).toBe("Card");
   });
 
   test("opens the documents step when every step is answered", () => {

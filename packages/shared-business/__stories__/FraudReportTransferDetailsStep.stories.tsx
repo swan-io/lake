@@ -127,6 +127,43 @@ export const RemoveAction: StoryObj<typeof TransferDetailsStep> = {
   },
 };
 
+export const TickAndUntick: StoryObj<typeof TransferDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    const list = within(document.body);
+
+    await userEvent.click(canvas.getByRole("button", { name: /Select all that apply/ }));
+    await expect(await list.findByRole("listbox")).toBeVisible();
+    await expect(list.queryByRole("searchbox")).toBeNull();
+
+    await userEvent.click(list.getByRole("option", { name: "Bank or recipient" }));
+
+    await expect(await list.findByRole("option", { name: "Bank or recipient" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await userEvent.click(list.getByRole("option", { name: "Police — I have reported the fraud" }));
+    await userEvent.click(list.getByRole("option", { name: "Bank or recipient" }));
+
+    await expect(await list.findByRole("option", { name: "Bank or recipient" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      hasContactedBankOrBeneficiary: undefined,
+      hasFiledPoliceComplaint: true,
+    });
+  },
+};
+
 export const Previous: StoryObj<typeof TransferDetailsStep> = {
   args: { values: {}, onNext: fn(), onPrevious: fn() },
   parameters: { a11y: { test: "off" } },
@@ -136,19 +173,5 @@ export const Previous: StoryObj<typeof TransferDetailsStep> = {
 
     await expect(args.onPrevious).toHaveBeenCalledTimes(1);
     await expect(args.onNext).not.toHaveBeenCalled();
-  },
-};
-
-export const SearchWithoutMatch: StoryObj<typeof TransferDetailsStep> = {
-  args: { values: {}, onNext: fn(), onPrevious: fn() },
-  parameters: { a11y: { test: "off" } },
-  render,
-  play: async ({ canvas, userEvent }) => {
-    const list = within(document.body);
-
-    await userEvent.click(canvas.getByRole("button", { name: /Select all that apply/ }));
-    await userEvent.type(await list.findByRole("searchbox"), "Carrier pigeon");
-
-    await expect(await list.findByText("Empty result")).toBeVisible();
   },
 };

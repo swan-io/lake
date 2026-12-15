@@ -24,6 +24,7 @@ type Props = ComponentProps<typeof FraudsterDetailsStep>;
 const answers: Props["values"] = {
   fraudsterChannels: ["Phone"],
   sharedInformationWithFraudster: ["SwanPasscode"],
+  sharedInformationAnswer: "Yes",
 };
 
 const Step = ({ values = {}, loading, onNext = noop, onPrevious = noop }: Partial<Props>) => (
@@ -114,6 +115,7 @@ export const Answer: StoryObj<typeof FraudsterDetailsStep> = {
     await expect(args.onNext).toHaveBeenCalledWith({
       fraudsterChannels: ["Phone"],
       sharedInformationWithFraudster: ["SwanPasscode"],
+      sharedInformationAnswer: "Yes",
     });
   },
 };
@@ -135,21 +137,34 @@ export const Options: StoryObj<typeof FraudsterDetailsStep> = {
       "Other",
     ];
 
-    await userEvent.click(canvas.getByRole("button", { name: /How did they contact you\?/ }));
+    const channelsField = canvas.getByRole("button", { name: /How did they contact you\?/ });
+    await userEvent.click(channelsField);
     const channelOptions = await list.findAllByRole("option");
     await expect(channelOptions.map(option => option.textContent)).toEqual(channels);
+    await expect(list.queryByRole("searchbox")).toBeNull();
     for (const label of channels) {
       await userEvent.click(await list.findByRole("option", { name: label }));
     }
+    await expect(list.getByRole("option", { name: "Phone call" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(channelsField).toHaveAttribute("aria-expanded", "false"));
 
     await userEvent.click(canvas.getByText("Yes"));
     await userEvent.click(await canvas.findByRole("button", { name: /What did you share\?/ }));
-    const sharedOptions = await list.findAllByRole("option");
+    const sharedList = within(await list.findByRole("listbox", { name: /What did you share\?/ }));
+    const sharedOptions = sharedList.getAllByRole("option");
     await expect(sharedOptions.map(option => option.textContent)).toEqual(shared);
+    await expect(list.queryByRole("searchbox")).toBeNull();
     for (const label of shared) {
-      await userEvent.click(await list.findByRole("option", { name: label }));
+      await userEvent.click(sharedList.getByRole("option", { name: label }));
     }
+    await expect(sharedList.getByRole("option", { name: "Card details" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await userEvent.keyboard("{Escape}");
 
     await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
@@ -166,21 +181,8 @@ export const Options: StoryObj<typeof FraudsterDetailsStep> = {
         "PersonalInformation",
         "Other",
       ],
+      sharedInformationAnswer: "Yes",
     });
-  },
-};
-
-export const SearchWithoutMatch: StoryObj<typeof FraudsterDetailsStep> = {
-  args: { values: {}, onNext: fn(), onPrevious: fn() },
-  parameters: { a11y: { test: "off" } },
-  render,
-  play: async ({ canvas, userEvent }) => {
-    const list = within(document.body);
-
-    await userEvent.click(canvas.getByRole("button", { name: /How did they contact you\?/ }));
-    await userEvent.type(await list.findByRole("searchbox"), "Carrier pigeon");
-
-    await expect(await list.findByText("Empty result")).toBeVisible();
   },
 };
 
@@ -215,7 +217,34 @@ export const NothingShared: StoryObj<typeof FraudsterDetailsStep> = {
     await expect(args.onNext).toHaveBeenCalledWith({
       fraudsterChannels: ["Phone"],
       sharedInformationWithFraudster: ["None"],
+      sharedInformationAnswer: "No",
     });
+  },
+};
+
+export const YesWithNothingPicked: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText("Yes"));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      fraudsterChannels: undefined,
+      sharedInformationWithFraudster: undefined,
+      sharedInformationAnswer: "Yes",
+    });
+  },
+};
+
+export const BackWithYesAndNothingPicked: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: { sharedInformationAnswer: "Yes" }, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("What did you share?")).toBeVisible();
   },
 };
 

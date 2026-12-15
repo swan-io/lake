@@ -11,7 +11,7 @@ import {
   FraudReportLayout,
 } from "../src/components/FraudReport/FraudReportLayout";
 import { FraudReportLayoutStep } from "../src/utils/fraudReport/stepper";
-import { FraudReportDetailsStep, fraudReportDetailsSteps } from "../src/utils/fraudReport/types";
+import { FraudReportDetailsStep } from "../src/utils/fraudReport/types";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
 export default {
@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   },
 });
 
-const detailsSteps: FraudReportDetailsStep[] = ["Card", "Transfer"];
+const detailsSteps: FraudReportDetailsStep[] = ["Fraudster", "Card"];
 
 const steps: FraudReportLayoutStep[] = [
   "Victim",
@@ -93,14 +93,14 @@ export const States = () => (
         </FraudReportLayout>
       </StoryPart>
 
-      <StoryPart title="Second of two Details sub-steps">
-        <FraudReportLayout activeStep="Transfer" detailsSteps={detailsSteps}>
-          <StepContent step="Transfer" />
+      <StoryPart title="First of two Details sub-steps">
+        <FraudReportLayout activeStep="Fraudster" detailsSteps={detailsSteps}>
+          <StepContent step="Fraudster" />
         </FraudReportLayout>
       </StoryPart>
 
-      <StoryPart title="First of three Details sub-steps">
-        <FraudReportLayout activeStep="Card" detailsSteps={fraudReportDetailsSteps}>
+      <StoryPart title="Second of two Details sub-steps">
+        <FraudReportLayout activeStep="Card" detailsSteps={detailsSteps}>
           <StepContent step="Card" />
         </FraudReportLayout>
       </StoryPart>
@@ -130,8 +130,8 @@ export const States = () => (
       </StoryPart>
 
       <StoryPart title="Second of two Details sub-steps, mobile" style={styles.mobile}>
-        <FraudReportLayout activeStep="Transfer" detailsSteps={detailsSteps}>
-          <StepContent step="Transfer" />
+        <FraudReportLayout activeStep="Card" detailsSteps={detailsSteps}>
+          <StepContent step="Card" />
           <FraudReportFooter onPrevious={noop} onNext={noop} />
         </FraudReportLayout>
       </StoryPart>

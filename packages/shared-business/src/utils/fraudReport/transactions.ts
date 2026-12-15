@@ -1,5 +1,7 @@
 import type { FraudReportTransaction } from "./types";
 
+export type FraudReportDateSort = "Asc" | "Desc";
+
 // The most transactions a dispute case takes (`DisputeCaseTransactionsLimitExceededRejection`).
 export const MAX_TRANSACTIONS = 100;
 

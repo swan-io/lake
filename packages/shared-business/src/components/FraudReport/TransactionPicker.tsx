@@ -4,20 +4,24 @@ import { EmptyView } from "@swan-io/lake/src/components/EmptyView";
 import { Fill } from "@swan-io/lake/src/components/Fill";
 import { LakeAlert } from "@swan-io/lake/src/components/LakeAlert";
 import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
-import { LakeCheckbox } from "@swan-io/lake/src/components/LakeCheckbox";
+import { LakeCheckbox, LakeLabelledCheckbox } from "@swan-io/lake/src/components/LakeCheckbox";
 import { LakeText } from "@swan-io/lake/src/components/LakeText";
 import { ColumnConfig, PlainListView } from "@swan-io/lake/src/components/PlainListView";
 import { Pressable } from "@swan-io/lake/src/components/Pressable";
 import { ResponsiveContainer } from "@swan-io/lake/src/components/ResponsiveContainer";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tag } from "@swan-io/lake/src/components/Tag";
-import { colors } from "@swan-io/lake/src/constants/design";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { colors, spacings } from "@swan-io/lake/src/constants/design";
+import { windowSize } from "@swan-io/lake/src/utils/windowSize";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { getTransactionsLimitMessage } from "../../utils/fraudReport/messages";
 import {
   countPagesWithoutRows,
   FraudReportPickerRow,
+  getPickerListHeight,
+  getPickerListMinHeight,
+  getPickerListRoom,
   getPickerTransactions,
   getSelectAllValue,
   MAX_PAGES_WITHOUT_ROWS,
@@ -32,7 +36,11 @@ import {
   isSamePickerFilters,
   setPickerFilters,
 } from "../../utils/fraudReport/pickerFilters";
-import { getTransactionsOverLimit, MAX_TRANSACTIONS } from "../../utils/fraudReport/transactions";
+import {
+  FraudReportDateSort,
+  getTransactionsOverLimit,
+  MAX_TRANSACTIONS,
+} from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
 import { LakeModal } from "../LakeModal";
@@ -54,6 +62,15 @@ const TABLE_BREAKPOINT = 800;
 const styles = StyleSheet.create({
   checkbox: {
     padding: 4,
+  },
+  listRow: {
+    paddingHorizontal: 0,
+  },
+  selectAll: {
+    alignSelf: "flex-start",
+    padding: 4,
+    // In line with the rows' checkboxes: the cell's padding, the rows having none of their own.
+    marginLeft: spacings[8],
   },
   confirm: {
     alignSelf: "stretch",
@@ -77,11 +94,14 @@ type Props = FraudReportTransactionPickerProps & {
   // search after a pause in typing), and with none when the picker closes with some set: each
   // opening starts without filters. The app loads the matching rows and passes them as `rows`.
   onFiltersChange?: (filters: FraudReportPickerFilters) => void;
+  onSortChange: (direction: FraudReportDateSort) => void;
   loadFailed?: boolean;
   onRetry?: () => void;
 };
 
 type ExtraInfo = {
+  sort: FraudReportDateSort;
+  onSortChange: (direction: FraudReportDateSort) => void;
   selection: FraudReportTransaction[];
   selectAllValue: boolean | "mixed";
   selectAllDisabled: boolean;
@@ -145,7 +165,9 @@ const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
     id: "date",
     width: 112,
     title: t("fraudReport.transactions.date"),
-    renderTitle: ({ title }) => <HeaderCell text={title} />,
+    renderTitle: ({ title, extraInfo: { sort, onSortChange } }) => (
+      <HeaderCell text={title} sort={sort} onPress={onSortChange} />
+    ),
     renderCell: ({ item }) => <TextCell text={formatTransactionDate(item)} />,
   },
   {
@@ -175,7 +197,7 @@ const columns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
   },
   {
     id: "transactionId",
-    width: 128,
+    width: 192,
     title: t("fraudReport.transactions.transactionId"),
     renderTitle: ({ title }) => <HeaderCell text={title} />,
     renderCell: ({ item }) => (
@@ -229,8 +251,11 @@ type ContentProps = Pick<
   | "onRetry"
 > & {
   large: boolean;
+  modalLarge: boolean;
   filters: FraudReportPickerFilters;
   onFiltersPatch?: (patch: FraudReportPickerFilters) => void;
+  sort: FraudReportDateSort;
+  onSortChange: (direction: FraudReportDateSort) => void;
   selection: FraudReportTransaction[];
   onSelectionChange: (selection: FraudReportTransaction[]) => void;
   onConfirm: () => void;
@@ -244,8 +269,11 @@ const TransactionPickerContent = ({
   hasMore = false,
   loadFailed = false,
   large,
+  modalLarge,
   filters,
   onFiltersPatch,
+  sort,
+  onSortChange,
   onEndReached,
   onRetry,
   onSelectionChange,
@@ -291,9 +319,12 @@ const TransactionPickerContent = ({
     restarted: false,
   });
 
-  // Other filters bring another list: its pages are counted from the start.
-  const [countedFilters, setCountedFilters] = useState(filters);
-  const base = filters === countedFilters ? pages : restartPickerPages(pages);
+  // Other filters or another order bring another list: its pages are counted from the start.
+  const [countedList, setCountedList] = useState({ filters, sort });
+  const base =
+    filters === countedList.filters && sort === countedList.sort
+      ? pages
+      : restartPickerPages(pages);
 
   // The user asked for more after a pause: the page it brings starts the count again.
   const [requested, setRequested] = useState(false);
@@ -309,7 +340,7 @@ const TransactionPickerContent = ({
 
   if (currentPages !== pages) {
     setPages(currentPages);
-    setCountedFilters(filters);
+    setCountedList({ filters, sort });
     setRequested(false);
   }
 
@@ -325,15 +356,50 @@ const TransactionPickerContent = ({
   const waiting =
     !loadFailed && (loading || requesting || (hasMore && listed.length === 0 && !paused));
 
-  // The list scrolls inside the modal: it takes its rows' height, up to MAX_LIST_HEIGHT. Without
-  // rows it keeps its loading rows' height, so the empty state doesn't resize the modal; the load
-  // error takes one row more.
-  const listHeight =
-    (large ? HEADER_HEIGHT : 0) +
+  // The list scrolls inside the modal. Without rows it keeps its loading rows' height while the
+  // window has room, so the empty state doesn't resize the modal; the load error takes one row more.
+  const headerHeight = large ? HEADER_HEIGHT : 0;
+  const rowsHeight =
+    headerHeight +
     (shown.length === 0
       ? LOADING_ROWS + (loadFailed ? 1 : 0)
       : shown.length + (waiting ? LOADING_ROWS : 0)) *
       rowHeight;
+
+  // The heights of everything the picker shows around the list, and of the load error, measured
+  // once laid out.
+  const [aroundList, setAroundList] = useState<number>();
+  const [loadErrorHeight, setLoadErrorHeight] = useState<number>();
+
+  const minHeight = getPickerListMinHeight({
+    headerHeight,
+    rowHeight,
+    rowsHeight,
+    loadFailed,
+    loadErrorHeight,
+  });
+
+  // Re-renders the list only when its height changes, not on each resize event.
+  const listHeight = useSyncExternalStore(windowSize.subscribe, () =>
+    getPickerListHeight({
+      rowsHeight,
+      room: getPickerListRoom({ windowHeight: windowSize.get().height, modalLarge, aroundList }),
+      minHeight,
+      maxHeight: MAX_LIST_HEIGHT,
+    }),
+  );
+
+  const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    const list = listRef.current as unknown as HTMLElement | null;
+
+    if (list != null) {
+      setAroundList(layout.height - list.offsetHeight);
+    }
+  };
+
+  const selectAllValue = getSelectAllValue(selection, shown);
+  const selectAllDisabled = shown.length === 0;
+  const toggleAll = () => onSelectionChange(toggleAllTransactions(selection, shown));
 
   // The list asks for the next page when its end comes into view, once per callback. A new
   // callback after each page makes it ask again while the end is still in view, which happens
@@ -347,26 +413,12 @@ const TransactionPickerContent = ({
   };
 
   return (
-    <>
-      <LakeText color={colors.gray[700]}>
+    <View onLayout={onLayout}>
+      <LakeText variant="smallRegular" color={colors.gray[700]}>
         {t("fraudReport.picker.description", { max: MAX_TRANSACTIONS })}
       </LakeText>
 
       <Space height={24} />
-
-      {overLimit > 0 ? (
-        <>
-          {/* Announced when it shows: it comes above the row the user just ticked. */}
-          <View role="alert">
-            <LakeAlert
-              variant="error"
-              title={getTransactionsLimitMessage({ toRemove: overLimit })}
-            />
-          </View>
-
-          <Space height={24} />
-        </>
-      ) : null}
 
       {onFiltersPatch == null ? null : (
         <>
@@ -375,19 +427,39 @@ const TransactionPickerContent = ({
         </>
       )}
 
-      <View ref={listRef} style={{ height: Math.min(MAX_LIST_HEIGHT, listHeight) }}>
+      {large ? null : (
+        <>
+          {/* The compact rows have no header, so "select all" comes above them. */}
+          <View style={styles.selectAll}>
+            <LakeLabelledCheckbox
+              value={selectAllValue}
+              disabled={selectAllDisabled}
+              label={t("fraudReport.picker.selectAll")}
+              onValueChange={toggleAll}
+            />
+          </View>
+
+          <Space height={8} />
+        </>
+      )}
+
+      <View ref={listRef} style={{ height: listHeight }}>
         <PlainListView
           data={shown}
           keyExtractor={({ id }) => id}
           extraInfo={{
+            sort,
+            onSortChange,
             selection,
-            selectAllValue: getSelectAllValue(selection, shown),
-            selectAllDisabled: shown.length === 0,
+            selectAllValue,
+            selectAllDisabled,
             onToggle: transaction => onSelectionChange(toggleTransaction(selection, transaction)),
-            onToggleAll: () => onSelectionChange(toggleAllTransactions(selection, shown)),
+            onToggleAll: toggleAll,
           }}
           columns={columns}
           smallColumns={smallColumns}
+          headerStyle={styles.listRow}
+          rowStyle={() => styles.listRow}
           // The picker already measured its width: the list follows it.
           breakpoint={large ? 0 : Number.POSITIVE_INFINITY}
           headerHeight={HEADER_HEIGHT}
@@ -398,7 +470,12 @@ const TransactionPickerContent = ({
           keepHeaderWhenEmpty={true}
           renderEmptyList={() =>
             loadFailed ? (
-              <View ref={errorRef} role="alert" tabIndex={-1}>
+              <View
+                ref={errorRef}
+                role="alert"
+                tabIndex={-1}
+                onLayout={({ nativeEvent: { layout } }) => setLoadErrorHeight(layout.height)}
+              >
                 <EmptyView
                   icon="lake-inbox-empty"
                   borderedIcon={true}
@@ -452,6 +529,20 @@ const TransactionPickerContent = ({
 
       <Space height={24} />
 
+      {overLimit > 0 ? (
+        <>
+          {/* Announced when it shows: it is below the list, away from the ticked row. */}
+          <View role="alert">
+            <LakeAlert
+              variant="error"
+              title={getTransactionsLimitMessage({ toRemove: overLimit })}
+            />
+          </View>
+
+          <Space height={24} />
+        </>
+      ) : null}
+
       <Box direction={large ? "row" : "column"} alignItems={large ? "center" : "stretch"}>
         <TransactionsTotals transactions={selection} overLimit={overLimit > 0} />
         <Fill minWidth={24} />
@@ -467,7 +558,7 @@ const TransactionPickerContent = ({
           {t("fraudReport.picker.confirm")}
         </LakeButton>
       </Box>
-    </>
+    </View>
   );
 };
 
@@ -479,12 +570,19 @@ export const TransactionPicker = ({
   onConfirm,
   onClose,
   onFiltersChange,
+  onSortChange,
   ...props
 }: Props) => {
   const [selection, setSelection] = useState(selected);
   const [wasVisible, setWasVisible] = useState(visible);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState<FraudReportDateSort>("Desc");
   const [openCount, setOpenCount] = useState(0);
+
+  const listedCount = useMemo(
+    () => getPickerTransactions(props.rows, props.victimAccountMembershipId).length,
+    [props.rows, props.victimAccountMembershipId],
+  );
 
   // Each opening starts from the step's selection: what was ticked before a close is dropped.
   if (visible !== wasVisible) {
@@ -493,6 +591,7 @@ export const TransactionPicker = ({
     if (visible) {
       setSelection(selected);
       setFilters(NO_FILTERS);
+      setSort("Desc");
       setOpenCount(openCount + 1);
     }
   }
@@ -512,9 +611,17 @@ export const TransactionPicker = ({
     }
   };
 
+  const changeSort = (next: FraudReportDateSort) => {
+    if (next !== sort) {
+      setSort(next);
+      onSortChange(next);
+    }
+  };
+
   // The app goes back to the rows without filters, ready for the next opening.
   const leave = (callback: () => void) => {
     changeFilters(NO_FILTERS);
+    changeSort("Desc");
     callback();
   };
 
@@ -522,34 +629,40 @@ export const TransactionPicker = ({
     <LakeModal
       visible={visible}
       title={t("fraudReport.picker.title")}
+      titleEnd={listedCount > 0 ? <Tag color="gray">{String(listedCount)}</Tag> : undefined}
       maxWidth={915}
       onPressClose={() => leave(onClose)}
     >
-      {/* The table needs more room than the modal's own breakpoint gives it. */}
-      <ResponsiveContainer breakpoint={TABLE_BREAKPOINT}>
-        {({ large }) => (
-          <TransactionPickerContent
-            {...props}
-            // Each opening starts again: the text typed in the filter bar and the count of
-            // pages without rows go.
-            key={openCount}
-            large={large}
-            filters={filters}
-            onFiltersPatch={
-              onFiltersChange == null
-                ? undefined
-                : patch => {
-                    if (open.current) {
-                      changeFilters(setPickerFilters(filters, patch));
+      {({ large: modalLarge }) => (
+        // The table needs more room than the modal's own breakpoint gives it.
+        <ResponsiveContainer breakpoint={TABLE_BREAKPOINT}>
+          {({ large }) => (
+            <TransactionPickerContent
+              {...props}
+              // Each opening starts again: the text typed in the filter bar and the count of
+              // pages without rows go.
+              key={openCount}
+              large={large}
+              modalLarge={modalLarge}
+              filters={filters}
+              onFiltersPatch={
+                onFiltersChange == null
+                  ? undefined
+                  : patch => {
+                      if (open.current) {
+                        changeFilters(setPickerFilters(filters, patch));
+                      }
                     }
-                  }
-            }
-            selection={selection}
-            onSelectionChange={setSelection}
-            onConfirm={() => leave(() => onConfirm(selection))}
-          />
-        )}
-      </ResponsiveContainer>
+              }
+              sort={sort}
+              onSortChange={changeSort}
+              selection={selection}
+              onSelectionChange={setSelection}
+              onConfirm={() => leave(() => onConfirm(selection))}
+            />
+          )}
+        </ResponsiveContainer>
+      )}
     </LakeModal>
   );
 };
