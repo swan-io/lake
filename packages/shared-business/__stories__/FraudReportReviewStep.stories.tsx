@@ -3,7 +3,7 @@ import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor"
 import { noop } from "@swan-io/lake/src/utils/function";
 import { ComponentProps } from "react";
 import { StyleSheet } from "react-native";
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { FraudReportLayout } from "../src/components/FraudReport/FraudReportLayout";
 import { ReviewStep } from "../src/components/FraudReport/ReviewStep";
 import { createFakeTransaction } from "../src/utils/fraudReport/fakeApi";
@@ -19,6 +19,9 @@ export default {
 const styles = StyleSheet.create({
   mobile: {
     maxWidth: 390,
+  },
+  narrow: {
+    maxWidth: 300,
   },
 });
 
@@ -64,6 +67,14 @@ const transferOnly: FraudReportFormValues = {
   description: "Payments I didn't make",
 };
 
+const tagBox = (text: HTMLElement) => {
+  let element: HTMLElement | null = text;
+  while (element && getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)") {
+    element = element.parentElement;
+  }
+  return element;
+};
+
 const Step = ({
   values = everyAnswer,
   victimName = "Nicolas Saison",
@@ -106,6 +117,20 @@ export const States = () => (
   </WithCurrentColor>
 );
 
+const openTile = async (
+  canvas: Parameters<NonNullable<StoryObj<typeof ReviewStep>["play"]>>[0]["canvas"],
+  userEvent: Parameters<NonNullable<StoryObj<typeof ReviewStep>["play"]>>[0]["userEvent"],
+  name: RegExp,
+) => {
+  const toggle = canvas.getByRole("button", { name });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(toggle);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+  const content = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+  await waitFor(() => expect(content).toBeVisible());
+};
+
 const render = (args: Props) => (
   <WithCurrentColor variant="live">
     <Step {...args} />
@@ -116,14 +141,36 @@ export const DetailsOfTheReport: StoryObj<typeof ReviewStep> = {
   args: { values: transferOnly, onSubmit: fn(), onPrevious: fn() },
   parameters: { a11y: { test: "off" } },
   render,
-  play: async ({ canvas }) => {
-    await expect(canvas.queryAllByRole("link")).toEqual([]);
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByRole("heading", { name: "Review" })).toBeNull();
+    await expect(
+      canvas.getByText(
+        "You can't change your report after you submit it. To fix something, go back to previous steps.",
+      ),
+    ).toBeVisible();
+
+    const title = canvas.getByRole("heading", { level: 2, name: "Check your report" });
+    const firstLabel = canvas.getByText("What happened");
+    await expect(title.getBoundingClientRect().left).toBeCloseTo(
+      firstLabel.getBoundingClientRect().left,
+      0,
+    );
+
+    const tileTitle = canvas.getByRole("heading", { level: 3, name: /^Transactions/ });
+    await expect(getComputedStyle(title).fontSize).toBe(getComputedStyle(tileTitle).fontSize);
+    await expect(getComputedStyle(title).fontWeight).toBe(getComputedStyle(tileTitle).fontWeight);
+
     await expect(canvas.getByText("Payments I didn't make")).toBeVisible();
     await expect(canvas.getByText("Reporting for")).toBeVisible();
     await expect(canvas.getByText("Type of fraud")).toBeVisible();
-    await expect(canvas.queryByText("Contact channel")).toBeNull();
-    await expect(canvas.queryByText("Cards lost or stolen")).toBeNull();
-    await expect(canvas.queryByText("Fraud noticed on")).toBeNull();
+    await expect(canvas.queryByText("Contact channels")).toBeNull();
+    await expect(canvas.queryByText("Card lost or stolen")).toBeNull();
+
+    await expect(canvas.getByText("Edeka")).not.toBeVisible();
+
+    await openTile(canvas, userEvent, /^Transactions/);
+    await expect(canvas.getByText("Edeka")).toBeVisible();
+    await expect(canvas.queryAllByRole("link")).toEqual([]);
   },
 };
 
@@ -132,21 +179,119 @@ export const AnswerLabels: StoryObj<typeof ReviewStep> = {
     values: {
       ...everyAnswer,
       fraudsterChannels: ["Application", "Sms"],
-      sharedInformationWithFraudster: ["BankDetails", "PartnerPassword", "PersonalInformation"],
+      sharedInformationWithFraudster: [
+        "BankDetails",
+        "CardDetails",
+        "VerificationCode",
+        "SwanPasscode",
+        "PartnerPassword",
+        "PersonalInformation",
+        "Other",
+      ],
     },
     onSubmit: fn(),
     onPrevious: fn(),
   },
   parameters: { a11y: { test: "off" } },
   render,
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Application, SMS")).toBeVisible();
+  play: async ({ canvas, canvasElement }) => {
+    await document.fonts.ready;
+
+    for (const answer of [
+      "Application",
+      "SMS",
+      "Bank account details",
+      "Password for your banking app",
+      "Personal information",
+      "Merchant",
+      "Bank or recipient",
+      "Police — I have reported the fraud",
+    ]) {
+      await expect(canvas.getByText(answer)).toBeVisible();
+    }
+
+    await expect(canvas.queryByText(/^Application, /)).toBeNull();
+    await expect(canvas.queryByText(/^Merchant, /)).toBeNull();
+
+    const boxOf = (text: string) => tagBox(canvas.getByText(text))?.getBoundingClientRect();
+
+    const application = boxOf("Application");
+    const sms = boxOf("SMS");
+    await expect((sms?.left ?? 0) - (application?.right ?? 0)).toBeCloseTo(8, 0);
+
+    const firstShared = boxOf("Bank account details");
+    const sharedTops = [
+      "Card details",
+      "One-time verification code",
+      "Passcode used to confirm payments",
+      "Password for your banking app",
+      "Personal information",
+      "Other",
+    ].map(text => boxOf(text)?.top ?? 0);
+    const secondLineTop = Math.min(...sharedTops.filter(top => top > (firstShared?.top ?? 0)));
+    await expect(secondLineTop - (firstShared?.top ?? 0)).toBeCloseTo(32, 0);
+
+    const labels = [
+      "Reporting for",
+      "Tricked or manipulated",
+      "Type of fraud",
+      "Fraud noticed on",
+      "Contact channels",
+      "Bank details or account access shared",
+      "Information shared",
+      "Who was informed about the fraud",
+      "Card lost or stolen",
+      "Missing cards as from",
+    ].map(label => canvas.getByText(label));
+
+    for (const [index, label] of labels.slice(1).entries()) {
+      const position = labels[index]?.compareDocumentPosition(label) ?? 0;
+      await expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+
+    const iconOffset = (value: HTMLElement, label: HTMLElement) =>
+      value.getBoundingClientRect().left - label.getBoundingClientRect().left;
+
     await expect(
-      canvas.getByText("Bank account details, Password for your banking app, Personal information"),
-    ).toBeVisible();
+      iconOffset(canvas.getByText("Nicolas Saison"), canvas.getByText("Reporting for")),
+    ).toBeCloseTo(24, 0);
+
+    const [discoveredAt, noticedAt] = canvas.getAllByText("21/10/2026");
     await expect(
-      canvas.getByText("Merchant, Bank or recipient, Police — I have reported the fraud"),
-    ).toBeVisible();
+      discoveredAt && iconOffset(discoveredAt, canvas.getByText("Fraud noticed on")),
+    ).toBeCloseTo(24, 0);
+    await expect(
+      noticedAt && iconOffset(noticedAt, canvas.getByText("Missing cards as from")),
+    ).toBeCloseTo(24, 0);
+
+    const separatorsBetween = (from: string, to: HTMLElement) => {
+      const top = canvas.getByText(from).getBoundingClientRect().top;
+      const bottom = to.getBoundingClientRect().top;
+      return [...canvasElement.querySelectorAll("div")]
+        .map(element => element.getBoundingClientRect())
+        .filter(({ height, width, top: y }) => height === 1 && width > 100 && y > top && y < bottom)
+        .map(({ top: y }) => Math.round(y));
+    };
+
+    await expect(boxOf("Other")?.bottom ?? 0).toBeGreaterThan(
+      boxOf("Police — I have reported the fraud")?.bottom ?? 0,
+    );
+
+    const informedRow = separatorsBetween(
+      "Information shared",
+      canvas.getByText("Card lost or stolen"),
+    );
+    await expect(informedRow).toHaveLength(2);
+    await expect(informedRow[0]).toBe(informedRow[1]);
+
+    await expect(
+      separatorsBetween(
+        "Card lost or stolen",
+        canvas.getByRole("button", { name: /^Transactions/ }),
+      ),
+    ).toEqual([]);
   },
 };
 
@@ -197,7 +342,9 @@ export const TransactionLink: StoryObj<typeof ReviewStep> = {
   },
   parameters: { a11y: { test: "off" } },
   render,
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
+    await openTile(canvas, userEvent, /^Transactions/);
+
     const links = canvas.getAllByRole("link");
 
     await expect(links.map(link => link.getAttribute("href"))).toEqual([
@@ -219,7 +366,9 @@ export const TransactionsOnMobile: StoryObj<typeof ReviewStep> = {
       </StoryPart>
     </WithCurrentColor>
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
+    await openTile(canvas, userEvent, /^Transactions/);
+
     const title = canvas.getByRole("heading", { level: 3, name: /^Transactions/ });
     const { left } = title.getBoundingClientRect();
 
@@ -236,5 +385,39 @@ export const TransactionsOnMobile: StoryObj<typeof ReviewStep> = {
       const arrow = link.querySelector("svg");
       await expect(arrow?.getBoundingClientRect().right).toBeCloseTo(right, 0);
     }
+  },
+};
+
+export const LongAnswerOnNarrowScreen: StoryObj<typeof ReviewStep> = {
+  parameters: { a11y: { test: "off" } },
+  render: args => (
+    <WithCurrentColor variant="live">
+      <StoryPart title="Narrow screen" style={styles.narrow}>
+        <Step {...args} />
+      </StoryPart>
+    </WithCurrentColor>
+  ),
+  play: async ({ canvas }) => {
+    await document.fonts.ready;
+
+    const text = canvas.getByText("Police — I have reported the fraud");
+    const tag = tagBox(text);
+
+    let tile = tag?.parentElement ?? null;
+    while (tile && getComputedStyle(tile).backgroundColor !== "rgb(255, 255, 255)") {
+      tile = tile.parentElement;
+    }
+
+    const tagRect = tag?.getBoundingClientRect();
+    const tileRect = tile?.getBoundingClientRect();
+
+    await expect(tagRect?.height).toBeGreaterThan(24);
+    await expect(tagRect?.right).toBeLessThanOrEqual((tileRect?.right ?? 0) - 32 + 0.5);
+    await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+
+    await expect(tagBox(canvas.getByText("Merchant"))?.getBoundingClientRect().height).toBeCloseTo(
+      24,
+      0,
+    );
   },
 };

@@ -61,11 +61,11 @@ export const getReviewFields = (values: FraudReportFormValues): FraudReportRevie
     "reportedTypology",
     "discoveredAt",
     "fraudsterChannels",
+    "sharedAnswer",
     "sharedInformation",
+    "informedParties",
     "isLostOrStolen",
     "lostOrStolenNoticedAt",
-    "sharedAnswer",
-    "informedParties",
   ];
 
   return order.filter(field => shown[field]);

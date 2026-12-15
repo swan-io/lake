@@ -29,11 +29,11 @@ describe("getReviewFields", () => {
       "reportedTypology",
       "discoveredAt",
       "fraudsterChannels",
+      "sharedAnswer",
       "sharedInformation",
+      "informedParties",
       "isLostOrStolen",
       "lostOrStolenNoticedAt",
-      "sharedAnswer",
-      "informedParties",
     ]);
   });
 
