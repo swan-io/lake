@@ -414,6 +414,11 @@ export const TransactionLink: StoryObj<typeof ReviewStep> = {
       `#${rewe.id}`,
       `#${edeka.id}`,
     ]);
+
+    const [, reweRow, edekaRow, ...otherRows] = canvas.getAllByRole("row");
+    await expect(otherRows).toEqual([]);
+    await expect(reweRow && getComputedStyle(reweRow).boxShadow).toContain("inset");
+    await expect(edekaRow && getComputedStyle(edekaRow).boxShadow).toBe("none");
   },
 };
 

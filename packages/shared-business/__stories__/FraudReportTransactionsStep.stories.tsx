@@ -196,6 +196,31 @@ export const RemoveTransaction: StoryObj<typeof TransactionsStep> = {
   },
 };
 
+export const LastRowBorder: StoryObj<typeof TransactionsStep> = {
+  args: { values: { transactions: selection } },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas, userEvent }) => {
+    const borders = () =>
+      canvas
+        .getAllByRole("row")
+        .slice(1)
+        .map(row => [
+          row.textContent?.match(/REWE|IKEA|Edeka/)?.[0],
+          getComputedStyle(row).boxShadow,
+        ]);
+
+    await waitFor(() => expect(borders()).toHaveLength(3));
+    await expect(borders().map(([name]) => name)).toEqual(["REWE", "IKEA", "Edeka"]);
+    await expect(borders().map(([, shadow]) => shadow === "none")).toEqual([false, false, true]);
+
+    await userEvent.click(canvas.getByRole("columnheader", { name: "Date" }));
+
+    await waitFor(() => expect(borders().map(([name]) => name)).toEqual(["Edeka", "IKEA", "REWE"]));
+    await expect(borders().map(([, shadow]) => shadow === "none")).toEqual([false, false, true]);
+  },
+};
+
 export const RemoveLastTransaction: StoryObj<typeof TransactionsStep> = {
   args: { values: { transactions: [rewe] }, onNext: fn(), onPrevious: fn() },
   parameters: { a11y: { test: "off" } },

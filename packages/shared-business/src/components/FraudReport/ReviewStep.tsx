@@ -44,6 +44,7 @@ import { FraudReportFooter, useFraudReportSmallLayout } from "./FraudReportLayou
 import { getChannelLabels, getSharedInformationLabels } from "./FraudsterDetailsStep";
 import { getTypologyLabels } from "./IncidentStep";
 import {
+  getLastRowStyle,
   getTransactionColumns,
   getTransactionSmallColumns,
   TransactionList,
@@ -304,6 +305,7 @@ export const ReviewStep = ({
           <PlainListView
             data={values.transactions}
             keyExtractor={({ id }) => id}
+            rowStyle={getLastRowStyle(values.transactions)}
             extraInfo={undefined}
             columns={[...getTransactionColumns<ExtraInfo>(), ...(withLink ? [linkColumn] : [])]}
             smallColumns={[

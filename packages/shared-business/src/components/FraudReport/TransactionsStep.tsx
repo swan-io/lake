@@ -21,6 +21,7 @@ import {
 import {
   formatTransactionAmount,
   formatTransactionDate,
+  getLastRowStyle,
   getTransactionColumns,
   getTransactionSmallColumns,
   TransactionList,
@@ -191,6 +192,7 @@ export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPi
             <PlainListView
               data={sortedTransactions}
               keyExtractor={({ id }) => id}
+              rowStyle={getLastRowStyle(sortedTransactions)}
               extraInfo={{
                 disabled: loading === true,
                 sort,
