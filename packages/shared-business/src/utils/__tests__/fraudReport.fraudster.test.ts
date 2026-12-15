@@ -14,6 +14,11 @@ describe("getSharedInformationChoice", () => {
     });
   });
 
+  test("keeps a Yes with nothing picked, which the list can't hold", () => {
+    expect(getSharedInformationChoice(undefined, "Yes")).toEqual({ answer: "Yes", items: [] });
+    expect(getSharedInformationChoice(["None"], "Yes")).toEqual({ answer: "No", items: [] });
+  });
+
   test("answers Yes with what was shared", () => {
     expect(getSharedInformationChoice(["VerificationCode", "CardDetails"])).toEqual({
       answer: "Yes",

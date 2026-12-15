@@ -24,6 +24,7 @@ type Props = ComponentProps<typeof FraudsterDetailsStep>;
 const answers: Props["values"] = {
   fraudsterChannels: ["Phone"],
   sharedInformationWithFraudster: ["SwanPasscode"],
+  sharedInformationAnswer: "Yes",
 };
 
 const Step = ({ values = {}, loading, onNext = noop, onPrevious = noop }: Partial<Props>) => (
@@ -114,6 +115,7 @@ export const Answer: StoryObj<typeof FraudsterDetailsStep> = {
     await expect(args.onNext).toHaveBeenCalledWith({
       fraudsterChannels: ["Phone"],
       sharedInformationWithFraudster: ["SwanPasscode"],
+      sharedInformationAnswer: "Yes",
     });
   },
 };
@@ -179,6 +181,7 @@ export const Options: StoryObj<typeof FraudsterDetailsStep> = {
         "PersonalInformation",
         "Other",
       ],
+      sharedInformationAnswer: "Yes",
     });
   },
 };
@@ -214,7 +217,34 @@ export const NothingShared: StoryObj<typeof FraudsterDetailsStep> = {
     await expect(args.onNext).toHaveBeenCalledWith({
       fraudsterChannels: ["Phone"],
       sharedInformationWithFraudster: ["None"],
+      sharedInformationAnswer: "No",
     });
+  },
+};
+
+export const YesWithNothingPicked: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: {}, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText("Yes"));
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(args.onNext).toHaveBeenCalledTimes(1));
+    await expect(args.onNext).toHaveBeenCalledWith({
+      fraudsterChannels: undefined,
+      sharedInformationWithFraudster: undefined,
+      sharedInformationAnswer: "Yes",
+    });
+  },
+};
+
+export const BackWithYesAndNothingPicked: StoryObj<typeof FraudsterDetailsStep> = {
+  args: { values: { sharedInformationAnswer: "Yes" }, onNext: fn(), onPrevious: fn() },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("What did you share?")).toBeVisible();
   },
 };
 

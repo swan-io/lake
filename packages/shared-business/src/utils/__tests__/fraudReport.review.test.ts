@@ -87,6 +87,20 @@ describe("getReviewFields", () => {
     expect(fields).not.toContain("sharedInformation");
   });
 
+  test("shows a Yes with nothing picked, with no answer under the information shared", () => {
+    const values: FraudReportFormValues = {
+      ...answered,
+      sharedInformationWithFraudster: undefined,
+      sharedInformationAnswer: "Yes",
+    };
+
+    expect(getReviewFields(values)).toEqual(
+      expect.arrayContaining(["sharedAnswer", "sharedInformation"]),
+    );
+    expect(isReviewFieldAnswered("sharedAnswer", values)).toBe(true);
+    expect(isReviewFieldAnswered("sharedInformation", values)).toBe(false);
+  });
+
   test("keeps the missing date when the card was lost or stolen without a date", () => {
     expect(getReviewFields({ ...answered, lostOrStolenNoticedAt: "" })).toContain(
       "lostOrStolenNoticedAt",

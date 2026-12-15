@@ -41,7 +41,10 @@ export const getReviewFields = (values: FraudReportFormValues): FraudReportRevie
   const steps = getDetailsSteps(values);
   const hasCard = steps.includes("Card");
   const hasFraudster = steps.includes("Fraudster");
-  const shared = getSharedInformationChoice(values.sharedInformationWithFraudster);
+  const shared = getSharedInformationChoice(
+    values.sharedInformationWithFraudster,
+    values.sharedInformationAnswer,
+  );
 
   const asked: Record<FraudReportReviewField, boolean> = {
     reportedReason: values.reportedReason !== undefined,
@@ -74,7 +77,10 @@ export const isReviewFieldAnswered = (
   field: FraudReportReviewField,
   values: FraudReportFormValues,
 ) => {
-  const shared = getSharedInformationChoice(values.sharedInformationWithFraudster);
+  const shared = getSharedInformationChoice(
+    values.sharedInformationWithFraudster,
+    values.sharedInformationAnswer,
+  );
 
   const answered: Record<FraudReportReviewField, boolean> = {
     reportedReason: values.reportedReason !== undefined,

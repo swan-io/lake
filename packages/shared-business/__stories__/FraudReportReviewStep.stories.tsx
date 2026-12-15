@@ -145,6 +145,10 @@ const openTile = async (
   await waitFor(() => expect(content).toBeVisible());
 };
 
+const isBetween = (element: HTMLElement, from: HTMLElement, to: HTMLElement) =>
+  (from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+  (to.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+
 const render = (args: Props) => (
   <WithCurrentColor variant="live">
     <Step {...args} />
@@ -234,6 +238,62 @@ export const UnansweredQuestions: StoryObj<typeof ReviewStep> = {
     await expect(canvas.getByText("Yes")).toBeVisible();
     await expect(canvas.queryByText("No")).toBeNull();
     await expect(canvas.queryByText("Invalid Date")).toBeNull();
+  },
+};
+
+export const SharedWithNothingPicked: StoryObj<typeof ReviewStep> = {
+  args: {
+    values: {
+      transactions: [rewe],
+      reportedReason: "Manipulated",
+      reportedTypology: "FakeAdvisor",
+      description: "Someone called me",
+      sharedInformationAnswer: "Yes",
+    },
+    onSubmit: fn(),
+    onPrevious: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const sharedAnswer = canvas.getByText("Bank details or account access shared");
+    const sharedInformation = canvas.getByText("Information shared");
+    const informedParties = canvas.getByText("Who was informed about the fraud");
+
+    await expect(
+      canvas.getAllByText("Yes").some(yes => isBetween(yes, sharedAnswer, sharedInformation)),
+    ).toBe(true);
+    await expect(
+      canvas
+        .getAllByText("No answer")
+        .some(noAnswer => isBetween(noAnswer, sharedInformation, informedParties)),
+    ).toBe(true);
+  },
+};
+
+export const NothingShared: StoryObj<typeof ReviewStep> = {
+  args: {
+    values: {
+      transactions: [rewe],
+      reportedReason: "Manipulated",
+      reportedTypology: "FakeAdvisor",
+      description: "Someone called me",
+      sharedInformationWithFraudster: ["None"],
+      sharedInformationAnswer: "No",
+    },
+    onSubmit: fn(),
+    onPrevious: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const sharedAnswer = canvas.getByText("Bank details or account access shared");
+    const informedParties = canvas.getByText("Who was informed about the fraud");
+
+    await expect(
+      canvas.getAllByText("No").some(no => isBetween(no, sharedAnswer, informedParties)),
+    ).toBe(true);
+    await expect(canvas.queryByText("Information shared")).toBeNull();
   },
 };
 

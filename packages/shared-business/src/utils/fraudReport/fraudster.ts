@@ -12,10 +12,11 @@ type SharedInformationChoice = {
 
 export const getSharedInformationChoice = (
   shared: SharedInformationWithFraudster[] | undefined,
+  answer?: SharedInformationAnswer,
 ): SharedInformationChoice =>
   match(shared)
     .returnType<SharedInformationChoice>()
-    .with(P.nullish, [], () => ({ answer: undefined, items: [] }))
+    .with(P.nullish, [], () => ({ answer, items: [] }))
     .with(P.array(P.not("None")), items => ({ answer: "Yes", items }))
     .otherwise(() => ({ answer: "No", items: [] }));
 

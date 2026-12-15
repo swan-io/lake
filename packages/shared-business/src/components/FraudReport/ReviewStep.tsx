@@ -132,7 +132,10 @@ const getField = (field: FraudReportReviewField, values: FraudReportFormValues):
       label: t("fraudReport.review.sharedInformation"),
       value: getLabelsInOrder(
         getSharedInformationLabels(),
-        getSharedInformationChoice(values.sharedInformationWithFraudster).items,
+        getSharedInformationChoice(
+          values.sharedInformationWithFraudster,
+          values.sharedInformationAnswer,
+        ).items,
       ),
     }))
     .with("isLostOrStolen", () => ({
@@ -147,7 +150,10 @@ const getField = (field: FraudReportReviewField, values: FraudReportFormValues):
     .with("sharedAnswer", () => ({
       label: t("fraudReport.review.sharedAnswer"),
       value: yesNo(
-        getSharedInformationChoice(values.sharedInformationWithFraudster).answer === "Yes",
+        getSharedInformationChoice(
+          values.sharedInformationWithFraudster,
+          values.sharedInformationAnswer,
+        ).answer === "Yes",
       ),
     }))
     .with("informedParties", () => ({
