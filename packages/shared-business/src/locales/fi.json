@@ -260,6 +260,7 @@
   "fraudReport.review.informedParties": "Kenelle petoksesta on ilmoitettu",
   "fraudReport.review.isLostOrStolen": "Kortti kadonnut tai varastettu",
   "fraudReport.review.lostOrStolenNoticedAt": "Kortit kadoksissa alkaen",
+  "fraudReport.review.noAnswer": "Ei vastausta",
   "fraudReport.review.noDocuments": "Asiakirjoja ei ole ladattu",
   "fraudReport.review.reportedReason": "Huijattu tai manipuloitu",
   "fraudReport.review.sharedAnswer": "Pankkitiedot tai tilin käyttöoikeus jaettu",

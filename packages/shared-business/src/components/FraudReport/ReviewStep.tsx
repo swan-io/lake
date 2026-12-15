@@ -34,6 +34,7 @@ import {
   getInformedParties,
   getLabelsInOrder,
   getReviewFields,
+  isReviewFieldAnswered,
 } from "../../utils/fraudReport/review";
 import { type FraudReportFormValues, toFilled } from "../../utils/fraudReport/toInput";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
@@ -72,6 +73,9 @@ const styles = StyleSheet.create({
     minHeight: spacings[24],
     paddingVertical: 1,
   },
+  noAnswer: {
+    fontStyle: "italic",
+  },
 });
 
 type Props = {
@@ -100,6 +104,7 @@ type ReviewField = {
   label: string;
   value: string | string[];
   icon?: IconName;
+  answered?: boolean;
 };
 
 const getField = (field: FraudReportReviewField, values: FraudReportFormValues): ReviewField =>
@@ -150,8 +155,10 @@ const getField = (field: FraudReportReviewField, values: FraudReportFormValues):
     }))
     .exhaustive();
 
-const FieldValue = ({ value, icon }: Omit<ReviewField, "label">) =>
-  typeof value !== "string" ? (
+const FieldValue = ({ value, icon, answered = true }: Omit<ReviewField, "label">) =>
+  !answered ? (
+    <LakeText style={styles.noAnswer}>{t("fraudReport.review.noAnswer")}</LakeText>
+  ) : typeof value !== "string" ? (
     <View style={styles.tags}>
       {value.map(item => (
         <View key={item} style={styles.tag}>
@@ -218,7 +225,10 @@ export const ReviewStep = ({
         { label: t("fraudReport.review.victim"), value, icon: "person-regular" as const },
       ])
       .getOr([]),
-    ...getReviewFields(values).map(field => getField(field, values)),
+    ...getReviewFields(values).map(field => ({
+      ...getField(field, values),
+      answered: isReviewFieldAnswered(field, values),
+    })),
   ];
 
   const description = (

@@ -260,6 +260,7 @@
   "fraudReport.review.informedParties": "Personnes informées de la fraude",
   "fraudReport.review.isLostOrStolen": "Carte perdue ou volée",
   "fraudReport.review.lostOrStolenNoticedAt": "Cartes manquantes depuis le",
+  "fraudReport.review.noAnswer": "Aucune réponse",
   "fraudReport.review.noDocuments": "Aucun document ajouté",
   "fraudReport.review.reportedReason": "Tromperie ou manipulation",
   "fraudReport.review.sharedAnswer": "Coordonnées bancaires ou accès au compte partagés",

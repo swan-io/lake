@@ -260,6 +260,7 @@
   "fraudReport.review.informedParties": "Wie is geïnformeerd over de fraude",
   "fraudReport.review.isLostOrStolen": "Kaart verloren of gestolen",
   "fraudReport.review.lostOrStolenNoticedAt": "Kaarten vermist sinds",
+  "fraudReport.review.noAnswer": "Niet ingevuld",
   "fraudReport.review.noDocuments": "Geen documenten geüpload",
   "fraudReport.review.reportedReason": "Misleid of gemanipuleerd",
   "fraudReport.review.sharedAnswer": "Bankgegevens of toegang tot de rekening gedeeld",

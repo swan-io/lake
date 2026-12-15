@@ -260,6 +260,7 @@
   "fraudReport.review.informedParties": "Who was informed about the fraud",
   "fraudReport.review.isLostOrStolen": "Card lost or stolen",
   "fraudReport.review.lostOrStolenNoticedAt": "Missing cards as from",
+  "fraudReport.review.noAnswer": "No answer",
   "fraudReport.review.noDocuments": "No documents uploaded",
   "fraudReport.review.reportedReason": "Tricked or manipulated",
   "fraudReport.review.sharedAnswer": "Bank details or account access shared",

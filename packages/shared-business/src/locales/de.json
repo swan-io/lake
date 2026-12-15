@@ -260,6 +260,7 @@
   "fraudReport.review.informedParties": "Wer wurde über den Betrug informiert?",
   "fraudReport.review.isLostOrStolen": "Karte verloren oder gestohlen",
   "fraudReport.review.lostOrStolenNoticedAt": "Fehlende Karten ab dem",
+  "fraudReport.review.noAnswer": "Keine Angabe",
   "fraudReport.review.noDocuments": "Keine Dokumente hochgeladen",
   "fraudReport.review.reportedReason": "Getäuscht oder manipuliert",
   "fraudReport.review.sharedAnswer": "Weitergabe von Bank- oder Kontodaten",

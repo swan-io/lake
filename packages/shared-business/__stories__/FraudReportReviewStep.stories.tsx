@@ -188,6 +188,55 @@ export const DetailsOfTheReport: StoryObj<typeof ReviewStep> = {
   },
 };
 
+export const UnansweredQuestions: StoryObj<typeof ReviewStep> = {
+  args: {
+    values: {
+      transactions: [rewe, edeka],
+      reportedReason: "Manipulated",
+      reportedTypology: "FakeAdvisor",
+      description: "Someone called me",
+      discoveredAt: "",
+    },
+    onSubmit: fn(),
+    onPrevious: fn(),
+  },
+  parameters: { a11y: { test: "off" } },
+  render,
+  play: async ({ canvas }) => {
+    const labels = [
+      "Fraud noticed on",
+      "Contact channels",
+      "Bank details or account access shared",
+      "Who was informed about the fraud",
+      "Card lost or stolen",
+    ].map(label => canvas.getByText(label));
+    const noAnswers = canvas.getAllByText("No answer");
+    await expect(noAnswers).toHaveLength(labels.length);
+
+    for (const [index, noAnswer] of noAnswers.entries()) {
+      const label = labels[index];
+      const nextLabel = labels[index + 1];
+      await expect(noAnswer).toBeVisible();
+      await expect(getComputedStyle(noAnswer).fontStyle).toBe("italic");
+      await expect(noAnswer.getBoundingClientRect().left).toBeCloseTo(
+        label?.getBoundingClientRect().left ?? 0,
+        0,
+      );
+      await expect(
+        (label?.compareDocumentPosition(noAnswer) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      await expect(
+        (nextLabel?.compareDocumentPosition(noAnswer) ?? Node.DOCUMENT_POSITION_PRECEDING) &
+          Node.DOCUMENT_POSITION_PRECEDING,
+      ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    }
+
+    await expect(canvas.getByText("Yes")).toBeVisible();
+    await expect(canvas.queryByText("No")).toBeNull();
+    await expect(canvas.queryByText("Invalid Date")).toBeNull();
+  },
+};
+
 export const AnswerLabels: StoryObj<typeof ReviewStep> = {
   args: {
     values: {
