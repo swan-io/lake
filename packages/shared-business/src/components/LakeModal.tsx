@@ -131,6 +131,9 @@ const styles = StyleSheet.create({
   modalIconTitle: {
     ...commonStyles.fill,
   },
+  title: {
+    minWidth: 0,
+  },
   trap: {
     ...commonStyles.fill,
   },
@@ -221,7 +224,12 @@ export const LakeModal = ({
                             {title != null ? (
                               <>
                                 <Box direction="row" alignItems="center">
-                                  <LakeHeading id={titleId} level={2} variant="h3">
+                                  <LakeHeading
+                                    id={titleId}
+                                    level={2}
+                                    variant="h3"
+                                    style={styles.title}
+                                  >
                                     {title}
                                   </LakeHeading>
 

@@ -95,6 +95,24 @@ export const All = () => {
           withCloseCross={true}
         />
       </StoryPart>
+
+      <StoryPart title="Long title">
+        <ButtonModal
+          title="Rückzahlungsbescheinigungen herunterladen"
+          maxWidth={360}
+          withCloseCross={true}
+        />
+      </StoryPart>
+
+      <StoryPart title="Long title and icon">
+        <ButtonModal
+          title="Rückzahlungsbescheinigungen herunterladen"
+          icon="add-circle-filled"
+          color="live"
+          maxWidth={360}
+          withCloseCross={true}
+        />
+      </StoryPart>
     </StoryBlock>
   );
 };
