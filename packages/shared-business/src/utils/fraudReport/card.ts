@@ -1,4 +1,8 @@
+import type { SupportedLanguage } from "../i18n";
 import type { FraudReportFormValues } from "./toInput";
+
+export const getBlockCardsArticleUrl = (language: SupportedLanguage) =>
+  `https://support.swan.io/hc/${language === "en" || language === "de" ? "en-150" : language}/articles/18538920070045`;
 
 export type CardAction = "Merchant" | "BankOrBeneficiary" | "Police";
 

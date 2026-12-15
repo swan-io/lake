@@ -1,5 +1,22 @@
 import { describe, expect, test } from "vitest";
-import { getCardActions, toCardValues } from "../fraudReport/card";
+import { getBlockCardsArticleUrl, getCardActions, toCardValues } from "../fraudReport/card";
+
+describe("getBlockCardsArticleUrl", () => {
+  test.each(["en", "de"] as const)("links %s to the English article", language => {
+    expect(getBlockCardsArticleUrl(language)).toBe(
+      "https://support.swan.io/hc/en-150/articles/18538920070045",
+    );
+  });
+
+  test.each(["es", "fi", "fr", "it", "nl", "pt"] as const)(
+    "links %s to its own translation",
+    language => {
+      expect(getBlockCardsArticleUrl(language)).toBe(
+        `https://support.swan.io/hc/${language}/articles/18538920070045`,
+      );
+    },
+  );
+});
 
 describe("getCardActions", () => {
   test("selects the actions answered yes", () => {

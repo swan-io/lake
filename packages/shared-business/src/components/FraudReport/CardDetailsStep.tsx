@@ -8,7 +8,12 @@ import { Tile } from "@swan-io/lake/src/components/Tile";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { useForm } from "@swan-io/use-form";
 import { match } from "ts-pattern";
-import { CardAction, getCardActions, toCardValues } from "../../utils/fraudReport/card";
+import {
+  CardAction,
+  getBlockCardsArticleUrl,
+  getCardActions,
+  toCardValues,
+} from "../../utils/fraudReport/card";
 import {
   FraudReportValidationError,
   isNotInFuture,
@@ -108,7 +113,7 @@ export const CardDetailsStep = ({
             {`${t("fraudReport.card.blockCards")} `}
 
             <Link
-              to={`https://support.swan.io/hc/${locale.language === "en" ? "en-150" : locale.language}/articles/18538920070045`}
+              to={getBlockCardsArticleUrl(locale.language)}
               target="blank"
               style={{ color: colors.current.primary, textDecorationLine: "underline" }}
             >
