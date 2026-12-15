@@ -10,7 +10,10 @@ import { Tile } from "@swan-io/lake/src/components/Tile";
 import { backgroundColor } from "@swan-io/lake/src/constants/design";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import { removeDuplicateTransactions } from "../../utils/fraudReport/transactions";
+import {
+  FraudReportDateSort,
+  removeDuplicateTransactions,
+} from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
 import {
@@ -41,12 +44,10 @@ type Props = FraudReportStepProps<"transactions"> & {
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
 };
 
-type DateSort = "Asc" | "Desc";
-
 type ExtraInfo = {
   disabled: boolean;
-  sort: DateSort;
-  onSortChange: (direction: DateSort) => void;
+  sort: FraudReportDateSort;
+  onSortChange: (direction: FraudReportDateSort) => void;
   onRemove: (id: string) => void;
   setRemoveButton: (id: string, element: View | null) => void;
 };
@@ -109,7 +110,7 @@ const smallColumns: ColumnConfig<FraudReportTransaction, ExtraInfo>[] = [
 export const TransactionsStep = ({ values, onNext, onPrevious, loading, renderPicker }: Props) => {
   const small = useFraudReportSmallLayout();
   const [transactions, setTransactions] = useState(values.transactions);
-  const [sort, setSort] = useState<DateSort>("Desc");
+  const [sort, setSort] = useState<FraudReportDateSort>("Desc");
   const [pickerVisible, setPickerVisible] = useState(false);
   const removeButtons = useRef(new Map<string, View>());
   const selectButtonRef = useRef<View>(null);

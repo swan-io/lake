@@ -6,7 +6,7 @@ import type { UploadOutputWithId } from "../../hooks/useFilesUploader";
 import type { FraudReportApi, FraudReportApiError } from "./api";
 import type { FraudReportPickerRow } from "./picker";
 import { DRAFT_LIFETIME_DAYS } from "./resume";
-import { MAX_TRANSACTIONS } from "./transactions";
+import { type FraudReportDateSort, MAX_TRANSACTIONS } from "./transactions";
 import type {
   AccountMembershipNotFoundRejection,
   DisputeCaseDetailsNotApplicableRejection,
@@ -78,7 +78,10 @@ export const createFakeTransaction = (
   amount: details.amount ?? { value: "10.00", currency: "EUR" },
 });
 
-export const sortPickerRowsByDate = (rows: FraudReportPickerRow[], direction: "Asc" | "Desc") =>
+export const sortPickerRowsByDate = (
+  rows: FraudReportPickerRow[],
+  direction: FraudReportDateSort,
+) =>
   [...rows].sort(
     (a, b) =>
       (direction === "Asc" ? 1 : -1) *

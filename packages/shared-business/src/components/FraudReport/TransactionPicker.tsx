@@ -36,7 +36,11 @@ import {
   isSamePickerFilters,
   setPickerFilters,
 } from "../../utils/fraudReport/pickerFilters";
-import { getTransactionsOverLimit, MAX_TRANSACTIONS } from "../../utils/fraudReport/transactions";
+import {
+  FraudReportDateSort,
+  getTransactionsOverLimit,
+  MAX_TRANSACTIONS,
+} from "../../utils/fraudReport/transactions";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import { t } from "../../utils/i18n";
 import { LakeModal } from "../LakeModal";
@@ -90,16 +94,14 @@ type Props = FraudReportTransactionPickerProps & {
   // search after a pause in typing), and with none when the picker closes with some set: each
   // opening starts without filters. The app loads the matching rows and passes them as `rows`.
   onFiltersChange?: (filters: FraudReportPickerFilters) => void;
-  onSortChange: (direction: DateSort) => void;
+  onSortChange: (direction: FraudReportDateSort) => void;
   loadFailed?: boolean;
   onRetry?: () => void;
 };
 
-type DateSort = "Asc" | "Desc";
-
 type ExtraInfo = {
-  sort: DateSort;
-  onSortChange: (direction: DateSort) => void;
+  sort: FraudReportDateSort;
+  onSortChange: (direction: FraudReportDateSort) => void;
   selection: FraudReportTransaction[];
   selectAllValue: boolean | "mixed";
   selectAllDisabled: boolean;
@@ -252,8 +254,8 @@ type ContentProps = Pick<
   modalLarge: boolean;
   filters: FraudReportPickerFilters;
   onFiltersPatch?: (patch: FraudReportPickerFilters) => void;
-  sort: DateSort;
-  onSortChange: (direction: DateSort) => void;
+  sort: FraudReportDateSort;
+  onSortChange: (direction: FraudReportDateSort) => void;
   selection: FraudReportTransaction[];
   onSelectionChange: (selection: FraudReportTransaction[]) => void;
   onConfirm: () => void;
@@ -574,7 +576,7 @@ export const TransactionPicker = ({
   const [selection, setSelection] = useState(selected);
   const [wasVisible, setWasVisible] = useState(visible);
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [sort, setSort] = useState<DateSort>("Desc");
+  const [sort, setSort] = useState<FraudReportDateSort>("Desc");
   const [openCount, setOpenCount] = useState(0);
 
   const listedCount = useMemo(
@@ -609,7 +611,7 @@ export const TransactionPicker = ({
     }
   };
 
-  const changeSort = (next: DateSort) => {
+  const changeSort = (next: FraudReportDateSort) => {
     if (next !== sort) {
       setSort(next);
       onSortChange(next);
