@@ -2,7 +2,7 @@ import { match } from "ts-pattern";
 import type { FraudReportEvent } from "../../hooks/useFraudReportFlow";
 
 export type FraudReportAnalyticsEvent = {
-  name: `fraudReport.${string}`;
+  name: `fraud_report:${string}`;
   properties: Record<string, string>;
 };
 
@@ -11,17 +11,17 @@ export type FraudReportAnalyticsEvent = {
 export const toFraudReportAnalyticsEvent = (event: FraudReportEvent): FraudReportAnalyticsEvent =>
   match(event)
     .returnType<FraudReportAnalyticsEvent>()
-    .with({ type: "Started" }, () => ({ name: "fraudReport.started", properties: {} }))
+    .with({ type: "Started" }, () => ({ name: "fraud_report:report_start", properties: {} }))
     .with({ type: "StepDone" }, ({ step }) => ({
-      name: "fraudReport.stepDone",
+      name: "fraud_report:step_complete",
       properties: { step },
     }))
     .with({ type: "Submitted" }, ({ rail }) => ({
-      name: "fraudReport.submitted",
+      name: "fraud_report:report_submit",
       properties: { rail },
     }))
     .with({ type: "Rejected" }, ({ rejection }) => ({
-      name: "fraudReport.rejected",
+      name: "fraud_report:report_fail",
       properties: { rejection },
     }))
     .exhaustive();
