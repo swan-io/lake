@@ -89,8 +89,8 @@ const defaultLabels: CommandMenuLabels = {
   sandbox: "Sandbox",
 };
 
-const modifierKey =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+const isApplePlatform =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 type CommandMenuViewProps<T extends string> = {
   query: string;
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   },
   returnKey: {
     width: 16,
-    textAlign: "center",
+    alignItems: "center",
   },
   skeletonRow: {
     flexDirection: "row",
@@ -327,6 +327,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.current[500],
   },
 });
+
+// Symbols such as ↵ and ⌘ sit too high in the font, so keys use icons to stay centred
+const enterKey = (
+  <Icon key="enter" name="arrow-enter-left-regular" size={12} color={colors.gray[600]} />
+);
+
+const modifierKey = isApplePlatform ? (
+  <Icon key="command" name="key-command-regular" size={12} color={colors.gray[600]} />
+) : (
+  "Ctrl"
+);
 
 const Key = ({ children }: { children: ReactNode }) => (
   <View style={styles.key} aria-hidden={true}>
@@ -637,13 +648,13 @@ export const CommandMenuView = <T extends string>({
                       </LakeText>
                     ) : null}
 
-                    <LakeText
-                      aria-hidden={true}
-                      color={selected ? colors.gray[400] : "transparent"}
-                      style={styles.returnKey}
-                    >
-                      ↵
-                    </LakeText>
+                    <View aria-hidden={true} style={styles.returnKey}>
+                      <Icon
+                        name="arrow-enter-left-regular"
+                        size={16}
+                        color={selected ? colors.gray[400] : "transparent"}
+                      />
+                    </View>
                   </Pressable>
                 );
               })}
@@ -661,10 +672,10 @@ export const CommandMenuView = <T extends string>({
           label={labels.navigate}
         />
 
-        <Hint keys={["↵"]} label={labels.open} />
+        <Hint keys={[enterKey]} label={labels.open} />
         <Hint keys={["Tab"]} label={labels.switchType} />
         {selectedItem?.onSelectInNewTab != null && (
-          <Hint keys={[modifierKey, "↵"]} label={labels.newTab} />
+          <Hint keys={[modifierKey, enterKey]} label={labels.newTab} />
         )}
 
         <View style={styles.environment}>
