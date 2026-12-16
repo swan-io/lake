@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   NativeSyntheticEvent,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -31,6 +30,7 @@ import { FocusTrap } from "./FocusTrap";
 import { Icon, IconName } from "./Icon";
 import { LakeText } from "./LakeText";
 import { Portal } from "./Portal";
+import { Pressable } from "./Pressable";
 import { WithCurrentColor } from "./WithCurrentColor";
 
 export type CommandMenuItem = {
@@ -42,7 +42,7 @@ export type CommandMenuItem = {
   icon: IconName;
   tag?: { label: string; color: ColorVariants };
   onSelect: () => void;
-  /** Called on ⌘↵ / Ctrl+↵. When set, the footer shows the "New tab" hint */
+  /** Called on ⌘↵ / Ctrl+↵ and ⌘/Ctrl+click. When set, the footer shows the "New tab" hint */
   onSelectInNewTab?: () => void;
 };
 
@@ -74,6 +74,8 @@ export type CommandMenuLabels = {
   open: string;
   switchType: string;
   newTab: string;
+  live: string;
+  sandbox: string;
 };
 
 const defaultLabels: CommandMenuLabels = {
@@ -83,7 +85,12 @@ const defaultLabels: CommandMenuLabels = {
   open: "Open",
   switchType: "Switch type",
   newTab: "New tab",
+  live: "Live",
+  sandbox: "Sandbox",
 };
+
+const modifierKey =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
 
 type CommandMenuViewProps<T extends string> = {
   query: string;
@@ -98,6 +105,8 @@ type CommandMenuViewProps<T extends string> = {
   /** Environment shown in the footer, also sets the accent colour */
   environment?: "live" | "sandbox";
   labels?: Partial<CommandMenuLabels>;
+  /** Focus the input on mount. `CommandMenu` leaves it to its focus trap */
+  autoFocus?: boolean;
 };
 
 export type CommandMenuProps<T extends string> = CommandMenuViewProps<T> & {
@@ -358,6 +367,7 @@ export const CommandMenuView = <T extends string>({
   notice,
   environment = "live",
   labels: labelsOverrides,
+  autoFocus = false,
 }: CommandMenuViewProps<T>) => {
   const labels = { ...defaultLabels, ...labelsOverrides };
   const listId = useId();
@@ -386,13 +396,35 @@ export const CommandMenuView = <T extends string>({
   }, [selectedItem]);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    if (autoFocus) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus]);
+
+  // Scrolling a row under a resting pointer can fire pointer events without a real move:
+  // only select on hover when the pointer position actually changed
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+
+  const selectOnPointerMove = useCallback((index: number, event: unknown) => {
+    const { clientX: x, clientY: y } = (event as { nativeEvent: PointerEvent }).nativeEvent;
+    const last = lastPointer.current;
+
+    if (last == null || last.x !== x || last.y !== y) {
+      lastPointer.current = { x, y };
+      setSelectedIndex(index);
+    }
   }, []);
 
   const handleKeyPress = useCallback(
     (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
       const { key } = event.nativeEvent;
       const { shiftKey, metaKey, ctrlKey } = event as unknown as KeyboardEvent;
+      const { isComposing, keyCode } = event.nativeEvent as unknown as KeyboardEvent;
+
+      // Let input methods (Japanese, Chinese…) use Enter and arrows to pick their candidates
+      if (isComposing || keyCode === 229) {
+        return;
+      }
 
       if (key === "ArrowDown" || key === "ArrowUp") {
         event.preventDefault();
@@ -556,8 +588,16 @@ export const CommandMenuView = <T extends string>({
                     role="option"
                     aria-selected={selected}
                     tabIndex={-1}
-                    onHoverIn={() => setSelectedIndex(index)}
-                    onPress={item.onSelect}
+                    onPointerMove={(event: unknown) => selectOnPointerMove(index, event)}
+                    onPress={(event: unknown) => {
+                      const { metaKey, ctrlKey } = event as React.MouseEvent;
+
+                      if ((metaKey || ctrlKey) && item.onSelectInNewTab != null) {
+                        item.onSelectInNewTab();
+                      } else {
+                        item.onSelect();
+                      }
+                    }}
                     style={[styles.item, selected && styles.itemSelected]}
                   >
                     <View style={[styles.iconTile, selected && styles.iconTileSelected]}>
@@ -623,13 +663,15 @@ export const CommandMenuView = <T extends string>({
 
         <Hint keys={["↵"]} label={labels.open} />
         <Hint keys={["Tab"]} label={labels.switchType} />
-        {selectedItem?.onSelectInNewTab != null && <Hint keys={["⌘", "↵"]} label={labels.newTab} />}
+        {selectedItem?.onSelectInNewTab != null && (
+          <Hint keys={[modifierKey, "↵"]} label={labels.newTab} />
+        )}
 
         <View style={styles.environment}>
           <View style={styles.dot} />
 
           <LakeText variant="smallMedium" color={colors.current[500]} style={styles.keyText}>
-            {environment === "live" ? "Live" : "Sandbox"}
+            {environment === "live" ? labels.live : labels.sandbox}
           </LakeText>
         </View>
       </View>
@@ -659,7 +701,7 @@ export const CommandMenu = <T extends string>({ visible, ...props }: CommandMenu
           tabIndex={-1}
         />
 
-        <FocusTrap focusLock={true} autoFocus={false} returnFocus={true} style={styles.enter}>
+        <FocusTrap focusLock={true} autoFocus={true} returnFocus={true} style={styles.enter}>
           <View
             role="dialog"
             aria-modal={true}
