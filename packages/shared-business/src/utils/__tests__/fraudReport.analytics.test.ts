@@ -4,21 +4,21 @@ import { toFraudReportAnalyticsEvent } from "../fraudReport/analytics";
 describe("toFraudReportAnalyticsEvent", () => {
   it("names a report start", () => {
     expect(toFraudReportAnalyticsEvent({ type: "Started" })).toEqual({
-      name: "fraudReport.started",
+      name: "fraud_report:report_start",
       properties: {},
     });
   });
 
   it("sends the step a user moves on from", () => {
     expect(toFraudReportAnalyticsEvent({ type: "StepDone", step: "Victim" })).toEqual({
-      name: "fraudReport.stepDone",
+      name: "fraud_report:step_complete",
       properties: { step: "Victim" },
     });
   });
 
   it("sends the rail of a submitted report", () => {
     expect(toFraudReportAnalyticsEvent({ type: "Submitted", rail: "Mixed" })).toEqual({
-      name: "fraudReport.submitted",
+      name: "fraud_report:report_submit",
       properties: { rail: "Mixed" },
     });
   });
@@ -30,7 +30,7 @@ describe("toFraudReportAnalyticsEvent", () => {
         rejection: "DisputeCaseTransactionsLimitExceededRejection",
       }),
     ).toEqual({
-      name: "fraudReport.rejected",
+      name: "fraud_report:report_fail",
       properties: { rejection: "DisputeCaseTransactionsLimitExceededRejection" },
     });
   });
