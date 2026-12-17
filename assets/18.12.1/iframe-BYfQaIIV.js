@@ -1,1 +1,0 @@
-import{t as e}from"./iframe-C8PRA-Y2.js";e();

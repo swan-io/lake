@@ -1,2 +1,0 @@
-import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{s as t}from"./iframe-C8PRA-Y2.js";import{ct as n,ot as r}from"./ScrollView-C3q8Dstg.js";var i,a;function o(){return(o=e((()=>{i=t(),r(),a=(e,t)=>{let r=(0,i.useRef)(void 0);return(0,i.useCallback)(i=>(n(r.current)&&clearTimeout(r.current),r.current=window.setTimeout(e,t,i),()=>clearTimeout(r.current)),[e,t])}})))()}export{a as n,o as t};
-//# sourceMappingURL=useDebounce-DwyMKlms.js.map
