@@ -26,3 +26,14 @@ export const parseFraudReportUrlStep = (urlStep: string | undefined) =>
           step => urlSteps[step] === urlStep,
         ),
       );
+
+// The case ID and the step segment of the path after `…/fraud-report/`: `<case ID>/<segment>`,
+// or a lone segment, which is a step's when it names one and a case ID otherwise
+export const parseFraudReportUrlPath = (
+  segments: readonly string[],
+): { disputeCaseId: string | undefined; urlStep: string | undefined } => {
+  const [first, second] = segments;
+  return second != null || parseFraudReportUrlStep(first).isNone()
+    ? { disputeCaseId: first, urlStep: second }
+    : { disputeCaseId: undefined, urlStep: first };
+};

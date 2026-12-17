@@ -16,10 +16,12 @@ import type {
   FraudReportTransaction,
 } from "../../utils/fraudReport/types";
 import {
+  CASE_READ_TIMEOUT_MS,
   DRAFT_LOOKUP_TIMEOUT_MS,
   FraudReportEvent,
   FraudReportFlowApi,
   FraudReportFlowStep,
+  FraudReportOpenCase,
   FraudReportResumeFrom,
   useFraudReportFlow,
 } from "../useFraudReportFlow";
@@ -59,9 +61,11 @@ const setup = (
     resumeFrom,
     canReportForOthers = true,
     withCancel = true,
+    openCase,
   }: {
     fake?: ReturnType<typeof createFakeFraudReportApi>;
     resumeFrom?: FraudReportResumeFrom;
+    openCase?: FraudReportOpenCase;
     canReportForOthers?: boolean;
     withCancel?: boolean;
   } = {},
@@ -91,12 +95,16 @@ const setup = (
       calls.push({ name: "findDrafts", input });
       return fake.findDrafts(input);
     },
+    getCase: input => {
+      calls.push({ name: "getCase", input });
+      return fake.getCase(input);
+    },
   };
 
   const onExit = vi.fn();
   const onEvent = vi.fn();
   const { result, rerender, unmount } = renderHook(() =>
-    useFraudReportFlow({ api, onExit, onEvent, resumeFrom, canReportForOthers }),
+    useFraudReportFlow({ api, onExit, onEvent, resumeFrom, openCase, canReportForOthers }),
   );
 
   return {
@@ -114,6 +122,8 @@ const setup = (
     resume: () => act(() => result.current.resume()),
     startOver: () => act(() => result.current.startOver()),
     retry: () => act(() => result.current.retry()),
+    retryOpening: () => act(() => result.current.retryOpening()),
+    startNew: () => act(() => result.current.startNew()),
     goTo: (step: FraudReportFlowStep) => {
       let accepted = false;
       act(() => {
@@ -2366,5 +2376,399 @@ describe("events", () => {
     },
   ])("reports nothing more when $name", ({ run, events }) => {
     expect(run().events()).toEqual(events);
+  });
+});
+
+describe("open a saved link", () => {
+  const savedLink = (
+    disputeCaseId: string | undefined,
+    urlStep?: string,
+    accountId = "account-1",
+  ): FraudReportOpenCase => {
+    if (disputeCaseId == null) {
+      throw new Error("The draft has no case ID");
+    }
+    return { accountId, disputeCaseId, urlStep };
+  };
+
+  const getOpeningFailure = (flow: Flow) => flow.result.current.openingFailure;
+
+  const closedCase = (statusInfo: FraudReportCase["statusInfo"]): FraudReportCase => ({
+    id: "case-closed",
+    accountId: "account-1",
+    statusInfo,
+    transactions: [card],
+    fraudDetails: null,
+    fraudCardDetails: null,
+    fraudTransferDetails: null,
+    victimAccountMembershipId: null,
+    hasVictim: false,
+    externalReference: null,
+    supportingDocumentCollection: { id: "collection-closed", status: "Canceled" },
+    createdAt: "2026-11-24T10:00:00.000Z",
+    updatedAt: "2026-11-24T10:00:00.000Z",
+  });
+
+  test("starts on the intro, without reading a case, when there's no saved link", () => {
+    const flow = setup();
+
+    expect(flow.result.current.isOpening).toBe(false);
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.callNames()).toEqual([]);
+  });
+
+  test("reads the case once, then opens the link's step with the saved answers", () => {
+    const earlier = leaveDraft();
+    const disputeCaseId = earlier.result.current.disputeCaseId.toUndefined();
+    const flow = setup(
+      {},
+      { fake: earlier.fake, resumeFrom: fromCard, openCase: savedLink(disputeCaseId, "incident") },
+    );
+
+    expect(flow.calls).toEqual([{ name: "getCase", input: { disputeCaseId } }]);
+    expect(flow.result.current.isOpening).toBe(false);
+    expect(flow.result.current.step).toBe("Incident");
+    expect(flow.result.current.movedBy).toBe("Flow");
+    expect(flow.result.current.values).toMatchObject({
+      victimAccountMembershipId: "member-1",
+      transactions: [card],
+      ...incident,
+    });
+    expect(flow.result.current.disputeCaseId.toUndefined()).toBe(disputeCaseId);
+
+    flow.rerender();
+
+    expect(flow.callNames()).toEqual(["getCase"]);
+  });
+
+  test("shows the loading state until the case is read", () => {
+    const earlier = leaveDraft();
+    const getCase = vi.spyOn(earlier.fake, "getCase").mockReturnValueOnce(Future.make(() => {}));
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+
+    expect(getCase).toHaveBeenCalledTimes(1);
+    expect(flow.result.current.isOpening).toBe(true);
+    expect(flow.result.current.openingFailure).toBeUndefined();
+    expect(flow.result.current.step).toBe("Intro");
+
+    flow.next();
+
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.events()).toEqual([]);
+  });
+
+  test("opens the first step left to answer when the link's step is further, and goes up to it", () => {
+    const earlier = leaveDraft();
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined(), "review"),
+      },
+    );
+
+    expect(flow.result.current.step).toBe("Card");
+    expect(flow.goTo("Victim")).toBe(true);
+    expect(flow.goTo("Card")).toBe(true);
+    expect(flow.goTo("Documents")).toBe(false);
+  });
+
+  test("continues the opened draft with updates, not a new draft", () => {
+    const earlier = leaveDraft();
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+
+    flow.next({ isLostOrStolen: false });
+
+    expect(flow.callNames()).toEqual(["getCase", "update"]);
+    expect(flow.result.current.step).toBe("Documents");
+  });
+
+  test.each<{ statusInfo: FraudReportCase["statusInfo"]; expected: string }>([
+    {
+      statusInfo: { status: "Expired", expiredAt: "2026-12-01T10:00:00.000Z" },
+      expected: "Expired",
+    },
+    {
+      statusInfo: { status: "Canceled", canceledAt: "2026-12-01T10:00:00.000Z" },
+      expected: "Canceled",
+    },
+    {
+      statusInfo: { status: "Submitted", submittedAt: "2026-12-01T10:00:00.000Z" },
+      expected: "Submitted",
+    },
+  ])("doesn't reopen a case that is $expected", ({ statusInfo, expected }) => {
+    const flow = setup({ cases: [closedCase(statusInfo)] }, { openCase: savedLink("case-closed") });
+
+    expect(getOpeningFailure(flow)).toBe(expected);
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.result.current.disputeCaseId.isNone()).toBe(true);
+
+    flow.next();
+
+    expect(flow.result.current.step).toBe("Intro");
+  });
+
+  test("reads a case that doesn't exist, or another account's, as not found", () => {
+    const earlier = leaveDraft();
+    const disputeCaseId = earlier.result.current.disputeCaseId.toUndefined();
+
+    expect(getOpeningFailure(setup({}, { openCase: savedLink("case-unknown") }))).toBe("NotFound");
+    expect(
+      getOpeningFailure(
+        setup(
+          {},
+          { fake: earlier.fake, openCase: savedLink(disputeCaseId, undefined, "account-2") },
+        ),
+      ),
+    ).toBe("NotFound");
+  });
+
+  test("reads the case again on retry after a load error, never starting a new report", () => {
+    const earlier = leaveDraft();
+    vi.spyOn(earlier.fake, "getCase").mockReturnValueOnce(
+      Future.value(Result.Error({ kind: "error" as const, error: new Error("Network") })),
+    );
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+
+    expect(getOpeningFailure(flow)).toBe("LoadFailed");
+    expect(flow.result.current.step).toBe("Intro");
+
+    flow.startNew();
+    flow.next();
+
+    expect(getOpeningFailure(flow)).toBe("LoadFailed");
+    expect(flow.result.current.step).toBe("Intro");
+
+    flow.retryOpening();
+
+    expect(flow.callNames()).toEqual(["getCase", "getCase"]);
+    expect(flow.result.current.step).toBe("Card");
+  });
+
+  test("retries only after a load error", () => {
+    const flow = setup(
+      {
+        cases: [closedCase({ status: "Canceled", canceledAt: "2026-12-01T10:00:00.000Z" })],
+      },
+      { openCase: savedLink("case-closed") },
+    );
+
+    flow.retryOpening();
+
+    expect(flow.callNames()).toEqual(["getCase"]);
+  });
+
+  test("starts a new report from the intro after a case that can't be reopened", () => {
+    const flow = setup(
+      { cases: [closedCase({ status: "Expired", expiredAt: "2026-12-01T10:00:00.000Z" })] },
+      { openCase: savedLink("case-closed") },
+    );
+
+    flow.startNew();
+
+    expect(flow.result.current.isOpening).toBe(false);
+    expect(flow.result.current.step).toBe("Intro");
+
+    flow.next();
+
+    expect(flow.result.current.step).toBe("Victim");
+    expect(flow.events()).toEqual([{ type: "Started" }]);
+  });
+
+  test.each<{ name: string; cases: FraudReportCase[]; disputeCaseId: string }>([
+    {
+      name: "a submitted case",
+      cases: [closedCase({ status: "Submitted", submittedAt: "2026-12-01T10:00:00.000Z" })],
+      disputeCaseId: "case-closed",
+    },
+    { name: "a case not found", cases: [], disputeCaseId: "case-unknown" },
+  ])("doesn't start a new report from $name", ({ cases, disputeCaseId }) => {
+    const flow = setup({ cases }, { openCase: savedLink(disputeCaseId) });
+    const failure = getOpeningFailure(flow);
+
+    flow.startNew();
+
+    expect(getOpeningFailure(flow)).toBe(failure);
+  });
+
+  test("forgets a read that ends after the user left with cancel", () => {
+    vi.useFakeTimers();
+    const earlier = leaveDraft();
+    let answer = () => {};
+    const getCase = earlier.fake.getCase;
+    vi.spyOn(earlier.fake, "getCase").mockImplementationOnce(input =>
+      Future.make(resolve => {
+        answer = () => getCase(input).onResolve(resolve);
+      }),
+    );
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+
+    flow.cancel();
+    act(() => answer());
+    act(() => vi.advanceTimersByTime(CASE_READ_TIMEOUT_MS));
+
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expect(flow.result.current.openingFailure).toBeUndefined();
+    expect(flow.result.current.isOpening).toBe(false);
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.result.current.disputeCaseId.isNone()).toBe(true);
+  });
+
+  test("offers Try again when the case read doesn't answer", () => {
+    vi.useFakeTimers();
+    const earlier = leaveDraft();
+    vi.spyOn(earlier.fake, "getCase").mockReturnValueOnce(Future.make(() => {}));
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+
+    act(() => vi.advanceTimersByTime(CASE_READ_TIMEOUT_MS - 1));
+    expect(flow.result.current.openingFailure).toBeUndefined();
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(flow.result.current.openingFailure).toBe("LoadFailed");
+
+    flow.retryOpening();
+    expect(flow.result.current.isOpening).toBe(false);
+  });
+
+  test("forgets a read that ends after the report unmounts", () => {
+    const earlier = leaveDraft();
+    const cancelRead = vi.fn();
+    vi.spyOn(earlier.fake, "getCase").mockReturnValueOnce(Future.make(() => cancelRead));
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+
+    flow.unmount();
+
+    expect(cancelRead).toHaveBeenCalledTimes(1);
+  });
+
+  // What each step's Continue sends when the user changes nothing
+  const unchanged: { step: FraudReportFlowStep; values: Partial<FraudReportFormValues> }[] = [
+    {
+      step: "Incident",
+      values: { ...incident, reportedReason: "Manipulated", discoveredAt: undefined },
+    },
+    {
+      step: "Fraudster",
+      values: {
+        fraudsterChannels: ["Phone"],
+        sharedInformationWithFraudster: ["VerificationCode"],
+        sharedInformationAnswer: "Yes",
+      },
+    },
+    {
+      step: "Card",
+      values: {
+        isLostOrStolen: false,
+        lostOrStolenNoticedAt: undefined,
+        hasContactedMerchant: undefined,
+        hasContactedBankOrBeneficiary: undefined,
+        hasFiledPoliceComplaint: true,
+      },
+    },
+  ];
+
+  // A complete draft reaches the review step: documents are optional
+  const reopenComplete = (
+    transactions: FraudReportTransaction[],
+    steps: typeof unchanged,
+    config: Partial<FakeFraudReportApiConfig> = {},
+  ) => {
+    const earlier = setup(config);
+    startReport(earlier, { victim: "member-1", transactions });
+    for (const { values } of steps) {
+      earlier.next(values);
+    }
+    expect(earlier.result.current.step).toBe("Documents");
+
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined()),
+      },
+    );
+    expect(flow.result.current.step).toBe("Documents");
+    return flow;
+  };
+
+  test.each(unchanged)(
+    "keeps the review step reached after an unchanged Continue on $step",
+    ({ step, values }) => {
+      const flow = reopenComplete([card], unchanged);
+
+      flow.goTo(step);
+      flow.next(values);
+
+      expect(flow.goTo("Review")).toBe(true);
+    },
+  );
+
+  test("reaches the review step when a complete draft is resumed too", () => {
+    const earlier = setup();
+    startReport(earlier, { victim: "member-1", transactions: [card] });
+    for (const { values } of unchanged) {
+      earlier.next(values);
+    }
+    const flow = setup({}, { fake: earlier.fake, resumeFrom: fromCard });
+
+    flow.resume();
+
+    expect(flow.result.current.step).toBe("Documents");
+    expect(flow.goTo("Review")).toBe(true);
+  });
+
+  test("keeps the review step reached after an unchanged Continue on Transfer", () => {
+    const transferValues: Partial<FraudReportFormValues> = {
+      hasContactedBankOrBeneficiary: undefined,
+      hasFiledPoliceComplaint: true,
+    };
+    const flow = reopenComplete(
+      [transfer],
+      [
+        { step: "Incident", values: incident },
+        { step: "Transfer", values: transferValues },
+      ],
+    );
+
+    flow.goTo("Transfer");
+    flow.next(transferValues);
+
+    expect(flow.goTo("Review")).toBe(true);
   });
 });

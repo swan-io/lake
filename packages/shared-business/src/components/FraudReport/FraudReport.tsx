@@ -9,7 +9,7 @@ import { pushUnsafe, replaceUnsafe } from "@zoontek/chicane";
 import { ReactElement, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { match } from "ts-pattern";
-import { useFraudReportFlow } from "../../hooks/useFraudReportFlow";
+import { FraudReportFlowStep, useFraudReportFlow } from "../../hooks/useFraudReportFlow";
 import type { FraudReportApi } from "../../utils/fraudReport/api";
 import type { FraudReportDocument } from "../../utils/fraudReport/documents";
 import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
@@ -24,6 +24,7 @@ import { FraudReportLayout, useFraudReportSmallLayout } from "./FraudReportLayou
 import { FraudsterDetailsStep } from "./FraudsterDetailsStep";
 import { IncidentStep } from "./IncidentStep";
 import { IntroStep } from "./IntroStep";
+import { OpeningPage } from "./OpeningPage";
 import { RejectedStep } from "./RejectedStep";
 import { ReviewStep } from "./ReviewStep";
 import { SubmittedStep } from "./SubmittedStep";
@@ -41,8 +42,10 @@ export type FraudReportFlow = ReturnType<typeof useFraudReportFlow>;
 export type FraudReportStepUrl = {
   // The step's segment in the app's URL, as its route reads it: undefined on the intro
   urlStep: string | undefined;
-  // The app's URL for a step's segment
-  getStepUrl: (urlStep: string | undefined) => string;
+  // The case ID in the app's URL, as its route reads it: undefined until the first save
+  disputeCaseId: string | undefined;
+  // The app's URL for a step's segment and a case ID
+  getStepUrl: (urlStep: string | undefined, disputeCaseId: string | undefined) => string;
 };
 
 type Props = {
@@ -122,10 +125,13 @@ const ErrorAlert = ({
 };
 
 // Moves the focus to the step's heading, so a screen reader says which step the user is on.
-// When an error shows, to the error first: it comes before the heading.
+// When an error shows, to the error first: it comes before the heading. While a saved link's case
+// is read, to the loading view.
 const focusStep = (container: View | null) => {
   const element = container as unknown as HTMLElement | null;
-  const target = element?.querySelector<HTMLElement>('[role="alert"], [role="heading"]') ?? element;
+  const target =
+    element?.querySelector<HTMLElement>('[role="alert"], [role="heading"], [role="progressbar"]') ??
+    element;
 
   if (target == null) {
     return;
@@ -138,13 +144,14 @@ const focusStep = (container: View | null) => {
   target.focus();
 };
 
-// Copies the flow's step to the app's URL, and moves the flow when the URL changes
+// Copies the flow's step and case to the app's URL, and moves the flow when the URL changes
 const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefined) => {
   const flowRef = useRef(flow);
   const stepUrlRef = useRef(stepUrl);
   const previousStep = useRef(flow.step);
   const { step, movedBy } = flow;
   const urlStep = stepUrl?.urlStep;
+  const urlCaseId = stepUrl?.disputeCaseId;
 
   useLayoutEffect(() => {
     flowRef.current = flow;
@@ -156,13 +163,19 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     previousStep.current = step;
     const current = stepUrlRef.current;
     const target = getFraudReportUrlStep(step);
+    const disputeCaseId = flowRef.current.disputeCaseId.toUndefined();
 
     // The flow reaches the intro only by leaving: the app's onExit owns the URL then
-    if (current == null || from === step || step === "Intro" || target === current.urlStep) {
+    if (
+      current == null ||
+      from === step ||
+      step === "Intro" ||
+      (target === current.urlStep && disputeCaseId === current.disputeCaseId)
+    ) {
       return;
     }
 
-    const url = current.getStepUrl(target);
+    const url = current.getStepUrl(target, disputeCaseId);
 
     // The intro and the rejected screen keep no entry: Back would only land on a refused step,
     // and Back from the first step leaves the report
@@ -181,13 +194,33 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
       return;
     }
 
-    const target = parseFraudReportUrlStep(urlStep);
-
-    if (target.toUndefined() === flow.step) {
+    if (flow.isOpening) {
+      // A saved link's URL stays as it is while its case is read. Once it can't be reopened,
+      // Back leaves, as on the submitted step: there's no step to go back to
+      if (flow.openingFailure != null) {
+        flow.cancel();
+      }
       return;
     }
 
-    const putStepBack = () => replaceUnsafe(current.getStepUrl(getFraudReportUrlStep(flow.step)));
+    const target = parseFraudReportUrlStep(urlStep);
+    const disputeCaseId = flow.disputeCaseId.toUndefined();
+
+    // The flow keeps its case: an entry from before the first save, or another case's ID,
+    // gets the flow's back
+    const putCaseBack = (step: FraudReportFlowStep) => {
+      if (urlCaseId !== disputeCaseId) {
+        replaceUnsafe(current.getStepUrl(getFraudReportUrlStep(step), disputeCaseId));
+      }
+    };
+
+    if (target.toUndefined() === flow.step) {
+      putCaseBack(flow.step);
+      return;
+    }
+
+    const putStepBack = () =>
+      replaceUnsafe(current.getStepUrl(getFraudReportUrlStep(flow.step), disputeCaseId));
 
     if (flow.step === "Submitted" || flow.step === "Rejected") {
       // Leaves on Back, as the close button does: there's no step to go back to. While
@@ -200,10 +233,11 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
       return;
     }
 
-    if (!target.map(flow.goTo).getOr(false)) {
-      putStepBack();
-    }
-  }, [urlStep]);
+    target.filter(flow.goTo).match({
+      Some: putCaseBack,
+      None: putStepBack,
+    });
+  }, [urlStep, urlCaseId]);
 };
 
 export const FraudReport = ({
@@ -224,17 +258,40 @@ export const FraudReport = ({
   const [storedDocuments, setStoredDocuments] = useState<Option<StoredDocuments>>(Option.None());
 
   const focusedError = step === "Intro" ? undefined : error.toUndefined();
+  const { isOpening, openingFailure } = flow;
+  // What a saved link shows: a change removes what had the focus (a button, the loading state)
+  const openingState = isOpening ? (openingFailure ?? "Loading") : "Opened";
+  const previousOpeningState = useRef(openingState);
 
   useStepUrl(flow, stepUrl);
 
   useEffect(() => {
     const stepChanged = previousStep.current !== step;
+    const openingChanged = previousOpeningState.current !== openingState;
     previousStep.current = step;
+    previousOpeningState.current = openingState;
 
-    if (stepChanged || focusedError != null) {
+    if (stepChanged || openingChanged || focusedError != null) {
       focusStep(containerRef.current);
     }
-  }, [step, focusedError]);
+  }, [step, openingState, focusedError]);
+
+  if (isOpening) {
+    return (
+      <View ref={containerRef}>
+        <OpeningPage
+          failure={openingFailure}
+          onRetry={flow.retryOpening}
+          onStartNew={() => {
+            // The link's case is closed: the new report starts from the intro's URL
+            if (flow.startNew() && stepUrl != null) {
+              replaceUnsafe(stepUrl.getStepUrl(undefined, undefined));
+            }
+          }}
+        />
+      </View>
+    );
+  }
 
   // Only the documents step uploads: on any other step, `flow.uploading` is false
   const stepProps = {
@@ -330,7 +387,11 @@ export const FraudReport = ({
           getStepUrl={
             stepUrl == null || saving || flow.uploading
               ? undefined
-              : layoutStep => stepUrl.getStepUrl(getFraudReportUrlStep(layoutStep))
+              : layoutStep =>
+                  stepUrl.getStepUrl(
+                    getFraudReportUrlStep(layoutStep),
+                    flow.disputeCaseId.toUndefined(),
+                  )
           }
         >
           {shownError.match({

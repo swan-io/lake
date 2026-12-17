@@ -51,6 +51,9 @@ const fullDraft = draft({
   externalReference: "ref-42",
 });
 
+// An unticked action is sent as null, as the card sub-step's Continue sends it
+const sentCardDetails: FraudCardDetails = { ...fraudCardDetails, hasContactedMerchant: null };
+
 const roundTrip = (savedCase: FraudReportCase) =>
   toUpdateInput({
     disputeCaseId: savedCase.id,
@@ -70,10 +73,10 @@ describe("toFormValues", () => {
       discoveryDetails: "My bank app showed a payment I didn't make",
       fraudsterChannels: ["Phone"],
       sharedInformationWithFraudster: ["VerificationCode"],
+      sharedInformationAnswer: "Yes",
       hasFiledPoliceComplaint: true,
       isLostOrStolen: true,
       lostOrStolenNoticedAt: "2026-11-19",
-      hasContactedMerchant: false,
       hasContactedBankOrBeneficiary: true,
       externalReference: "ref-42",
     });
@@ -108,10 +111,36 @@ describe("toFormValues", () => {
       reportedReason: "Manipulated",
       reportedTypology: "FakeAdvisor",
       description: "A fake advisor called me",
-      fraudsterChannels: [],
-      sharedInformationWithFraudster: [],
       isLostOrStolen: false,
     });
+  });
+
+  test("reads an action stored as false as unticked, as Continue sends it", () => {
+    expect(
+      toFormValues(
+        draft({
+          transactions: [card1, transfer1],
+          fraudDetails: { ...fraudDetails, hasFiledPoliceComplaint: false },
+          fraudCardDetails: { ...fraudCardDetails, hasContactedMerchant: false },
+          fraudTransferDetails: { hasContactedBankOrBeneficiary: false },
+        }),
+      ),
+    ).toMatchObject({
+      hasFiledPoliceComplaint: undefined,
+      hasContactedMerchant: undefined,
+      hasContactedBankOrBeneficiary: undefined,
+    });
+  });
+
+  test("reads a shared None as a No", () => {
+    expect(
+      toFormValues(
+        draft({
+          transactions: [card1],
+          fraudDetails: { ...fraudDetails, sharedInformationWithFraudster: ["None"] },
+        }),
+      ),
+    ).toMatchObject({ sharedInformationWithFraudster: ["None"], sharedInformationAnswer: "No" });
   });
 
   test("gives no victim when the case has none to show", () => {
@@ -126,7 +155,7 @@ describe("toFormValues then toUpdateInput", () => {
     expect(roundTrip(draft({ transactions: [card1], fraudDetails, fraudCardDetails }))).toEqual({
       disputeCaseId: "case-1",
       fraudDetails,
-      fraudCardDetails,
+      fraudCardDetails: sentCardDetails,
     });
   });
 
@@ -154,7 +183,7 @@ describe("toFormValues then toUpdateInput", () => {
     expect(roundTrip(fullDraft)).toEqual({
       disputeCaseId: "case-1",
       fraudDetails,
-      fraudCardDetails,
+      fraudCardDetails: sentCardDetails,
       fraudTransferDetails: { hasContactedBankOrBeneficiary: true },
       externalReference: "ref-42",
     });

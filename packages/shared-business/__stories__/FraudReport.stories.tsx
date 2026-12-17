@@ -17,6 +17,7 @@ import {
   sortPickerRowsByDate,
 } from "../src/utils/fraudReport/fakeApi";
 import type { FraudReportPickerRow } from "../src/utils/fraudReport/picker";
+import { parseFraudReportUrlPath } from "../src/utils/fraudReport/routing";
 import type { FraudReportAccountMembership } from "../src/utils/fraudReport/victim";
 import { StoryBlock, StoryPart } from "./_StoriesComponents";
 
@@ -98,7 +99,8 @@ type ReportProps = {
   withStepUrl?: boolean;
 };
 
-// The story's stand-in for an app route: `<iframe path>/fraud-report/<step>`, with the story's search
+// The story's stand-in for an app route: `<iframe path>/fraud-report/<case ID>/<step>`, with the
+// story's search. Before the first save, there's no case ID segment
 const useStoryStepUrl = (enabled: boolean) => {
   const location = useLocation();
   const [{ base, search }] = useState(() => ({
@@ -117,11 +119,21 @@ const useStoryStepUrl = (enabled: boolean) => {
   const inReport =
     location.raw.path === reportPath || location.raw.path.startsWith(`${reportPath}/`);
 
+  const { disputeCaseId, urlStep } = parseFraudReportUrlPath(
+    inReport
+      ? location.raw.path
+          .slice(reportPath.length + 1)
+          .split("/")
+          .filter(segment => segment !== "")
+      : [],
+  );
+
   return enabled
     ? {
-        urlStep: inReport ? location.raw.path.slice(reportPath.length + 1) || undefined : undefined,
-        getStepUrl: (urlStep: string | undefined) =>
-          `${urlStep == null ? base : `${reportPath}/${urlStep}`}${search}`,
+        urlStep,
+        disputeCaseId,
+        getStepUrl: (urlStep: string | undefined, disputeCaseId: string | undefined) =>
+          `${[reportPath, disputeCaseId, urlStep].filter(segment => segment != null).join("/")}${search}`,
       }
     : undefined;
 };
@@ -322,19 +334,22 @@ export const StepUrls: Story = {
     await expect(canvas.queryAllByRole("link")).toHaveLength(0);
 
     await findHeading(canvas, "Describe what happened");
-    await waitFor(() => expect(window.location.pathname).toMatch(/\/fraud-report\/incident$/));
+    // The first save gives the report its case ID, which every URL carries from then on
+    await waitFor(() =>
+      expect(window.location.pathname).toMatch(/\/fraud-report\/[\w-]+\/incident$/),
+    );
 
     // Completed steps link to their URL; the active step and the later ones don't
     const links = canvas.getAllByRole("link");
     await expect(links).toHaveLength(2);
     await expect(links[0]).toHaveTextContent("1. Report for");
-    await expect(links[0]?.getAttribute("href")).toMatch(/\/fraud-report\/victim\?/);
+    await expect(links[0]?.getAttribute("href")).toMatch(/\/fraud-report\/[\w-]+\/victim\?/);
     await expect(links[1]).toHaveTextContent("2. Transactions");
-    await expect(links[1]?.getAttribute("href")).toMatch(/\/fraud-report\/transactions\?/);
+    await expect(links[1]?.getAttribute("href")).toMatch(/\/fraud-report\/[\w-]+\/transactions\?/);
 
     await user.click(links[0] as HTMLElement);
     await findHeading(canvas, "Confirm who this report is for");
-    await expect(window.location.pathname).toMatch(/\/fraud-report\/victim$/);
+    await expect(window.location.pathname).toMatch(/\/fraud-report\/[\w-]+\/victim$/);
     await expect(canvas.queryAllByRole("link")).toHaveLength(0);
 
     await continueTo(canvas, user, "Select transactions to report");

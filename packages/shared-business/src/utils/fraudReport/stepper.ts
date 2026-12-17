@@ -42,6 +42,12 @@ export const getDetailsSteps = ({
   );
 };
 
+// Every step the report goes through, the intro and the submitted step included, in order
+export const getFlowSteps = (values: Parameters<typeof getDetailsSteps>[0]) =>
+  fraudReportSteps.flatMap((step): FraudReportFlowStep[] =>
+    step === "Details" ? getDetailsSteps(values) : [step],
+  );
+
 export const getFraudReportStepper = ({
   activeStep,
   detailsSteps,

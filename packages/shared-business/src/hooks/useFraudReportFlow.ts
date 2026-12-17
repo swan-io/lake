@@ -1,4 +1,4 @@
-import { AsyncData, Option } from "@bloodyowl/boxed";
+import { AsyncData, Future, Option, Result } from "@bloodyowl/boxed";
 import { deepEqual } from "@swan-io/lake/src/utils/object";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { match } from "ts-pattern";
@@ -10,14 +10,17 @@ import type {
 import { emptyCardAnswers } from "../utils/fraudReport/card";
 import type { FraudReportDocumentGroup } from "../utils/fraudReport/documents";
 import type { FraudReportCall } from "../utils/fraudReport/messages";
+import { FraudReportClosedCase, getOpenedCase, getOpenStep } from "../utils/fraudReport/opening";
 import { toFormValues } from "../utils/fraudReport/prefill";
 import { FraudReportCaseRail, getCaseRail } from "../utils/fraudReport/rail";
 import { getRejectionStep } from "../utils/fraudReport/rejections";
-import { getResumeStep } from "../utils/fraudReport/resume";
+import { getReachedStep, getResumeStep } from "../utils/fraudReport/resume";
+import { parseFraudReportUrlStep } from "../utils/fraudReport/routing";
 import {
   FraudReportFlowStep,
   FraudReportLayoutStep,
   getDetailsSteps,
+  getFlowSteps,
 } from "../utils/fraudReport/stepper";
 import {
   FraudReportFormValues,
@@ -25,20 +28,25 @@ import {
   toTransactionIds,
   toUpdateInput,
 } from "../utils/fraudReport/toInput";
-import {
-  FraudReportCase,
-  FraudReportRejection,
-  fraudReportSteps,
-} from "../utils/fraudReport/types";
+import { FraudReportCase, FraudReportRejection } from "../utils/fraudReport/types";
 import { getVictimChange } from "../utils/fraudReport/victim";
 
 export type FraudReportFlowApi = Pick<
   FraudReportApi,
-  "draft" | "update" | "submit" | "cancel" | "findDrafts"
+  "draft" | "update" | "submit" | "cancel" | "getCase" | "findDrafts"
 >;
 
 // The transactions the report starts from, when the user opened it from one of them
 export type FraudReportResumeFrom = { accountId: string; transactionIds: string[] };
+
+// A saved link to reopen: the account it was opened from, its case and its step segment
+export type FraudReportOpenCase = {
+  accountId: string;
+  disputeCaseId: string;
+  urlStep: string | undefined;
+};
+
+export type FraudReportOpeningFailure = FraudReportClosedCase | "LoadFailed";
 
 export type { FraudReportFlowStep };
 
@@ -72,6 +80,8 @@ type State = {
   resumable: AsyncData<Option<FraudReportCase>>;
   failedCall: Option<FailedCall>;
   uploadingGroups: FraudReportDocumentGroup[];
+  // Reading the case of a saved link: not asked without one
+  opening: AsyncData<Result<null, FraudReportOpeningFailure>>;
 };
 
 const initialState: State = {
@@ -86,6 +96,7 @@ const initialState: State = {
   resumable: AsyncData.NotAsked(),
   failedCall: Option.None(),
   uploadingGroups: [],
+  opening: AsyncData.NotAsked(),
 };
 
 // Keeps "no lookup" and "looking" as they are, so only an offer turns into "nothing to offer"
@@ -95,8 +106,23 @@ const closeOffer = (resumable: State["resumable"]) =>
 const getDraft = (state: State) => state.resumable.toOption().flatMap(draft => draft);
 
 export const DRAFT_LOOKUP_TIMEOUT_MS = 5000;
+export const CASE_READ_TIMEOUT_MS = 15000;
 
 const isFinalStep = (step: FraudReportFlowStep) => step === "Submitted" || step === "Rejected";
+
+// Until a saved link's case is read and opened, there's no report to move in
+const isOpening = (state: State) =>
+  state.opening.match({
+    NotAsked: () => false,
+    Loading: () => true,
+    Done: result => result.isError(),
+  });
+
+const getOpeningFailure = (state: State) =>
+  state.opening
+    .toOption()
+    .flatMap(result => result.match({ Ok: () => Option.None(), Error: Option.Some }))
+    .toUndefined();
 
 const getErrorChange = (
   state: State,
@@ -124,13 +150,8 @@ const getErrorChange = (
   };
 };
 
-const getSteps = (values: FraudReportFormValues) =>
-  fraudReportSteps.flatMap((step): FraudReportFlowStep[] =>
-    step === "Details" ? getDetailsSteps(values) : [step],
-  );
-
 const getNextStep = (step: FraudReportFlowStep, values: FraudReportFormValues) => {
-  const steps = getSteps(values);
+  const steps = getFlowSteps(values);
   return Option.fromUndefined(steps[steps.indexOf(step) + 1]).getOr(step);
 };
 
@@ -145,10 +166,27 @@ const getFurthestStep = (
     return nextStep;
   }
 
-  const steps = getSteps(values);
+  const steps = getFlowSteps(values);
   return steps.indexOf(previous.furthestStep) > steps.indexOf(nextStep)
     ? previous.furthestStep
     : nextStep;
+};
+
+// A resumed or reopened draft, prefilled, on `step`: the flow moved there on its own
+const openDraft = (
+  savedCase: FraudReportCase,
+  getStep: (values: FraudReportFormValues) => Pick<State, "step" | "furthestStep">,
+): Partial<State> => {
+  const values = toFormValues(savedCase);
+
+  return {
+    ...getStep(values),
+    movedBy: "Flow",
+    values,
+    savedCase: Option.Some(savedCase),
+    savedTransactionIds: toTransactionIds(values),
+    error: Option.None(),
+  };
 };
 
 const getDoneEvent = (step: FraudReportFlowStep, values: FraudReportFormValues) =>
@@ -176,25 +214,35 @@ export const useFraudReportFlow = ({
   onExit,
   onEvent,
   resumeFrom,
+  openCase,
   canReportForOthers,
 }: {
   api: FraudReportFlowApi;
   onExit: () => void;
   onEvent?: (event: FraudReportEvent) => void;
   resumeFrom?: FraudReportResumeFrom;
+  // Read once, at start. With it, the flow doesn't look up drafts
+  openCase?: FraudReportOpenCase;
   // False when the user can only report for themselves: a victim rejection then ends the report
   canReportForOthers: boolean;
 }) => {
-  const [state, setState] = useState(() =>
-    resumeFrom == null ? initialState : { ...initialState, resumable: AsyncData.Loading() },
+  const [state, setState] = useState<State>(() =>
+    openCase != null
+      ? { ...initialState, opening: AsyncData.Loading() }
+      : resumeFrom == null
+        ? initialState
+        : { ...initialState, resumable: AsyncData.Loading() },
   );
   const pending = useRef(false);
   const mounted = useRef(false);
   const onExitRef = useRef(onExit);
   const onEventRef = useRef(onEvent);
   const leftIntro = useRef(false);
-  // The drafts are looked up once, at start: a later api or resumeFrom doesn't start another lookup
-  const startRef = useRef({ api, resumeFrom });
+  // The drafts are looked up, or the saved link's case read, once at start: a later api,
+  // resumeFrom or openCase doesn't start another call
+  const startRef = useRef({ api, resumeFrom, openCase });
+  // Stops the saved link's case read and its timeout
+  const caseRequest = useRef<Option<() => void>>(Option.None());
 
   useLayoutEffect(() => {
     onExitRef.current = onExit;
@@ -209,9 +257,9 @@ export const useFraudReportFlow = ({
   }, []);
 
   useEffect(() => {
-    const { api, resumeFrom } = startRef.current;
+    const { api, resumeFrom, openCase } = startRef.current;
 
-    if (resumeFrom == null) {
+    if (resumeFrom == null || openCase != null) {
       return;
     }
 
@@ -241,6 +289,86 @@ export const useFraudReportFlow = ({
       request.cancel();
     };
   }, []);
+
+  const readCase = useCallback(() => {
+    const { api, openCase } = startRef.current;
+
+    if (openCase == null) {
+      return;
+    }
+
+    caseRequest.current.tapSome(stop => stop());
+    const request = api.getCase({ disputeCaseId: openCase.disputeCaseId });
+
+    const fail = (failure: FraudReportOpeningFailure) =>
+      setState(current => ({ ...current, opening: AsyncData.Done(Result.Error(failure)) }));
+
+    // A read that never answers must not leave the loading view up: Try again shows instead
+    const timeout = setTimeout(() => {
+      request.cancel();
+      caseRequest.current = Option.None();
+      fail("LoadFailed");
+    }, CASE_READ_TIMEOUT_MS);
+
+    caseRequest.current = Option.Some(() => {
+      clearTimeout(timeout);
+      request.cancel();
+    });
+
+    request.onResolve(result => {
+      clearTimeout(timeout);
+      caseRequest.current = Option.None();
+
+      result
+        .mapError((): FraudReportOpeningFailure => "LoadFailed")
+        .flatMap(found => getOpenedCase(found, openCase.accountId))
+        .match({
+          Ok: savedCase => {
+            leftIntro.current = true;
+
+            setState(current => ({
+              ...current,
+              ...openDraft(savedCase, values =>
+                getOpenStep(values, parseFraudReportUrlStep(openCase.urlStep)),
+              ),
+              opening: AsyncData.Done(Result.Ok(null)),
+            }));
+          },
+          Error: fail,
+        });
+    });
+  }, []);
+
+  useEffect(() => {
+    readCase();
+
+    return () => {
+      caseRequest.current.tapSome(stop => stop());
+    };
+  }, [readCase]);
+
+  // Reads the saved link's case again after a failed read
+  const retryOpening = useCallback(() => {
+    if (getOpeningFailure(state) !== "LoadFailed") {
+      return;
+    }
+
+    setState(current => ({ ...current, opening: AsyncData.Loading() }));
+    readCase();
+  }, [readCase, state]);
+
+  // Leaves an expired or canceled case's link for a new report, from the intro. Never after a
+  // load error: the case may still be a draft. Returns whether it did, so the app's URL can follow
+  const startNew = useCallback(() => {
+    const failure = getOpeningFailure(state);
+
+    if (failure !== "Expired" && failure !== "Canceled") {
+      return false;
+    }
+
+    setState(initialState);
+    return true;
+  }, [state]);
 
   useLayoutEffect(() => {
     pending.current = state.saving;
@@ -342,6 +470,7 @@ export const useFraudReportFlow = ({
         // Leaving the documents step closes an upload that hasn't ended
         state.uploadingGroups.length > 0 ||
         isFinalStep(state.step) ||
+        isOpening(state) ||
         (state.step === "Intro" && state.resumable.isLoading()) ||
         (state.step === "Review" && state.savedCase.isNone())
       ) {
@@ -389,7 +518,8 @@ export const useFraudReportFlow = ({
       !pending.current &&
       !state.saving &&
       state.uploadingGroups.length === 0 &&
-      !isFinalStep(state.step),
+      !isFinalStep(state.step) &&
+      !isOpening(state),
     [state],
   );
 
@@ -402,7 +532,7 @@ export const useFraudReportFlow = ({
       return;
     }
 
-    const steps = getSteps(state.values);
+    const steps = getFlowSteps(state.values);
 
     Option.fromUndefined(steps[steps.indexOf(state.step) - 1]).tapSome(moveTo);
   }, [canMove, moveTo, state]);
@@ -415,7 +545,7 @@ export const useFraudReportFlow = ({
         return false;
       }
 
-      const steps = getSteps(state.values);
+      const steps = getFlowSteps(state.values);
       const index = steps.indexOf(step);
 
       if (index === -1 || index > steps.indexOf(state.furthestStep)) {
@@ -443,6 +573,10 @@ export const useFraudReportFlow = ({
 
   // A cancel that ends after the user left must not take them away from where they went
   const exit = useCallback(() => {
+    // Leaving while a saved link's case is read: its answer must not reopen the report
+    caseRequest.current.tapSome(stop => stop());
+    caseRequest.current = Option.None();
+
     if (mounted.current) {
       setState(initialState);
       onExitRef.current();
@@ -533,19 +667,14 @@ export const useFraudReportFlow = ({
     }
 
     getDraft(state).tapSome(savedCase => {
-      const values = toFormValues(savedCase);
-      const step = getResumeStep(values, startRef.current.resumeFrom?.transactionIds);
       leftIntro.current = true;
 
       setState(current => ({
         ...current,
-        step,
-        furthestStep: step,
-        movedBy: "Flow",
-        values,
-        savedCase: Option.Some(savedCase),
-        savedTransactionIds: toTransactionIds(values),
-        error: Option.None(),
+        ...openDraft(savedCase, values => {
+          const step = getResumeStep(values, startRef.current.resumeFrom?.transactionIds);
+          return { step, furthestStep: getReachedStep(step) };
+        }),
         resumable: closeOffer(current.resumable),
       }));
     });
@@ -638,5 +767,10 @@ export const useFraudReportFlow = ({
     resumable: state.resumable,
     resume,
     startOver,
+    // Loading or failed: there's no report to show or move in yet
+    isOpening: isOpening(state),
+    openingFailure: getOpeningFailure(state),
+    retryOpening,
+    startNew,
   };
 };
