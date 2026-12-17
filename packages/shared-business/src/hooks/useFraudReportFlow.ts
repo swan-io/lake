@@ -381,7 +381,8 @@ export const useFraudReportFlow = ({
     [canGoBack, moveBack, state],
   );
 
-  // The documents step reports its uploads here, so no move closes an upload that hasn't ended
+  // The documents step reports its uploads here, so no move closes an upload that hasn't ended.
+  // Internal to FraudReport: a call from an app would block every move until the step unmounts
   const setUploading = useCallback((group: FraudReportDocumentGroup, uploading: boolean) => {
     setState(current => {
       const others = current.uploadingGroups.filter(item => item !== group);
