@@ -590,6 +590,31 @@ describe("step URL", () => {
       expect(path()).toBe(url);
     });
 
+    test("opens the step Back went to while the case was read", async () => {
+      const { fake, url } = reopen("incident");
+      const cardUrl = url.replace(/incident$/, "card");
+      pushUnsafe(cardUrl);
+      let answer = () => {};
+      const getCase = fake.getCase;
+      vi.spyOn(fake, "getCase").mockImplementationOnce(input =>
+        Future.make(resolve => {
+          answer = () => getCase(input).onResolve(resolve);
+        }),
+      );
+      const report = renderRoutedReport({ fake });
+      report.clearCalls();
+
+      act(() => window.history.back());
+      await waitFor(() => expect(path()).toBe(url));
+      act(() => answer());
+
+      expect(report.getFlow().step).toBe("Incident");
+      expect(screen.getByRole("heading", { name: "Describe what happened" })).toBeTruthy();
+      expect(path()).toBe(url);
+      expect(report.pushed()).toEqual([]);
+      expect(report.replaced()).toEqual([]);
+    });
+
     test.each([
       {
         statusInfo: { status: "Expired", expiredAt: "2026-12-01T10:00:00.000Z" },

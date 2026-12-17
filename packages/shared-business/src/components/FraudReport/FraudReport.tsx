@@ -145,11 +145,50 @@ const focusStep = (container: View | null) => {
 };
 
 // Copies the flow's step and case to the app's URL, and moves the flow when the URL changes
+// Moves the flow to the URL's step when the report has reached it, or puts the flow's step back
+const followUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl) => {
+  const target = parseFraudReportUrlStep(stepUrl.urlStep);
+  const disputeCaseId = flow.disputeCaseId.toUndefined();
+
+  // The flow keeps its case: an entry from before the first save, or another case's ID,
+  // gets the flow's back
+  const putCaseBack = (step: FraudReportFlowStep) => {
+    if (stepUrl.disputeCaseId !== disputeCaseId) {
+      replaceUnsafe(stepUrl.getStepUrl(getFraudReportUrlStep(step), disputeCaseId));
+    }
+  };
+
+  if (target.toUndefined() === flow.step) {
+    putCaseBack(flow.step);
+    return;
+  }
+
+  const putStepBack = () =>
+    replaceUnsafe(stepUrl.getStepUrl(getFraudReportUrlStep(flow.step), disputeCaseId));
+
+  if (flow.step === "Submitted" || flow.step === "Rejected") {
+    // Leaves on Back, as the close button does: there's no step to go back to. While
+    // "Try again" runs, the user can't leave yet
+    if (flow.saving) {
+      putStepBack();
+    } else {
+      flow.cancel();
+    }
+    return;
+  }
+
+  target.filter(flow.goTo).match({
+    Some: putCaseBack,
+    None: putStepBack,
+  });
+};
+
 const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefined) => {
   const flowRef = useRef(flow);
   const stepUrlRef = useRef(stepUrl);
   const previousStep = useRef(flow.step);
-  const { step, movedBy } = flow;
+  const wasOpening = useRef(flow.isOpening);
+  const { step, movedBy, isOpening } = flow;
   const urlStep = stepUrl?.urlStep;
   const urlCaseId = stepUrl?.disputeCaseId;
 
@@ -165,11 +204,13 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     const target = getFraudReportUrlStep(step);
     const disputeCaseId = flowRef.current.disputeCaseId.toUndefined();
 
-    // The flow reaches the intro only by leaving: the app's onExit owns the URL then
+    // The flow reaches the intro only by leaving: the app's onExit owns the URL then. A saved
+    // link's report that just opened follows the URL instead, which Back may have moved
     if (
       current == null ||
       from === step ||
       step === "Intro" ||
+      wasOpening.current ||
       (target === current.urlStep && disputeCaseId === current.disputeCaseId)
     ) {
       return;
@@ -195,49 +236,28 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     }
 
     if (flow.isOpening) {
-      // A saved link's URL stays as it is while its case is read. Once it can't be reopened,
-      // Back leaves, as on the submitted step: there's no step to go back to
+      // A saved link's URL is followed once its report opens. Once it can't be reopened, Back
+      // leaves, as on the submitted step: there's no step to go back to
       if (flow.openingFailure != null) {
         flow.cancel();
       }
       return;
     }
 
-    const target = parseFraudReportUrlStep(urlStep);
-    const disputeCaseId = flow.disputeCaseId.toUndefined();
-
-    // The flow keeps its case: an entry from before the first save, or another case's ID,
-    // gets the flow's back
-    const putCaseBack = (step: FraudReportFlowStep) => {
-      if (urlCaseId !== disputeCaseId) {
-        replaceUnsafe(current.getStepUrl(getFraudReportUrlStep(step), disputeCaseId));
-      }
-    };
-
-    if (target.toUndefined() === flow.step) {
-      putCaseBack(flow.step);
-      return;
-    }
-
-    const putStepBack = () =>
-      replaceUnsafe(current.getStepUrl(getFraudReportUrlStep(flow.step), disputeCaseId));
-
-    if (flow.step === "Submitted" || flow.step === "Rejected") {
-      // Leaves on Back, as the close button does: there's no step to go back to. While
-      // "Try again" runs, the user can't leave yet
-      if (flow.saving) {
-        putStepBack();
-      } else {
-        flow.cancel();
-      }
-      return;
-    }
-
-    target.filter(flow.goTo).match({
-      Some: putCaseBack,
-      None: putStepBack,
-    });
+    followUrl(flow, { ...current, urlStep, disputeCaseId: urlCaseId });
   }, [urlStep, urlCaseId]);
+
+  useEffect(() => {
+    const opened = wasOpening.current && !isOpening;
+    wasOpening.current = isOpening;
+    const flow = flowRef.current;
+    const current = stepUrlRef.current;
+
+    // Start a new report sets its own URL: only an opened report follows the URL
+    if (opened && current != null && flow.step !== "Intro") {
+      followUrl(flow, current);
+    }
+  }, [isOpening]);
 };
 
 export const FraudReport = ({
