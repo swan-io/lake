@@ -31,10 +31,12 @@ import {
 import { FraudReportCase, FraudReportRejection } from "../utils/fraudReport/types";
 import { getVictimChange } from "../utils/fraudReport/victim";
 
+// getCase is optional: an app that doesn't reopen saved links has no need for it
 export type FraudReportFlowApi = Pick<
   FraudReportApi,
-  "draft" | "update" | "submit" | "cancel" | "getCase" | "findDrafts"
->;
+  "draft" | "update" | "submit" | "cancel" | "findDrafts"
+> &
+  Partial<Pick<FraudReportApi, "getCase">>;
 
 // The transactions the report starts from, when the user opened it from one of them
 export type FraudReportResumeFrom = { accountId: string; transactionIds: string[] };
@@ -221,13 +223,14 @@ export const useFraudReportFlow = ({
   onExit: () => void;
   onEvent?: (event: FraudReportEvent) => void;
   resumeFrom?: FraudReportResumeFrom;
-  // Read once, at start. With it, the flow doesn't look up drafts
+  // Read once, at start, and only with `api.getCase`. With it, the flow doesn't look up drafts
   openCase?: FraudReportOpenCase;
   // False when the user can only report for themselves: a victim rejection then ends the report
   canReportForOthers: boolean;
 }) => {
+  const caseToOpen = api.getCase == null ? undefined : openCase;
   const [state, setState] = useState<State>(() =>
-    openCase != null
+    caseToOpen != null
       ? { ...initialState, opening: AsyncData.Loading() }
       : resumeFrom == null
         ? initialState
@@ -240,7 +243,7 @@ export const useFraudReportFlow = ({
   const leftIntro = useRef(false);
   // The drafts are looked up, or the saved link's case read, once at start: a later api,
   // resumeFrom or openCase doesn't start another call
-  const startRef = useRef({ api, resumeFrom, openCase });
+  const startRef = useRef({ api, resumeFrom, openCase: caseToOpen });
   // Stops the saved link's case read and its timeout
   const caseRequest = useRef<Option<() => void>>(Option.None());
 
@@ -292,13 +295,14 @@ export const useFraudReportFlow = ({
 
   const readCase = useCallback(() => {
     const { api, openCase } = startRef.current;
+    const { getCase } = api;
 
-    if (openCase == null) {
+    if (openCase == null || getCase == null) {
       return;
     }
 
     caseRequest.current.tapSome(stop => stop());
-    const request = api.getCase({ disputeCaseId: openCase.disputeCaseId });
+    const request = getCase({ disputeCaseId: openCase.disputeCaseId });
 
     const fail = (failure: FraudReportOpeningFailure) =>
       setState(current => ({ ...current, opening: AsyncData.Done(Result.Error(failure)) }));

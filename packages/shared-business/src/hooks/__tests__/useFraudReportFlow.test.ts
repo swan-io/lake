@@ -61,6 +61,7 @@ const setup = (
     resumeFrom,
     canReportForOthers = true,
     withCancel = true,
+    withGetCase = true,
     openCase,
   }: {
     fake?: ReturnType<typeof createFakeFraudReportApi>;
@@ -68,6 +69,7 @@ const setup = (
     openCase?: FraudReportOpenCase;
     canReportForOthers?: boolean;
     withCancel?: boolean;
+    withGetCase?: boolean;
   } = {},
 ) => {
   const calls: Call[] = [];
@@ -95,10 +97,12 @@ const setup = (
       calls.push({ name: "findDrafts", input });
       return fake.findDrafts(input);
     },
-    getCase: input => {
-      calls.push({ name: "getCase", input });
-      return fake.getCase(input);
-    },
+    getCase: withGetCase
+      ? input => {
+          calls.push({ name: "getCase", input });
+          return fake.getCase(input);
+        }
+      : undefined,
   };
 
   const onExit = vi.fn();
@@ -2415,6 +2419,23 @@ describe("open a saved link", () => {
     expect(flow.result.current.isOpening).toBe(false);
     expect(flow.result.current.step).toBe("Intro");
     expect(flow.callNames()).toEqual([]);
+  });
+
+  test("ignores the saved link when the app's API can't read a case", () => {
+    const earlier = leaveDraft();
+    const flow = setup(
+      {},
+      {
+        fake: earlier.fake,
+        resumeFrom: fromCard,
+        openCase: savedLink(earlier.result.current.disputeCaseId.toUndefined(), "incident"),
+        withGetCase: false,
+      },
+    );
+
+    expect(flow.result.current.isOpening).toBe(false);
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.callNames()).toEqual(["findDrafts"]);
   });
 
   test("reads the case once, then opens the link's step with the saved answers", () => {
