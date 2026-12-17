@@ -1,7 +1,7 @@
 import { LakeLabel } from "@swan-io/lake/src/components/LakeLabel";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { Tile } from "@swan-io/lake/src/components/Tile";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { match } from "ts-pattern";
 import {
   MAX_SUPPORTING_DOCUMENT_UPLOAD_SIZE,
@@ -28,6 +28,7 @@ type Props = FraudReportStepProps<never> & {
   api: Pick<FraudReportApi, "generateUpload" | "uploadFile" | "removeFile">;
   initialDocuments: FraudReportDocument[];
   onDocumentsChange: (documents: FraudReportDocument[]) => void;
+  onUploadingChange: (group: FraudReportDocumentGroup, uploading: boolean) => void;
   onPrevious: () => void;
   loading?: boolean;
 };
@@ -55,15 +56,25 @@ export const DocumentsStep = ({
   api,
   initialDocuments,
   onDocumentsChange,
+  onUploadingChange,
   onNext,
   onPrevious,
   loading,
 }: Props) => {
   const documentsRef = useRef(initialDocuments);
-  const [uploadingGroups, setUploadingGroups] = useState<
-    Partial<Record<FraudReportDocumentGroup, boolean>>
-  >({});
-  const isUploading = Object.values(uploadingGroups).some(Boolean);
+  const onUploadingChangeRef = useRef(onUploadingChange);
+
+  useLayoutEffect(() => {
+    onUploadingChangeRef.current = onUploadingChange;
+  });
+
+  // An unmounted step's uploads are closed: they must not keep blocking the flow
+  useEffect(
+    () => () => {
+      fraudReportDocumentGroups.forEach(group => onUploadingChangeRef.current(group, false));
+    },
+    [],
+  );
 
   return (
     <>
@@ -102,10 +113,10 @@ export const DocumentsStep = ({
                     uploadFile={api.uploadFile ?? uploadSupportingDocumentFile}
                     onRemoveFile={api.removeFile}
                     onChange={files => {
-                      setUploadingGroups(groups => ({
-                        ...groups,
-                        [group]: files.some(({ statusInfo }) => statusInfo.status === "Uploading"),
-                      }));
+                      onUploadingChange(
+                        group,
+                        files.some(({ statusInfo }) => statusInfo.status === "Uploading"),
+                      );
                       const documents = setGroupFiles(
                         documentsRef.current,
                         group,
@@ -128,7 +139,7 @@ export const DocumentsStep = ({
       <FraudReportFooter
         onPrevious={onPrevious}
         onNext={() => onNext({})}
-        loading={loading === true || isUploading}
+        loading={loading}
         nextLabel={t("fraudReport.documents.reviewReport")}
       />
     </>

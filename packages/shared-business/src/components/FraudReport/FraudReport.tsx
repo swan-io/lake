@@ -207,7 +207,9 @@ export const FraudReport = ({
             onDocumentsChange={changed =>
               setStoredDocuments(Option.Some({ collectionId, documents: changed }))
             }
+            onUploadingChange={flow.setUploading}
             {...stepProps}
+            loading={saving || flow.uploading}
           />
         ),
       }),
