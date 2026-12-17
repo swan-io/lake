@@ -7,6 +7,7 @@ import type {
   FraudReportApiResult,
 } from "../utils/fraudReport/api";
 import { emptyCardAnswers } from "../utils/fraudReport/card";
+import type { FraudReportDocumentGroup } from "../utils/fraudReport/documents";
 import type { FraudReportCall } from "../utils/fraudReport/messages";
 import { toFormValues } from "../utils/fraudReport/prefill";
 import { FraudReportCaseRail, getCaseRail } from "../utils/fraudReport/rail";
@@ -58,6 +59,7 @@ type State = {
   error: Option<FlowFailure>;
   resumable: AsyncData<Option<FraudReportCase>>;
   failedCall: Option<FailedCall>;
+  uploadingGroups: FraudReportDocumentGroup[];
 };
 
 const initialState: State = {
@@ -69,6 +71,7 @@ const initialState: State = {
   error: Option.None(),
   resumable: AsyncData.NotAsked(),
   failedCall: Option.None(),
+  uploadingGroups: [],
 };
 
 // Keeps "no lookup" and "looking" as they are, so only an offer turns into "nothing to offer"
@@ -297,6 +300,8 @@ export const useFraudReportFlow = ({
       if (
         pending.current ||
         state.saving ||
+        // Leaving the documents step closes an upload that hasn't ended
+        state.uploadingGroups.length > 0 ||
         isFinalStep(state.step) ||
         (state.step === "Intro" && state.resumable.isLoading()) ||
         (state.step === "Review" && state.savedCase.isNone())
@@ -336,17 +341,58 @@ export const useFraudReportFlow = ({
     [getRequest, send, state],
   );
 
+  const canGoBack = useCallback(
+    () =>
+      !pending.current &&
+      !state.saving &&
+      state.uploadingGroups.length === 0 &&
+      !isFinalStep(state.step),
+    [state],
+  );
+
+  const moveBack = useCallback((step: FraudReportFlowStep) => {
+    setState(current => ({ ...current, step, error: Option.None() }));
+  }, []);
+
   const previous = useCallback(() => {
-    if (pending.current || state.saving || isFinalStep(state.step)) {
+    if (!canGoBack()) {
       return;
     }
 
     const steps = getSteps(state.values);
 
-    Option.fromUndefined(steps[steps.indexOf(state.step) - 1]).tapSome(previousStep => {
-      setState(current => ({ ...current, step: previousStep, error: Option.None() }));
+    Option.fromUndefined(steps[steps.indexOf(state.step) - 1]).tapSome(moveBack);
+  }, [canGoBack, moveBack, state]);
+
+  // Jumps back to a step the report already went through, as Previous pressed until it is reached
+  const goTo = useCallback(
+    (step: FraudReportFlowStep) => {
+      if (!canGoBack() || step === "Intro") {
+        return;
+      }
+
+      const steps = getSteps(state.values);
+      const index = steps.indexOf(step);
+
+      if (index !== -1 && index < steps.indexOf(state.step)) {
+        moveBack(step);
+      }
+    },
+    [canGoBack, moveBack, state],
+  );
+
+  // The documents step reports its uploads here, so no move closes an upload that hasn't ended.
+  // Internal to FraudReport: a call from an app would block every move until the step unmounts
+  const setUploading = useCallback((group: FraudReportDocumentGroup, uploading: boolean) => {
+    setState(current => {
+      const others = current.uploadingGroups.filter(item => item !== group);
+      const uploadingGroups = uploading ? [...others, group] : others;
+
+      return uploadingGroups.length === current.uploadingGroups.length
+        ? current
+        : { ...current, uploadingGroups };
     });
-  }, [state]);
+  }, []);
 
   // A cancel that ends after the user left must not take them away from where they went
   const exit = useCallback(() => {
@@ -518,8 +564,11 @@ export const useFraudReportFlow = ({
     saving: state.saving,
     error: state.error.map(({ error }) => error),
     errorCall: state.error.map(({ call }) => call),
+    uploading: state.uploadingGroups.length > 0,
     next,
     previous,
+    goTo,
+    setUploading,
     cancel,
     retry,
     canReportForOthers,

@@ -1,6 +1,7 @@
 import { Future, Result } from "@bloodyowl/boxed";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { FraudReportDocumentGroup } from "../../utils/fraudReport/documents";
 import {
   createFakeFraudReportApi,
   createFakeTransaction,
@@ -18,6 +19,7 @@ import {
   DRAFT_LOOKUP_TIMEOUT_MS,
   FraudReportEvent,
   FraudReportFlowApi,
+  FraudReportFlowStep,
   FraudReportResumeFrom,
   useFraudReportFlow,
 } from "../useFraudReportFlow";
@@ -112,6 +114,9 @@ const setup = (
     resume: () => act(() => result.current.resume()),
     startOver: () => act(() => result.current.startOver()),
     retry: () => act(() => result.current.retry()),
+    goTo: (step: FraudReportFlowStep) => act(() => result.current.goTo(step)),
+    setUploading: (group: FraudReportDocumentGroup, uploading: boolean) =>
+      act(() => result.current.setUploading(group, uploading)),
   };
 };
 
@@ -131,6 +136,24 @@ const goBackTo = (flow: Flow, step: string) => {
     flow.previous();
   }
   expect(flow.result.current.step).toBe(step);
+};
+
+const walkToSubmitted = (flow: Flow, incidentValues = incident) => {
+  flow.next(incidentValues);
+  for (let index = 0; index < 6 && flow.result.current.step !== "Submitted"; index++) {
+    flow.next();
+  }
+  expect(flow.result.current.step).toBe("Submitted");
+};
+
+// Needs a fake where card-1 is already reported, so the submit is rejected
+const walkToRejected = (flow: Flow) => {
+  startReport(flow, { victim: "member-1", transactions: [card] });
+  flow.next(incident);
+  flow.next();
+  flow.next();
+  flow.next();
+  expect(flow.result.current.step).toBe("Rejected");
 };
 
 afterEach(() => {
@@ -216,6 +239,182 @@ describe("step moves", () => {
       victimAccountMembershipId: "member-1",
       ...incident,
     });
+  });
+});
+
+describe("go to a step", () => {
+  const walkToDocuments = (flow: Flow) => {
+    for (let index = 0; index < 4 && flow.result.current.step !== "Documents"; index++) {
+      flow.next();
+    }
+    expect(flow.result.current.step).toBe("Documents");
+  };
+
+  test.each<{ from: FraudReportFlowStep; to: FraudReportFlowStep }>([
+    { from: "Review", to: "Documents" },
+    { from: "Documents", to: "Card" },
+    { from: "Documents", to: "Fraudster" },
+    { from: "Card", to: "Incident" },
+    { from: "Documents", to: "Victim" },
+  ])("goes back from $from to $to, keeping the answers given", ({ from, to }) => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [transfer, card] });
+    flow.next({ ...incident, reportedReason: "Manipulated" });
+    for (let index = 0; index < 5 && flow.result.current.step !== from; index++) {
+      flow.next();
+    }
+    expect(flow.result.current.step).toBe(from);
+    const { values } = flow.result.current;
+
+    flow.goTo(to);
+
+    expect(flow.result.current.step).toBe(to);
+    expect(flow.result.current.values).toBe(values);
+  });
+
+  test("goes forward again with Continue after a jump back", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+
+    flow.goTo("Incident");
+    flow.next(incident);
+
+    expect(flow.result.current.step).toBe("Card");
+  });
+
+  test.each<{ name: string; to: FraudReportFlowStep }>([
+    { name: "the intro", to: "Intro" },
+    { name: "the current step", to: "Card" },
+    { name: "a later step", to: "Documents" },
+    { name: "the review step", to: "Review" },
+    { name: "a sub-step the report doesn't go through", to: "Transfer" },
+    { name: "a sub-step the report doesn't go through yet", to: "Fraudster" },
+    { name: "the submitted step", to: "Submitted" },
+    { name: "the rejected step", to: "Rejected" },
+  ])("refuses to go to $name", ({ to }) => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    expect(flow.result.current.step).toBe("Card");
+    const { values } = flow.result.current;
+
+    flow.goTo(to);
+
+    expect(flow.result.current.step).toBe("Card");
+    expect(flow.result.current.values).toBe(values);
+  });
+
+  test("refuses while a call is pending, also before the hook re-renders", () => {
+    vi.useFakeTimers();
+    const flow = setup({ delay: 100 });
+    flow.next();
+    flow.next({ victimAccountMembershipId: "member-1" });
+
+    act(() => {
+      flow.result.current.next({ transactions: [card] });
+      flow.result.current.goTo("Victim");
+    });
+    flow.goTo("Victim");
+    expect(flow.result.current.step).toBe("Transactions");
+
+    act(() => vi.advanceTimersByTime(100));
+    expect(flow.result.current.step).toBe("Incident");
+  });
+
+  test("refuses while a document uploads, until every group's upload ends", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+
+    flow.setUploading("PoliceReport", true);
+    flow.setUploading("OtherDocuments", true);
+    expect(flow.result.current.uploading).toBe(true);
+    flow.goTo("Incident");
+    expect(flow.result.current.step).toBe("Documents");
+
+    flow.setUploading("PoliceReport", false);
+    expect(flow.result.current.uploading).toBe(true);
+    flow.goTo("Incident");
+    expect(flow.result.current.step).toBe("Documents");
+
+    flow.setUploading("OtherDocuments", false);
+    expect(flow.result.current.uploading).toBe(false);
+    flow.goTo("Incident");
+    expect(flow.result.current.step).toBe("Incident");
+  });
+
+  test("refuses Next and Previous while a document uploads", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+    flow.setUploading("PoliceReport", true);
+
+    flow.next();
+    flow.previous();
+    expect(flow.result.current.step).toBe("Documents");
+
+    flow.setUploading("PoliceReport", false);
+    flow.previous();
+    expect(flow.result.current.step).toBe("Card");
+  });
+
+  test("forgets the uploads when the report is canceled", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+    flow.setUploading("PoliceReport", true);
+
+    flow.cancel();
+
+    expect(flow.onExit).toHaveBeenCalledTimes(1);
+    expect(flow.result.current.uploading).toBe(false);
+  });
+
+  test("refuses on the submitted step", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    walkToSubmitted(flow);
+
+    flow.goTo("Documents");
+
+    expect(flow.result.current.step).toBe("Submitted");
+  });
+
+  test("stays on the rejected step with its rejection", () => {
+    const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
+    walkToRejected(flow);
+    const { error } = flow.result.current;
+
+    flow.goTo("Documents");
+
+    expect(flow.result.current.step).toBe("Rejected");
+    expect(flow.result.current.error).toBe(error);
+  });
+
+  test("clears the error, without calling the API or reporting an event", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    vi.spyOn(flow.fake, "update").mockReturnValue(
+      Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") })),
+    );
+    flow.next(incident);
+    expect(flow.result.current.step).toBe("Incident");
+    expect(flow.result.current.error.isSome()).toBe(true);
+    const callsBefore = flow.callNames();
+    const eventsBefore = flow.events();
+
+    flow.goTo("Transactions");
+
+    expect(flow.result.current.step).toBe("Transactions");
+    expect(flow.result.current.error.isNone()).toBe(true);
+    expect(flow.result.current.errorCall.isNone()).toBe(true);
+    expect(flow.callNames()).toEqual(callsBefore);
+    expect(flow.events()).toEqual(eventsBefore);
   });
 });
 
@@ -1713,14 +1912,6 @@ describe("retry", () => {
 });
 
 describe("events", () => {
-  const walkToSubmitted = (flow: Flow, incidentValues = incident) => {
-    flow.next(incidentValues);
-    for (let index = 0; index < 6 && flow.result.current.step !== "Submitted"; index++) {
-      flow.next();
-    }
-    expect(flow.result.current.step).toBe("Submitted");
-  };
-
   const untilVictimDone: FraudReportEvent[] = [
     { type: "Started" },
     { type: "StepDone", step: "Victim" },
@@ -1733,15 +1924,6 @@ describe("events", () => {
     { type: "StepDone", step: "Card" },
     { type: "StepDone", step: "Documents" },
   ];
-
-  const walkToRejected = (flow: Flow) => {
-    startReport(flow, { victim: "member-1", transactions: [card] });
-    flow.next(incident);
-    flow.next();
-    flow.next();
-    flow.next();
-    expect(flow.result.current.step).toBe("Rejected");
-  };
 
   test("reports the start, each step done and the submit, with nothing about people or money", () => {
     const flow = setup();

@@ -152,7 +152,13 @@ export const FraudReport = ({
     }
   }, [step, focusedError]);
 
-  const stepProps = { values, onNext: flow.next, onPrevious: flow.previous, loading: saving };
+  // Only the documents step uploads: on any other step, `flow.uploading` is false
+  const stepProps = {
+    values,
+    onNext: flow.next,
+    onPrevious: flow.previous,
+    loading: saving || flow.uploading,
+  };
 
   // The rejected step has its own message: only an error, such as a failed "Try again", shows
   const shownError = error.filter(({ kind }) => step !== "Rejected" || kind === "error");
@@ -207,6 +213,7 @@ export const FraudReport = ({
             onDocumentsChange={changed =>
               setStoredDocuments(Option.Some({ collectionId, documents: changed }))
             }
+            onUploadingChange={flow.setUploading}
             {...stepProps}
           />
         ),

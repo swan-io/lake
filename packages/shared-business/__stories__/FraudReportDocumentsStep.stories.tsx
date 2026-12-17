@@ -55,6 +55,7 @@ const Step = ({
   onNext = noop,
   onPrevious = noop,
   onDocumentsChange = noop,
+  onUploadingChange = noop,
   api: storyApi = api,
 }: Partial<Props>) => (
   <FraudReportLayout activeStep="Documents" detailsSteps={["Card"]}>
@@ -67,6 +68,7 @@ const Step = ({
       onNext={onNext}
       onPrevious={onPrevious}
       onDocumentsChange={onDocumentsChange}
+      onUploadingChange={onUploadingChange}
     />
   </FraudReportLayout>
 );
@@ -130,7 +132,13 @@ const uploadError = () =>
 const uploadSpies = createSpies();
 
 export const UploadDocuments: StoryObj<typeof DocumentsStep> = {
-  args: { initialDocuments: [], onDocumentsChange: fn(), onNext: fn(), api: uploadSpies },
+  args: {
+    initialDocuments: [],
+    onDocumentsChange: fn(),
+    onUploadingChange: fn(),
+    onNext: fn(),
+    api: uploadSpies,
+  },
   parameters: { a11y: { test: "off" } },
   render,
   play: async ({ args, canvas }) => {
@@ -150,18 +158,16 @@ export const UploadDocuments: StoryObj<typeof DocumentsStep> = {
       canvas.getByLabelText(/Police report/),
       new File(["file"], "police_report.pdf", { type: "application/pdf" }),
     );
-    const reviewReport = canvas.getByRole("button", { name: "Review report" });
-    await waitFor(() => expect(reviewReport).toHaveAttribute("aria-busy", "true"));
-    await expect(canvas.getByRole("button", { name: "Previous" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    // The parent turns this into the footer's loading state
+    await waitFor(() =>
+      expect(args.onUploadingChange).toHaveBeenLastCalledWith("PoliceReport", true),
     );
-    await user.click(reviewReport);
-    await expect(args.onNext).not.toHaveBeenCalled();
 
     startUpload();
     await expect(await canvas.findByText("police_report.pdf")).toBeVisible();
-    await waitFor(() => expect(reviewReport).toHaveAttribute("aria-busy", "false"));
+    await waitFor(() =>
+      expect(args.onUploadingChange).toHaveBeenLastCalledWith("PoliceReport", false),
+    );
     await expect(uploadSpies.uploadFile).toHaveBeenCalled();
     await expect(args.api.generateUpload).toHaveBeenCalledWith({
       supportingDocumentCollectionId: COLLECTION_ID,
@@ -206,7 +212,7 @@ export const UploadDocuments: StoryObj<typeof DocumentsStep> = {
     );
     await expect(reportedStatuses).not.toContain("Uploading");
 
-    await user.click(reviewReport);
+    await user.click(canvas.getByRole("button", { name: "Review report" }));
     await expect(args.onNext).toHaveBeenCalledWith({});
   },
 };
