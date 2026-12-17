@@ -294,8 +294,9 @@ export const ReportForYourself: Story = {
   },
 };
 
+// The adapter answers slowly, so the story sees the stepper while a save or an upload runs
 export const StepUrls: Story = {
-  args: { makeApi: () => createApi(), withStepUrl: true },
+  args: { makeApi: () => createApi({ delay: 300 }), withStepUrl: true },
   parameters: { a11y: { test: "off" } },
   render: args => (
     <View style={styles.desktop}>
@@ -304,6 +305,7 @@ export const StepUrls: Story = {
   ),
   play: async ({ canvas }) => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const modal = within(document.body);
 
     await user.click(canvas.getByRole("button", { name: "Start" }));
     await findHeading(canvas, "Confirm who this report is for");
@@ -311,9 +313,16 @@ export const StepUrls: Story = {
     await expect(canvas.queryAllByRole("link")).toHaveLength(0);
 
     await continueTo(canvas, user, "Select transactions to report");
+    await expect(canvas.getAllByRole("link")).toHaveLength(1);
     await selectRewe(canvas, user);
-    await continueTo(canvas, user, "Describe what happened");
-    await expect(window.location.pathname).toMatch(/\/fraud-report\/incident$/);
+
+    // No links while the draft saves: the flow would refuse the step
+    await user.click(canvas.getByRole("button", { name: "Continue" }));
+    await expectBusy(canvas, "Continue");
+    await expect(canvas.queryAllByRole("link")).toHaveLength(0);
+
+    await findHeading(canvas, "Describe what happened");
+    await waitFor(() => expect(window.location.pathname).toMatch(/\/fraud-report\/incident$/));
 
     // Completed steps link to their URL; the active step and the later ones don't
     const links = canvas.getAllByRole("link");
@@ -327,6 +336,32 @@ export const StepUrls: Story = {
     await findHeading(canvas, "Confirm who this report is for");
     await expect(window.location.pathname).toMatch(/\/fraud-report\/victim$/);
     await expect(canvas.queryAllByRole("link")).toHaveLength(0);
+
+    await continueTo(canvas, user, "Select transactions to report");
+    await continueTo(canvas, user, "Describe what happened");
+
+    await user.click(canvas.getByText("No"));
+    await user.type(
+      canvas.getByRole("textbox", { name: "What happened" }),
+      "Payments I didn't make",
+    );
+    await user.click(canvas.getByRole("button", { name: "Type of fraud" }));
+    const [typology] = modal.getAllByRole("option");
+    if (typology != null) {
+      await user.click(typology);
+    }
+
+    await continueTo(canvas, user, "Select who you informed about the fraud");
+    await continueTo(canvas, user, "Add supporting documents");
+    await expect(canvas.getAllByRole("link").length).toBeGreaterThan(0);
+
+    // No links while a document uploads either, and they come back once it's done
+    await user.upload(
+      canvas.getByLabelText(/Police report/),
+      new File(["file"], "police_report.pdf", { type: "application/pdf" }),
+    );
+    await waitFor(() => expect(canvas.queryAllByRole("link")).toHaveLength(0));
+    await waitFor(() => expect(canvas.getAllByRole("link").length).toBeGreaterThan(0));
   },
 };
 
