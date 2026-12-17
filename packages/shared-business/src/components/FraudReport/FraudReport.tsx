@@ -57,7 +57,8 @@ type Props = {
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
   renderTransactionLink?: (transaction: FraudReportTransaction) => ReactElement;
   // Keeps the step in the app's URL. Without it, the step lives only in the flow. Unmount
-  // `FraudReport` once the app's URL leaves the report: an undefined `urlStep` reads as the intro
+  // `FraudReport` and the component calling `useFraudReportFlow` once the app's URL leaves the
+  // report: an undefined `urlStep` reads as the intro, which a flow past it refuses
   stepUrl?: FraudReportStepUrl;
 };
 
@@ -156,7 +157,8 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     const current = stepUrlRef.current;
     const target = getFraudReportUrlStep(step);
 
-    if (current == null || from === step || target === current.urlStep) {
+    // The flow reaches the intro only by leaving: the app's onExit owns the URL then
+    if (current == null || from === step || step === "Intro" || target === current.urlStep) {
       return;
     }
 

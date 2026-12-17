@@ -461,4 +461,19 @@ describe("step URL", () => {
     expect(report.onExit).toHaveBeenCalledTimes(1);
     expect(path()).toBe(LEFT);
   });
+
+  test("leaves the URL to the app's onExit after a cancel, even when it navigates later", () => {
+    const report = renderRoutedReport();
+    walkToIncident(report);
+    report.onExit.mockImplementation(() => {});
+    report.clearCalls();
+
+    act(() => report.getFlow().cancel());
+
+    expect(report.onExit).toHaveBeenCalledTimes(1);
+    expect(report.getFlow().step).toBe("Intro");
+    expect(report.pushed()).toEqual([]);
+    expect(report.replaced()).toEqual([]);
+    expect(path()).toBe(`${BASE}/incident`);
+  });
 });
