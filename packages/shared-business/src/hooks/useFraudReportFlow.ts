@@ -1,4 +1,4 @@
-import { AsyncData, Future, Option, Result } from "@bloodyowl/boxed";
+import { AsyncData, Option, Result } from "@bloodyowl/boxed";
 import { deepEqual } from "@swan-io/lake/src/utils/object";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { match } from "ts-pattern";
