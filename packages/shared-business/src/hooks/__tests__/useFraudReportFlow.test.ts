@@ -114,7 +114,13 @@ const setup = (
     resume: () => act(() => result.current.resume()),
     startOver: () => act(() => result.current.startOver()),
     retry: () => act(() => result.current.retry()),
-    goTo: (step: FraudReportFlowStep) => act(() => result.current.goTo(step)),
+    goTo: (step: FraudReportFlowStep) => {
+      let accepted = false;
+      act(() => {
+        accepted = result.current.goTo(step);
+      });
+      return accepted;
+    },
     setUploading: (group: FraudReportDocumentGroup, uploading: boolean) =>
       act(() => result.current.setUploading(group, uploading)),
   };
@@ -144,6 +150,18 @@ const walkToSubmitted = (flow: Flow, incidentValues = incident) => {
     flow.next();
   }
   expect(flow.result.current.step).toBe("Submitted");
+};
+
+// Needs a fake where card-1 is already reported: the submit's rejection sends the user back to
+// Transactions, since transfer-1 can still be reported
+const walkToSentBack = (flow: Flow) => {
+  startReport(flow, { victim: "member-1", transactions: [card, transfer] });
+  flow.next(incident);
+  flow.next();
+  flow.next();
+  flow.next();
+  expect(flow.result.current.step).toBe("Transactions");
+  expect(flow.result.current.error.isSome()).toBe(true);
 };
 
 // Needs a fake where card-1 is already reported, so the submit is rejected
@@ -266,8 +284,9 @@ describe("go to a step", () => {
     expect(flow.result.current.step).toBe(from);
     const { values } = flow.result.current;
 
-    flow.goTo(to);
+    const accepted = flow.goTo(to);
 
+    expect(accepted).toBe(true);
     expect(flow.result.current.step).toBe(to);
     expect(flow.result.current.values).toBe(values);
   });
@@ -284,10 +303,120 @@ describe("go to a step", () => {
     expect(flow.result.current.step).toBe("Card");
   });
 
+  test("goes forward again to a step already reached, up to the review step, keeping the answers", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+    flow.next();
+    expect(flow.result.current.step).toBe("Review");
+    const { values } = flow.result.current;
+
+    flow.goTo("Victim");
+    const accepted = [flow.goTo("Card"), flow.goTo("Review")];
+
+    expect(accepted).toEqual([true, true]);
+    expect(flow.result.current.step).toBe("Review");
+    expect(flow.result.current.values).toBe(values);
+  });
+
+  test("keeps the steps reached after a Continue that changes no answer", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+
+    flow.goTo("Incident");
+    flow.next(incident);
+    expect(flow.result.current.step).toBe("Card");
+
+    expect(flow.goTo("Documents")).toBe(true);
+    expect(flow.result.current.step).toBe("Documents");
+  });
+
+  test("refuses to go past the step a Continue that changes an answer led to", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+
+    flow.goTo("Incident");
+    flow.next({ ...incident, description: "Another description" });
+    expect(flow.result.current.step).toBe("Card");
+
+    expect(flow.goTo("Documents")).toBe(false);
+    expect(flow.result.current.step).toBe("Card");
+  });
+
+  test("refuses to go past a step whose changed answers failed to save", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+    flow.goTo("Incident");
+    vi.spyOn(flow.fake, "update").mockReturnValueOnce(
+      Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") })),
+    );
+
+    flow.next({ ...incident, description: "Another description" });
+    expect(flow.result.current.step).toBe("Incident");
+    expect(flow.result.current.error.isSome()).toBe(true);
+
+    expect(flow.goTo("Card")).toBe(false);
+    expect(flow.goTo("Victim")).toBe(true);
+  });
+
+  test("still goes back when changed answers drop the furthest step from the report", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    walkToDocuments(flow);
+    flow.goTo("Transactions");
+    vi.spyOn(flow.fake, "update").mockReturnValueOnce(
+      Future.value(Result.Error({ kind: "error" as const, error: new Error("Network error") })),
+    );
+    flow.next({ transactions: [transfer] });
+    expect(flow.result.current.step).toBe("Transactions");
+
+    expect(flow.goTo("Victim")).toBe(true);
+  });
+
+  test("goes up to the step a resume opened", () => {
+    const earlier = leaveDraft();
+    const flow = setup({}, { fake: earlier.fake, resumeFrom: fromCard });
+    flow.resume();
+    expect(flow.result.current.step).toBe("Card");
+
+    expect(flow.goTo("Incident")).toBe(true);
+    expect(flow.goTo("Card")).toBe(true);
+    expect(flow.goTo("Documents")).toBe(false);
+  });
+
+  test("forgets the steps reached once the report is cancelled", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    act(() => flow.result.current.cancel());
+    expect(flow.result.current.step).toBe("Intro");
+
+    flow.next();
+
+    expect(flow.goTo("Incident")).toBe(false);
+    expect(flow.result.current.step).toBe("Victim");
+  });
+
+  test("refuses to go past the step a rejection sent the user back to", () => {
+    const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
+    walkToSentBack(flow);
+
+    expect(flow.goTo("Incident")).toBe(false);
+    expect(flow.result.current.step).toBe("Transactions");
+  });
+
   test.each<{ name: string; to: FraudReportFlowStep }>([
     { name: "the intro", to: "Intro" },
     { name: "the current step", to: "Card" },
-    { name: "a later step", to: "Documents" },
+    { name: "a step not reached yet", to: "Documents" },
     { name: "the review step", to: "Review" },
     { name: "a sub-step the report doesn't go through", to: "Transfer" },
     { name: "a sub-step the report doesn't go through yet", to: "Fraudster" },
@@ -300,8 +429,9 @@ describe("go to a step", () => {
     expect(flow.result.current.step).toBe("Card");
     const { values } = flow.result.current;
 
-    flow.goTo(to);
+    const accepted = flow.goTo(to);
 
+    expect(accepted).toBe(false);
     expect(flow.result.current.step).toBe("Card");
     expect(flow.result.current.values).toBe(values);
   });
@@ -415,6 +545,74 @@ describe("go to a step", () => {
     expect(flow.result.current.errorCall.isNone()).toBe(true);
     expect(flow.callNames()).toEqual(callsBefore);
     expect(flow.events()).toEqual(eventsBefore);
+  });
+});
+
+describe("who moved the flow", () => {
+  test("starts as moved by the flow", () => {
+    const flow = setup();
+
+    expect(flow.result.current.movedBy).toBe("Flow");
+  });
+
+  test("counts a rejection that sends the user back as the flow's move", () => {
+    const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
+
+    walkToSentBack(flow);
+
+    expect(flow.result.current.movedBy).toBe("Flow");
+  });
+
+  test.each<{ name: string; move: (flow: Flow) => void }>([
+    { name: "Next", move: flow => flow.next({ transactions: [transfer] }) },
+    { name: "Previous", move: flow => flow.previous() },
+    { name: "goTo", move: flow => flow.goTo("Victim") },
+  ])("counts $name as the user's move", ({ move }) => {
+    const flow = setup({ alreadyReported: [{ transactionId: "card-1", disputeCaseId: null }] });
+    walkToSentBack(flow);
+
+    move(flow);
+
+    expect(flow.result.current.step).not.toBe("Transactions");
+    expect(flow.result.current.movedBy).toBe("User");
+  });
+
+  test("counts a retry that moves on as the user's move", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+    flow.next(incident);
+    flow.next();
+    flow.next();
+    vi.spyOn(flow.fake, "submit").mockReturnValueOnce(notFound());
+    flow.next();
+    expect(flow.result.current.step).toBe("Rejected");
+    expect(flow.result.current.movedBy).toBe("Flow");
+
+    flow.retry();
+
+    expect(flow.result.current.step).toBe("Submitted");
+    expect(flow.result.current.movedBy).toBe("User");
+  });
+
+  test("counts a resume as the flow's move", () => {
+    const earlier = leaveDraft();
+    const flow = setup({}, { fake: earlier.fake, resumeFrom: fromCard });
+    expect(getOfferedId(flow)).toBeDefined();
+
+    flow.resume();
+
+    expect(flow.result.current.step).toBe("Card");
+    expect(flow.result.current.movedBy).toBe("Flow");
+  });
+
+  test("counts a cancel as the flow's move", () => {
+    const flow = setup();
+    startReport(flow, { victim: "member-1", transactions: [card] });
+
+    flow.cancel();
+
+    expect(flow.result.current.step).toBe("Intro");
+    expect(flow.result.current.movedBy).toBe("Flow");
   });
 });
 

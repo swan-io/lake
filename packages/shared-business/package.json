@@ -27,6 +27,7 @@
   "license": "MIT",
   "peerDependencies": {
     "@swan-io/lake": "workspace:*",
+    "@zoontek/chicane": "^3.0.0",
     "react": ">=19.0.0",
     "react-dom": ">=19.0.0",
     "react-native-web": ">=0.21.2"
@@ -52,6 +53,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/react-native": "^0.72.8",
+    "@zoontek/chicane": "^3.0.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-native-web": "^0.21.2",

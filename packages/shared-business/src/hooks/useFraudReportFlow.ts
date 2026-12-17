@@ -1,4 +1,5 @@
 import { AsyncData, Option } from "@bloodyowl/boxed";
+import { deepEqual } from "@swan-io/lake/src/utils/object";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { match } from "ts-pattern";
 import type {
@@ -13,7 +14,11 @@ import { toFormValues } from "../utils/fraudReport/prefill";
 import { FraudReportCaseRail, getCaseRail } from "../utils/fraudReport/rail";
 import { getRejectionStep } from "../utils/fraudReport/rejections";
 import { getResumeStep } from "../utils/fraudReport/resume";
-import { FraudReportLayoutStep, getDetailsSteps } from "../utils/fraudReport/stepper";
+import {
+  FraudReportFlowStep,
+  FraudReportLayoutStep,
+  getDetailsSteps,
+} from "../utils/fraudReport/stepper";
 import {
   FraudReportFormValues,
   toDraftInput,
@@ -35,7 +40,7 @@ export type FraudReportFlowApi = Pick<
 // The transactions the report starts from, when the user opened it from one of them
 export type FraudReportResumeFrom = { accountId: string; transactionIds: string[] };
 
-export type FraudReportFlowStep = "Intro" | FraudReportLayoutStep | "Rejected";
+export type { FraudReportFlowStep };
 
 export type FraudReportEvent =
   | { type: "Started" }
@@ -50,8 +55,15 @@ type FlowFailure = { error: FlowError; call: FraudReportCall };
 // The last call that failed, for the rejected step's "Try again"
 type FailedCall = { step: FraudReportFlowStep; values: FraudReportFormValues };
 
+// Who made the last move, if it changed the step: the user (Next, Previous, goTo, retry) or the
+// flow on its own
+export type FraudReportFlowMover = "User" | "Flow";
+
 type State = {
   step: FraudReportFlowStep;
+  // The furthest step the answers still lead to: `goTo` moves up to it, forward included
+  furthestStep: FraudReportFlowStep;
+  movedBy: FraudReportFlowMover;
   values: FraudReportFormValues;
   savedCase: Option<FraudReportCase>;
   savedTransactionIds: string[];
@@ -64,6 +76,8 @@ type State = {
 
 const initialState: State = {
   step: "Intro",
+  furthestStep: "Intro",
+  movedBy: "Flow",
   values: { transactions: [] },
   savedCase: Option.None(),
   savedTransactionIds: [],
@@ -118,6 +132,23 @@ const getSteps = (values: FraudReportFormValues) =>
 const getNextStep = (step: FraudReportFlowStep, values: FraudReportFormValues) => {
   const steps = getSteps(values);
   return Option.fromUndefined(steps[steps.indexOf(step) + 1]).getOr(step);
+};
+
+// After a Continue that changed no answer, the steps already reached stay reachable. A changed
+// answer can make later ones wrong (another victim, other transactions, other sub-steps)
+const getFurthestStep = (
+  previous: { furthestStep: FraudReportFlowStep; values: FraudReportFormValues },
+  values: FraudReportFormValues,
+  nextStep: FraudReportFlowStep,
+) => {
+  if (!deepEqual(values, previous.values)) {
+    return nextStep;
+  }
+
+  const steps = getSteps(values);
+  return steps.indexOf(previous.furthestStep) > steps.indexOf(nextStep)
+    ? previous.furthestStep
+    : nextStep;
 };
 
 const getDoneEvent = (step: FraudReportFlowStep, values: FraudReportFormValues) =>
@@ -248,6 +279,7 @@ export const useFraudReportFlow = ({
       request: FraudReportApiResult<FraudReportCase, FraudReportRejection>,
     ) => {
       const transactionIds = toTransactionIds(values);
+      const nextStep = getNextStep(step, values);
 
       pending.current = true;
       setState(current => ({ ...current, values, saving: true, error: Option.None() }));
@@ -260,7 +292,9 @@ export const useFraudReportFlow = ({
               savedCase: Option.Some(savedCase),
               savedTransactionIds: transactionIds,
               saving: false,
-              step: getNextStep(step, values),
+              step: nextStep,
+              furthestStep: getFurthestStep(state, values, nextStep),
+              movedBy: "User",
               failedCall: Option.None(),
             }));
             getDoneEvent(step, values).tapSome(event => onEventRef.current?.(event));
@@ -278,6 +312,11 @@ export const useFraudReportFlow = ({
               ...current,
               saving: false,
               failedCall: Option.Some({ step, values }),
+              movedBy: "Flow",
+              // A rejection makes later answers doubtful. A failed call with changed answers
+              // leaves the steps after this one out of date: Continue must send them first
+              furthestStep:
+                error.kind === "rejection" ? change.step : getFurthestStep(state, values, step),
               ...change,
             }));
 
@@ -322,10 +361,14 @@ export const useFraudReportFlow = ({
 
       getRequest(state.step, values).match({
         None: () => {
+          const nextStep = getNextStep(state.step, values);
+
           setState(current => ({
             ...current,
             values,
-            step: getNextStep(state.step, values),
+            step: nextStep,
+            furthestStep: getFurthestStep(state, values, nextStep),
+            movedBy: "User",
             error: Option.None(),
             // Starting the report closes the offer: the draft stays, to expire or be found again
             resumable: closeOffer(current.resumable),
@@ -341,7 +384,7 @@ export const useFraudReportFlow = ({
     [getRequest, send, state],
   );
 
-  const canGoBack = useCallback(
+  const canMove = useCallback(
     () =>
       !pending.current &&
       !state.saving &&
@@ -350,35 +393,39 @@ export const useFraudReportFlow = ({
     [state],
   );
 
-  const moveBack = useCallback((step: FraudReportFlowStep) => {
-    setState(current => ({ ...current, step, error: Option.None() }));
+  const moveTo = useCallback((step: FraudReportFlowStep) => {
+    setState(current => ({ ...current, step, movedBy: "User", error: Option.None() }));
   }, []);
 
   const previous = useCallback(() => {
-    if (!canGoBack()) {
+    if (!canMove()) {
       return;
     }
 
     const steps = getSteps(state.values);
 
-    Option.fromUndefined(steps[steps.indexOf(state.step) - 1]).tapSome(moveBack);
-  }, [canGoBack, moveBack, state]);
+    Option.fromUndefined(steps[steps.indexOf(state.step) - 1]).tapSome(moveTo);
+  }, [canMove, moveTo, state]);
 
-  // Jumps back to a step the report already went through, as Previous pressed until it is reached
+  // Jumps to a step the report already reached, back or forward, keeping every answer.
+  // Returns whether the flow moves, so a refused step can be taken out of the app's URL
   const goTo = useCallback(
     (step: FraudReportFlowStep) => {
-      if (!canGoBack() || step === "Intro") {
-        return;
+      if (!canMove() || step === "Intro" || step === state.step) {
+        return false;
       }
 
       const steps = getSteps(state.values);
       const index = steps.indexOf(step);
 
-      if (index !== -1 && index < steps.indexOf(state.step)) {
-        moveBack(step);
+      if (index === -1 || index > steps.indexOf(state.furthestStep)) {
+        return false;
       }
+
+      moveTo(step);
+      return true;
     },
-    [canGoBack, moveBack, state],
+    [canMove, moveTo, state],
   );
 
   // The documents step reports its uploads here, so no move closes an upload that hasn't ended.
@@ -428,7 +475,13 @@ export const useFraudReportFlow = ({
                 );
 
                 if (change.step === "Submitted") {
-                  setState(current => ({ ...current, saving: false, ...change }));
+                  setState(current => ({
+                    ...current,
+                    saving: false,
+                    movedBy: "Flow",
+                    furthestStep: change.step,
+                    ...change,
+                  }));
                 } else {
                   // Canceled, expired or gone: there's nothing left to discard
                   exit();
@@ -481,11 +534,14 @@ export const useFraudReportFlow = ({
 
     getDraft(state).tapSome(savedCase => {
       const values = toFormValues(savedCase);
+      const step = getResumeStep(values, startRef.current.resumeFrom?.transactionIds);
       leftIntro.current = true;
 
       setState(current => ({
         ...current,
-        step: getResumeStep(values, startRef.current.resumeFrom?.transactionIds),
+        step,
+        furthestStep: step,
+        movedBy: "Flow",
         values,
         savedCase: Option.Some(savedCase),
         savedTransactionIds: toTransactionIds(values),
@@ -537,7 +593,13 @@ export const useFraudReportFlow = ({
                   .with({ kind: "rejection" }, () =>
                     change.step === "Submitted"
                       ? // Submitted elsewhere: a new report on these transactions would be rejected
-                        { ...change, ...closed, savedCase: Option.Some(draft) }
+                        {
+                          ...change,
+                          ...closed,
+                          savedCase: Option.Some(draft),
+                          movedBy: "Flow",
+                          furthestStep: change.step,
+                        }
                       : // Canceled, expired or gone: there's nothing left to discard or resume
                         closed,
                   )
@@ -555,6 +617,7 @@ export const useFraudReportFlow = ({
 
   return {
     step: state.step,
+    movedBy: state.movedBy,
     detailsSteps: getDetailsSteps(state.values),
     values: state.values,
     disputeCaseId: state.savedCase.map(({ id }) => id),

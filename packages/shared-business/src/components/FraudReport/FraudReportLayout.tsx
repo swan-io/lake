@@ -9,6 +9,7 @@ import { StyleSheet } from "react-native";
 import { match } from "ts-pattern";
 import {
   FraudReportLayoutActiveStep,
+  FraudReportLayoutStep,
   FraudReportStepperStep,
   getFraudReportStepper,
 } from "../../utils/fraudReport/stepper";
@@ -44,11 +45,18 @@ const getStepLabel = (step: FraudReportStepperStep) =>
 type Props = {
   activeStep: FraudReportLayoutActiveStep;
   detailsSteps: readonly FraudReportDetailsStep[];
+  // Links the completed steps of the desktop stepper
+  getStepUrl?: (step: FraudReportLayoutStep) => string;
   children: ReactNode;
 };
 
-export const FraudReportLayout = ({ activeStep, detailsSteps, children }: Props) => {
-  const stepper = getFraudReportStepper({ activeStep, detailsSteps, getLabel: getStepLabel });
+export const FraudReportLayout = ({ activeStep, detailsSteps, getStepUrl, children }: Props) => {
+  const stepper = getFraudReportStepper({
+    activeStep,
+    detailsSteps,
+    getLabel: getStepLabel,
+    getUrl: getStepUrl,
+  });
 
   return (
     <ResponsiveContainer breakpoint={breakpoints.medium} style={styles.root}>

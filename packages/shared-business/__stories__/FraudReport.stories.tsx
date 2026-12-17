@@ -1,7 +1,8 @@
 import { Future, Option, Result } from "@bloodyowl/boxed";
 import { Meta, StoryObj } from "@storybook/react";
 import { WithCurrentColor } from "@swan-io/lake/src/components/WithCurrentColor";
-import { useState } from "react";
+import { replaceUnsafe, useLocation } from "@zoontek/chicane";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { FraudReport } from "../src/components/FraudReport/FraudReport";
@@ -33,6 +34,10 @@ const styles = StyleSheet.create({
   short: {
     height: 400,
     overflow: "scroll",
+  },
+  // The desktop stepper, whatever the test runner's viewport
+  desktop: {
+    width: 1000,
   },
 });
 
@@ -89,6 +94,36 @@ type ReportProps = {
   asOperator?: boolean;
   accountMembershipsLoadFailed?: boolean;
   onRetryAccountMemberships?: () => void;
+  // Keeps the step in the iframe's URL, as an app's route would
+  withStepUrl?: boolean;
+};
+
+// The story's stand-in for an app route: `<iframe path>/fraud-report/<step>`, with the story's search
+const useStoryStepUrl = (enabled: boolean) => {
+  const location = useLocation();
+  const [{ base, search }] = useState(() => ({
+    // Without its trailing slash, so the root path doesn't give `//fraud-report`, another host
+    base: window.location.pathname.replace(/\/$/, ""),
+    search: window.location.search,
+  }));
+
+  // Leaves the iframe's URL as it found it, so a reload opens the story again
+  useEffect(
+    () => (enabled ? () => replaceUnsafe(`${base}${search}`) : undefined),
+    [base, enabled, search],
+  );
+
+  const reportPath = `${base}/fraud-report`;
+  const inReport =
+    location.raw.path === reportPath || location.raw.path.startsWith(`${reportPath}/`);
+
+  return enabled
+    ? {
+        urlStep: inReport ? location.raw.path.slice(reportPath.length + 1) || undefined : undefined,
+        getStepUrl: (urlStep: string | undefined) =>
+          `${urlStep == null ? base : `${reportPath}/${urlStep}`}${search}`,
+      }
+    : undefined;
 };
 
 const Report = ({
@@ -98,8 +133,10 @@ const Report = ({
   asOperator = false,
   accountMembershipsLoadFailed,
   onRetryAccountMemberships,
+  withStepUrl = false,
 }: ReportProps) => {
   const [api] = useState(makeApi);
+  const stepUrl = useStoryStepUrl(withStepUrl);
   const [left, setLeft] = useState(false);
   const [sort, setSort] = useState<"Asc" | "Desc">("Desc");
   const flow = useFraudReportFlow({ api, onExit: () => setLeft(true), canReportForOthers });
@@ -123,6 +160,7 @@ const Report = ({
         onRetryAccountMemberships={onRetryAccountMemberships}
         currentAccountMembership={asOperator ? Option.None() : Option.Some(julia)}
         renderPicker={renderPicker}
+        stepUrl={stepUrl}
       />
     </WithCurrentColor>
   );
@@ -253,6 +291,77 @@ export const ReportForYourself: Story = {
     const submittedHeading = await continueTo(canvas, user, "Report submitted", "Submit report");
     await waitFor(() => expect(submittedHeading).toHaveFocus());
     await expect(canvas.queryByText(/^\d+\. Confirmation$/)).toBeNull();
+  },
+};
+
+// The adapter answers slowly, so the story sees the stepper while a save or an upload runs
+export const StepUrls: Story = {
+  args: { makeApi: () => createApi({ delay: 300 }), withStepUrl: true },
+  parameters: { a11y: { test: "off" } },
+  render: args => (
+    <View style={styles.desktop}>
+      <Report {...args} />
+    </View>
+  ),
+  play: async ({ canvas }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const modal = within(document.body);
+
+    await user.click(canvas.getByRole("button", { name: "Start" }));
+    await findHeading(canvas, "Confirm who this report is for");
+    await expect(window.location.pathname).toMatch(/\/fraud-report\/victim$/);
+    await expect(canvas.queryAllByRole("link")).toHaveLength(0);
+
+    await continueTo(canvas, user, "Select transactions to report");
+    await expect(canvas.getAllByRole("link")).toHaveLength(1);
+    await selectRewe(canvas, user);
+
+    // No links while the draft saves: the flow would refuse the step
+    await user.click(canvas.getByRole("button", { name: "Continue" }));
+    await expectBusy(canvas, "Continue");
+    await expect(canvas.queryAllByRole("link")).toHaveLength(0);
+
+    await findHeading(canvas, "Describe what happened");
+    await waitFor(() => expect(window.location.pathname).toMatch(/\/fraud-report\/incident$/));
+
+    // Completed steps link to their URL; the active step and the later ones don't
+    const links = canvas.getAllByRole("link");
+    await expect(links).toHaveLength(2);
+    await expect(links[0]).toHaveTextContent("1. Report for");
+    await expect(links[0]?.getAttribute("href")).toMatch(/\/fraud-report\/victim\?/);
+    await expect(links[1]).toHaveTextContent("2. Transactions");
+    await expect(links[1]?.getAttribute("href")).toMatch(/\/fraud-report\/transactions\?/);
+
+    await user.click(links[0] as HTMLElement);
+    await findHeading(canvas, "Confirm who this report is for");
+    await expect(window.location.pathname).toMatch(/\/fraud-report\/victim$/);
+    await expect(canvas.queryAllByRole("link")).toHaveLength(0);
+
+    await continueTo(canvas, user, "Select transactions to report");
+    await continueTo(canvas, user, "Describe what happened");
+
+    await user.click(canvas.getByText("No"));
+    await user.type(
+      canvas.getByRole("textbox", { name: "What happened" }),
+      "Payments I didn't make",
+    );
+    await user.click(canvas.getByRole("button", { name: "Type of fraud" }));
+    const [typology] = modal.getAllByRole("option");
+    if (typology != null) {
+      await user.click(typology);
+    }
+
+    await continueTo(canvas, user, "Select who you informed about the fraud");
+    await continueTo(canvas, user, "Add supporting documents");
+    await expect(canvas.getAllByRole("link").length).toBeGreaterThan(0);
+
+    // No links while a document uploads either, and they come back once it's done
+    await user.upload(
+      canvas.getByLabelText(/Police report/),
+      new File(["file"], "police_report.pdf", { type: "application/pdf" }),
+    );
+    await waitFor(() => expect(canvas.queryAllByRole("link")).toHaveLength(0));
+    await waitFor(() => expect(canvas.getAllByRole("link").length).toBeGreaterThan(0));
   },
 };
 
