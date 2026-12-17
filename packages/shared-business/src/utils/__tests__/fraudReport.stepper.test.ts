@@ -119,6 +119,51 @@ describe("getFraudReportStepper", () => {
     expect(stepper.activeStepId).toBe(activeStep);
   });
 
+  test("gives each step its URL when asked, the Details sub-steps included", () => {
+    const stepper = getFraudReportStepper({
+      activeStep: "Documents",
+      detailsSteps: ["Fraudster", "Card"],
+      getLabel,
+      getUrl: step => `/report/${step}`,
+    });
+
+    expect(stepper.steps).toEqual([
+      { id: "Victim", label: "VICTIM", url: "/report/Victim" },
+      { id: "Transactions", label: "TRANSACTIONS", url: "/report/Transactions" },
+      { id: "Incident", label: "INCIDENT", url: "/report/Incident" },
+      {
+        label: "DETAILS",
+        children: [
+          { id: "Fraudster", label: "DETAILS", url: "/report/Fraudster" },
+          { id: "Card", label: "DETAILS", url: "/report/Card" },
+        ],
+      },
+      { id: "Documents", label: "DOCUMENTS", url: "/report/Documents" },
+      { id: "Submitted", label: "SUBMITTED", url: "/report/Submitted" },
+    ]);
+  });
+
+  test("gives no step a URL without getUrl", () => {
+    const stepper = getFraudReportStepper({
+      activeStep: "Documents",
+      detailsSteps: ["Card"],
+      getLabel,
+    });
+
+    expect(JSON.stringify(stepper.steps)).not.toContain("url");
+  });
+
+  test("gives no step a URL on the rejected step", () => {
+    const stepper = getFraudReportStepper({
+      activeStep: "Rejected",
+      detailsSteps: ["Card"],
+      getLabel,
+      getUrl: step => `/report/${step}`,
+    });
+
+    expect(JSON.stringify(stepper.steps)).not.toContain("url");
+  });
+
   test("shows the review step on the last step, without a step of its own", () => {
     const stepper = getFraudReportStepper({ activeStep: "Review", detailsSteps: [], getLabel });
 

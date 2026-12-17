@@ -229,6 +229,9 @@ importers:
       '@types/react-native':
         specifier: ^0.72.8
         version: 0.72.8
+      '@zoontek/chicane':
+        specifier: ^3.0.0
+        version: 3.0.0(react@19.2.7)
       react:
         specifier: ^19.2.7
         version: 19.2.7

@@ -5,7 +5,8 @@ import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { useBoolean } from "@swan-io/lake/src/hooks/useBoolean";
-import { ReactElement, ReactNode, useEffect, useRef, useState } from "react";
+import { pushUnsafe, replaceUnsafe } from "@zoontek/chicane";
+import { ReactElement, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { match } from "ts-pattern";
 import { useFraudReportFlow } from "../../hooks/useFraudReportFlow";
@@ -13,6 +14,7 @@ import type { FraudReportApi } from "../../utils/fraudReport/api";
 import type { FraudReportDocument } from "../../utils/fraudReport/documents";
 import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
 import { getCaseRail } from "../../utils/fraudReport/rail";
+import { getFraudReportUrlStep, parseFraudReportUrlStep } from "../../utils/fraudReport/routing";
 import type { FraudReportTransaction } from "../../utils/fraudReport/types";
 import type { FraudReportAccountMembership } from "../../utils/fraudReport/victim";
 import { t } from "../../utils/i18n";
@@ -36,6 +38,13 @@ import { VictimStep } from "./VictimStep";
 
 export type FraudReportFlow = ReturnType<typeof useFraudReportFlow>;
 
+export type FraudReportStepUrl = {
+  // The step's segment in the app's URL, as its route reads it: undefined on the intro
+  urlStep: string | undefined;
+  // The app's URL for a step's segment
+  getStepUrl: (urlStep: string | undefined) => string;
+};
+
 type Props = {
   // From `useFraudReportFlow`, called by the app: its page and the intro's Cancel close the report with `flow.cancel`
   flow: FraudReportFlow;
@@ -47,6 +56,9 @@ type Props = {
   currentAccountMembership: Option<FraudReportAccountMembership>;
   renderPicker: (props: FraudReportTransactionPickerProps) => ReactNode;
   renderTransactionLink?: (transaction: FraudReportTransaction) => ReactElement;
+  // Keeps the step in the app's URL. Without it, the step lives only in the flow. Unmount
+  // `FraudReport` once the app's URL leaves the report: an undefined `urlStep` reads as the intro
+  stepUrl?: FraudReportStepUrl;
 };
 
 type StoredDocuments = { collectionId: string; documents: FraudReportDocument[] };
@@ -125,6 +137,73 @@ const focusStep = (container: View | null) => {
   target.focus();
 };
 
+// Copies the flow's step to the app's URL, and moves the flow when the URL changes
+const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefined) => {
+  const flowRef = useRef(flow);
+  const stepUrlRef = useRef(stepUrl);
+  const previousStep = useRef(flow.step);
+  const { step, movedBy } = flow;
+  const urlStep = stepUrl?.urlStep;
+
+  useLayoutEffect(() => {
+    flowRef.current = flow;
+    stepUrlRef.current = stepUrl;
+  });
+
+  useEffect(() => {
+    const from = previousStep.current;
+    previousStep.current = step;
+    const current = stepUrlRef.current;
+    const target = getFraudReportUrlStep(step);
+
+    if (current == null || from === step || target === current.urlStep) {
+      return;
+    }
+
+    const url = current.getStepUrl(target);
+
+    // The intro and the rejected screen keep no entry: Back would only land on a refused step,
+    // and Back from the first step leaves the report
+    if (movedBy === "User" && from !== "Intro" && from !== "Rejected") {
+      pushUnsafe(url);
+    } else {
+      replaceUnsafe(url);
+    }
+  }, [step, movedBy]);
+
+  useEffect(() => {
+    const flow = flowRef.current;
+    const current = stepUrlRef.current;
+
+    if (current == null) {
+      return;
+    }
+
+    const target = parseFraudReportUrlStep(urlStep);
+
+    if (target.toUndefined() === flow.step) {
+      return;
+    }
+
+    const putStepBack = () => replaceUnsafe(current.getStepUrl(getFraudReportUrlStep(flow.step)));
+
+    if (flow.step === "Submitted" || flow.step === "Rejected") {
+      // Leaves on Back, as the close button does: there's no step to go back to. While
+      // "Try again" runs, the user can't leave yet
+      if (flow.saving) {
+        putStepBack();
+      } else {
+        flow.cancel();
+      }
+      return;
+    }
+
+    if (!target.map(flow.goTo).getOr(false)) {
+      putStepBack();
+    }
+  }, [urlStep]);
+};
+
 export const FraudReport = ({
   flow,
   api,
@@ -134,6 +213,7 @@ export const FraudReport = ({
   currentAccountMembership,
   renderPicker,
   renderTransactionLink,
+  stepUrl,
 }: Props) => {
   const { step, values, detailsSteps, saving, error, errorCall } = flow;
   const containerRef = useRef<View>(null);
@@ -142,6 +222,8 @@ export const FraudReport = ({
   const [storedDocuments, setStoredDocuments] = useState<Option<StoredDocuments>>(Option.None());
 
   const focusedError = step === "Intro" ? undefined : error.toUndefined();
+
+  useStepUrl(flow, stepUrl);
 
   useEffect(() => {
     const stepChanged = previousStep.current !== step;
@@ -239,7 +321,16 @@ export const FraudReport = ({
       {step === "Intro" ? (
         content
       ) : (
-        <FraudReportLayout activeStep={step} detailsSteps={detailsSteps}>
+        <FraudReportLayout
+          activeStep={step}
+          detailsSteps={detailsSteps}
+          // No links while a call or an upload runs: the flow would refuse the step
+          getStepUrl={
+            stepUrl == null || saving || flow.uploading
+              ? undefined
+              : layoutStep => stepUrl.getStepUrl(getFraudReportUrlStep(layoutStep))
+          }
+        >
           {shownError.match({
             None: () => null,
             Some: error => (

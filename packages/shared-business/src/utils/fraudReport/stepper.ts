@@ -18,6 +18,8 @@ export type FraudReportLayoutStep =
 
 export type FraudReportLayoutActiveStep = FraudReportLayoutStep | "Rejected";
 
+export type FraudReportFlowStep = "Intro" | FraudReportLayoutActiveStep;
+
 const stepperSteps = fraudReportSteps.filter(
   (step): step is FraudReportStepperStep => step !== "Intro" && step !== "Review",
 );
@@ -44,12 +46,17 @@ export const getFraudReportStepper = ({
   activeStep,
   detailsSteps,
   getLabel,
+  getUrl,
 }: {
   activeStep: FraudReportLayoutActiveStep;
   detailsSteps: readonly FraudReportDetailsStep[];
   getLabel: (step: FraudReportStepperStep) => string;
+  getUrl?: (step: FraudReportLayoutStep) => string;
 }) => {
   const rejected = activeStep === "Rejected";
+  // On the rejected step, a URL change leaves the report: its stepper has no links
+  const withUrl = (step: FraudReportLayoutStep) =>
+    getUrl == null || rejected ? {} : { url: getUrl(step) };
 
   const subSteps = fraudReportDetailsSteps.filter(
     step => step === activeStep || detailsSteps.includes(step),
@@ -59,10 +66,14 @@ export const getFraudReportStepper = ({
     steps: stepperSteps.map(
       (step): TopLevelStep =>
         step === "Details" && subSteps.length > 0
-          ? { label: getLabel(step), children: subSteps.map(id => ({ id, label: getLabel(step) })) }
+          ? {
+              label: getLabel(step),
+              children: subSteps.map(id => ({ id, label: getLabel(step), ...withUrl(id) })),
+            }
           : {
               id: step,
               label: getLabel(step),
+              ...(step !== "Details" && withUrl(step)),
               ...(rejected && step === "Submitted" && { hasErrors: true }),
             },
     ),
