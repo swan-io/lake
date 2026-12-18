@@ -40,7 +40,8 @@ export type FraudReportApi = {
   cancel?: (
     input: CancelDisputeCaseInput,
   ) => FraudReportApiResult<FraudReportCase, CancelDisputeCaseRejection>;
-  // None when the case doesn't exist or the caller can't read it.
+  // None when the case doesn't exist, the caller can't read it, or the API refuses the ID as
+  // malformed: a mistyped link then reads as not found, not as a load error.
   getCase: (input: { disputeCaseId: string }) => FraudReportApiResult<Option<FraudReportCase>>;
   // Drafts on the account that include at least one of the transactions, newest first.
   findDrafts: (input: {

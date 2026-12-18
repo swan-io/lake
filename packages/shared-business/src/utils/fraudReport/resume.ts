@@ -29,6 +29,11 @@ const isDetailsStepAnswered = (step: FraudReportDetailsStep, values: FraudReport
     )
     .exhaustive();
 
+// The furthest step a resumed or reopened draft has reached. Documents are optional: once every
+// answer is in, the review step is reached too
+export const getReachedStep = (resumeStep: FraudReportResumeStep): FraudReportLayoutStep =>
+  resumeStep === "Documents" ? "Review" : resumeStep;
+
 // The victim is picked before the draft exists, so a resumed report never opens on it
 export const getResumeStep = (
   values: FraudReportFormValues,

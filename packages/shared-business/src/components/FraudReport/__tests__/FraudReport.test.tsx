@@ -1,6 +1,7 @@
 import { Future, Option, Result } from "@bloodyowl/boxed";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { pushUnsafe, replaceUnsafe, useLocation } from "@zoontek/chicane";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useFraudReportFlow } from "../../../hooks/useFraudReportFlow";
 import type { FraudReportApi } from "../../../utils/fraudReport/api";
@@ -8,6 +9,8 @@ import {
   createFakeFraudReportApi,
   createFakeTransaction,
 } from "../../../utils/fraudReport/fakeApi";
+import { parseFraudReportUrlPath } from "../../../utils/fraudReport/routing";
+import type { FraudReportCase } from "../../../utils/fraudReport/types";
 import { FraudReport, FraudReportFlow } from "../FraudReport";
 
 afterEach(() => {
@@ -134,8 +137,11 @@ test("the flow forgets the uploads of a documents step that unmounts", async () 
 describe("step URL", () => {
   const BASE = "/fraud-report";
   const LEFT = "/transactions";
-  const getStepUrl = (urlStep: string | undefined) =>
-    urlStep == null ? BASE : `${BASE}/${urlStep}`;
+  // `/fraud-report/<case ID>/<step>`, without the case ID before the first save
+  const getStepUrl = (urlStep: string | undefined, disputeCaseId?: string) =>
+    [BASE, disputeCaseId, urlStep].filter(segment => segment != null).join("/");
+
+  const readUrl = (path: readonly string[]) => parseFraudReportUrlPath(path.slice(1));
 
   const incidentValues = {
     reportedReason: "Unauthorized",
@@ -162,28 +168,47 @@ describe("step URL", () => {
     vi.restoreAllMocks();
   });
 
-  const renderRoutedReport = ({
-    routed = true,
+  const createFake = ({
     alreadyReported = [],
+    cases = [],
   }: {
-    routed?: boolean;
     alreadyReported?: { transactionId: string; disputeCaseId: null }[];
-  } = {}) => {
-    const fake = createFakeFraudReportApi({
+    cases?: FraudReportCase[];
+  } = {}) =>
+    createFakeFraudReportApi({
       transactions: [
         { id: "transfer-1", accountId: "account-1", type: "SepaCreditTransferOut" },
         { id: "transfer-2", accountId: "account-1", type: "SepaCreditTransferOut" },
       ],
       accountMemberships: [{ id: "member-1", accountId: "account-1" }],
       alreadyReported,
+      cases,
     });
+
+  const renderRoutedReport = ({
+    routed = true,
+    alreadyReported = [],
+    fake = createFake({ alreadyReported }),
+  }: {
+    routed?: boolean;
+    alreadyReported?: { transactionId: string; disputeCaseId: null }[];
+    // Shared with an earlier render, to reopen the case it saved
+    fake?: ReturnType<typeof createFake>;
+  } = {}) => {
     const onExit = vi.fn(() => pushUnsafe(LEFT));
     const flowRef: { current: FraudReportFlow | null } = { current: null };
 
-    // Stands for the app's page: its route reads the step segment
+    // Stands for the app's page: its route reads the case ID and the step segment, and the
+    // URL it loads on opens the case
     const Page = () => {
       const location = useLocation();
-      const flow = useFraudReportFlow({ api: fake, onExit, canReportForOthers: true });
+      const [openCase] = useState(() => {
+        const { disputeCaseId, urlStep } = readUrl(location.path);
+        return disputeCaseId == null
+          ? undefined
+          : { accountId: "account-1", disputeCaseId, urlStep };
+      });
+      const flow = useFraudReportFlow({ api: fake, onExit, openCase, canReportForOthers: true });
       flowRef.current = flow;
 
       return location.path[0] !== "fraud-report" ? null : (
@@ -193,7 +218,7 @@ describe("step URL", () => {
           accountMemberships={[]}
           currentAccountMembership={Option.None()}
           renderPicker={() => null}
-          stepUrl={routed ? { urlStep: location.path[1], getStepUrl } : undefined}
+          stepUrl={routed ? { ...readUrl(location.path), getStepUrl } : undefined}
         />
       );
     };
@@ -246,6 +271,10 @@ describe("step URL", () => {
 
   const path = () => window.location.pathname;
 
+  // The report's URL for a step, with the case ID once the draft exists
+  const at = (report: Report, urlStep?: string) =>
+    getStepUrl(urlStep, report.getFlow().disputeCaseId.toUndefined());
+
   test("without a step URL, writes nothing in the URL", () => {
     const report = renderRoutedReport({ routed: false });
 
@@ -271,11 +300,11 @@ describe("step URL", () => {
 
     expect(report.pushed()).toEqual([
       `${BASE}/transactions`,
-      `${BASE}/incident`,
-      `${BASE}/transactions`,
+      at(report, "incident"),
+      at(report, "transactions"),
     ]);
     expect(report.replaced()).toEqual([`${BASE}/victim`]);
-    expect(path()).toBe(`${BASE}/transactions`);
+    expect(path()).toBe(at(report, "transactions"));
   });
 
   test("replaces the entry when a rejection sends the user back", () => {
@@ -289,7 +318,7 @@ describe("step URL", () => {
 
     expect(report.getFlow().step).toBe("Transactions");
     expect(report.pushed()).toEqual([]);
-    expect(report.replaced()).toEqual([`${BASE}/transactions`]);
+    expect(report.replaced()).toEqual([at(report, "transactions")]);
   });
 
   test("moves the flow to an earlier step opened from the URL, without writing it again", () => {
@@ -297,28 +326,32 @@ describe("step URL", () => {
     walkToIncident(report);
     report.clearCalls();
 
-    report.visit(`${BASE}/victim`);
+    report.visit(at(report, "victim"));
 
     expect(report.getFlow().step).toBe("Victim");
-    expect(report.pushed()).toEqual([`${BASE}/victim`]);
+    expect(report.pushed()).toEqual([at(report, "victim")]);
     expect(report.replaced()).toEqual([]);
   });
 
-  test("follows the browser's Back to the previous step", async () => {
+  test("follows the browser's Back to the previous step, giving its entry the case ID", async () => {
     const report = renderRoutedReport();
     walkToIncident(report);
+    report.clearCalls();
 
+    // The transactions step's entry is from before the first save, without the case ID
     act(() => window.history.back());
 
     await waitFor(() => expect(report.getFlow().step).toBe("Transactions"));
-    expect(path()).toBe(`${BASE}/transactions`);
+    expect(report.pushed()).toEqual([]);
+    expect(report.replaced()).toEqual([at(report, "transactions")]);
+    expect(path()).toMatch(/^\/fraud-report\/[\w-]+\/transactions$/);
   });
 
   test("moves with every Back and Forward after Previous", async () => {
     const report = renderRoutedReport();
     walkToIncident(report);
     act(() => report.getFlow().previous());
-    expect(path()).toBe(`${BASE}/transactions`);
+    expect(path()).toBe(at(report, "transactions"));
 
     act(() => window.history.back());
     await waitFor(() => expect(report.getFlow().step).toBe("Incident"));
@@ -331,7 +364,7 @@ describe("step URL", () => {
 
     act(() => window.history.forward());
     await waitFor(() => expect(report.getFlow().step).toBe("Transactions"));
-    expect(path()).toBe(`${BASE}/transactions`);
+    expect(path()).toBe(at(report, "transactions"));
   });
 
   test("moves with every Back and Forward after Previous then an unchanged Continue", async () => {
@@ -354,7 +387,7 @@ describe("step URL", () => {
 
     act(() => window.history.forward());
     await waitFor(() => expect(report.getFlow().step).toBe("Transfer"));
-    expect(path()).toBe(`${BASE}/transfer`);
+    expect(path()).toBe(at(report, "transfer"));
   });
 
   test.each([
@@ -367,11 +400,11 @@ describe("step URL", () => {
     walkToIncident(report);
     report.clearCalls();
 
-    report.visit(getStepUrl(urlStep));
+    report.visit(at(report, urlStep));
 
     expect(report.getFlow().step).toBe("Incident");
-    expect(report.replaced()).toEqual([`${BASE}/incident`]);
-    expect(path()).toBe(`${BASE}/incident`);
+    expect(report.replaced()).toEqual([at(report, "incident")]);
+    expect(path()).toBe(at(report, "incident"));
   });
 
   test("opens the intro when the page loads on a step's URL", () => {
@@ -388,7 +421,7 @@ describe("step URL", () => {
     walkToReview(report);
     report.next();
     expect(report.getFlow().step).toBe("Submitted");
-    expect(path()).toBe(`${BASE}/submitted`);
+    expect(path()).toBe(at(report, "submitted"));
 
     report.visit(`${BASE}/review`);
 
@@ -413,7 +446,7 @@ describe("step URL", () => {
     );
     report.next();
     expect(report.getFlow().step).toBe("Rejected");
-    expect(path()).toBe(`${BASE}/rejected`);
+    expect(path()).toBe(at(report, "rejected"));
   };
 
   test("leaves the report when the URL changes on the rejected step", () => {
@@ -435,7 +468,7 @@ describe("step URL", () => {
 
     expect(report.getFlow().step).toBe("Submitted");
     expect(report.pushed()).toEqual([]);
-    expect(report.replaced()).toEqual([`${BASE}/submitted`]);
+    expect(report.replaced()).toEqual([at(report, "submitted")]);
   });
 
   test("puts the rejected step back in the URL while Try again runs", () => {
@@ -449,7 +482,7 @@ describe("step URL", () => {
 
     expect(report.onExit).not.toHaveBeenCalled();
     expect(report.getFlow().step).toBe("Rejected");
-    expect(path()).toBe(`${BASE}/rejected`);
+    expect(path()).toBe(at(report, "rejected"));
   });
 
   test("stays where the app's onExit went after a cancel", () => {
@@ -467,6 +500,7 @@ describe("step URL", () => {
     walkToIncident(report);
     report.onExit.mockImplementation(() => {});
     report.clearCalls();
+    const incidentUrl = at(report, "incident");
 
     act(() => report.getFlow().cancel());
 
@@ -474,6 +508,254 @@ describe("step URL", () => {
     expect(report.getFlow().step).toBe("Intro");
     expect(report.pushed()).toEqual([]);
     expect(report.replaced()).toEqual([]);
-    expect(path()).toBe(`${BASE}/incident`);
+    expect(path()).toBe(incidentUrl);
+  });
+
+  describe("saved link", () => {
+    const closedCase = (statusInfo: FraudReportCase["statusInfo"]): FraudReportCase => ({
+      id: "case-closed",
+      accountId: "account-1",
+      statusInfo,
+      transactions: [transfer("transfer-1")],
+      fraudDetails: null,
+      fraudCardDetails: null,
+      fraudTransferDetails: null,
+      victimAccountMembershipId: null,
+      hasVictim: false,
+      externalReference: null,
+      supportingDocumentCollection: { id: "collection-closed", status: "Canceled" },
+      createdAt: "2026-11-24T10:00:00.000Z",
+      updatedAt: "2026-11-24T10:00:00.000Z",
+    });
+
+    // A report saved up to the incident (or only its transactions), left, then opened again from
+    // `urlStep`'s link
+    const reopen = (urlStep: string, { incident = true } = {}) => {
+      const earlier = renderRoutedReport();
+      walkToIncident(earlier);
+      if (incident) {
+        earlier.next(incidentValues);
+      }
+      const url = at(earlier, urlStep);
+      cleanup();
+      replaceUnsafe(url);
+      // The history spies stay across renders: the reopened report's writes start from none
+      earlier.clearCalls();
+      return { fake: earlier.fake, url };
+    };
+
+    test("opens the link's step with the saved answers once the case is read", () => {
+      const { fake, url } = reopen("incident");
+      let answer = () => {};
+      const getCase = fake.getCase;
+      vi.spyOn(fake, "getCase").mockImplementationOnce(input =>
+        Future.make(resolve => {
+          answer = () => getCase(input).onResolve(resolve);
+        }),
+      );
+
+      const report = renderRoutedReport({ fake });
+
+      expect(report.getFlow().isOpening).toBe(true);
+      expect(screen.getByRole("progressbar", { name: "Opening your report" })).toBeTruthy();
+      expect(screen.queryByRole("heading")).toBeNull();
+
+      act(() => answer());
+
+      expect(screen.getByRole("heading", { name: "Describe what happened" })).toBeTruthy();
+      expect(screen.getByDisplayValue("Payments I didn't make")).toBeTruthy();
+      expect(report.getFlow().values.transactions).toEqual([transfer("transfer-1")]);
+      expect(report.pushed()).toEqual([]);
+      expect(report.replaced()).toEqual([]);
+      expect(path()).toBe(url);
+    });
+
+    test("opens the first step left to answer when the link's step is further", () => {
+      const { fake } = reopen("documents", { incident: false });
+
+      const report = renderRoutedReport({ fake });
+
+      expect(report.getFlow().step).toBe("Incident");
+      expect(report.replaced()).toEqual([at(report, "incident")]);
+      expect(path()).toBe(at(report, "incident"));
+    });
+
+    test("opens the review step once every answer is in", () => {
+      const { fake, url } = reopen("review");
+
+      const report = renderRoutedReport({ fake });
+
+      expect(screen.getByRole("heading", { name: "Check your report" })).toBeTruthy();
+      expect(report.replaced()).toEqual([]);
+      expect(path()).toBe(url);
+    });
+
+    test("opens the step Back went to while the case was read", async () => {
+      const { fake, url } = reopen("incident");
+      const cardUrl = url.replace(/incident$/, "card");
+      pushUnsafe(cardUrl);
+      let answer = () => {};
+      const getCase = fake.getCase;
+      vi.spyOn(fake, "getCase").mockImplementationOnce(input =>
+        Future.make(resolve => {
+          answer = () => getCase(input).onResolve(resolve);
+        }),
+      );
+      const report = renderRoutedReport({ fake });
+      report.clearCalls();
+
+      act(() => window.history.back());
+      await waitFor(() => expect(path()).toBe(url));
+      act(() => answer());
+
+      expect(report.getFlow().step).toBe("Incident");
+      expect(screen.getByRole("heading", { name: "Describe what happened" })).toBeTruthy();
+      expect(path()).toBe(url);
+      expect(report.pushed()).toEqual([]);
+      expect(report.replaced()).toEqual([]);
+    });
+
+    test.each([
+      {
+        statusInfo: { status: "Expired", expiredAt: "2026-12-01T10:00:00.000Z" },
+        title: "This report has expired",
+        description: "Reports are saved for 30 days after your last change. Start a new report.",
+        startNew: true,
+      },
+      {
+        statusInfo: { status: "Canceled", canceledAt: "2026-12-01T10:00:00.000Z" },
+        title: "This report was canceled",
+        description: "Start a new report.",
+        startNew: true,
+      },
+      {
+        statusInfo: { status: "Submitted", submittedAt: "2026-12-01T10:00:00.000Z" },
+        title: "This report has already been submitted",
+        description: "If you have more information, contact your banking service provider.",
+        startNew: false,
+      },
+    ] as const)(
+      "shows its page for a case that is $statusInfo.status",
+      ({ statusInfo, title, description, startNew }) => {
+        replaceUnsafe(`${BASE}/case-closed/incident`);
+
+        renderRoutedReport({ fake: createFake({ cases: [closedCase(statusInfo)] }) });
+
+        const heading = screen.getByRole("heading", { name: title });
+        expect(document.activeElement).toBe(heading);
+        expect(screen.getByText(description)).toBeTruthy();
+        expect(screen.queryAllByRole("button", { name: "Start a new report" })).toHaveLength(
+          startNew ? 1 : 0,
+        );
+        expect(path()).toBe(`${BASE}/case-closed/incident`);
+      },
+    );
+
+    test("leaves with Back on a closed case's page", async () => {
+      replaceUnsafe(`${BASE}/case-closed/review`);
+      pushUnsafe(`${BASE}/case-closed/submitted`);
+      const report = renderRoutedReport({
+        fake: createFake({
+          cases: [closedCase({ status: "Submitted", submittedAt: "2026-12-01T10:00:00.000Z" })],
+        }),
+      });
+      expect(
+        screen.getByRole("heading", { name: "This report has already been submitted" }),
+      ).toBeTruthy();
+
+      act(() => window.history.back());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(path()).toBe(LEFT);
+    });
+
+    test("shows the not-found page for a case it can't read", () => {
+      replaceUnsafe(`${BASE}/case-unknown/incident`);
+
+      renderRoutedReport();
+
+      expect(screen.getByRole("heading", { name: "We can't find this report" })).toBeTruthy();
+      expect(
+        screen.getByText("Check the link, or contact your banking service provider."),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    test("starts a new report on the intro's URL from an expired case's page", () => {
+      replaceUnsafe(`${BASE}/case-closed/incident`);
+      const report = renderRoutedReport({
+        fake: createFake({
+          cases: [closedCase({ status: "Expired", expiredAt: "2026-12-01T10:00:00.000Z" })],
+        }),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Start a new report" }));
+
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Report fraud" }));
+      expect(report.getFlow().step).toBe("Intro");
+      expect(path()).toBe(BASE);
+
+      report.next();
+
+      expect(path()).toBe(`${BASE}/victim`);
+    });
+
+    test("reads the case again with Try again after a load error", () => {
+      const { fake, url } = reopen("incident");
+      let answer = () => {};
+      const getCase = fake.getCase;
+      vi.spyOn(fake, "getCase")
+        .mockReturnValueOnce(
+          Future.value(Result.Error({ kind: "error" as const, error: new Error("Network") })),
+        )
+        .mockImplementationOnce(input =>
+          Future.make(resolve => {
+            answer = () => getCase(input).onResolve(resolve);
+          }),
+        );
+
+      const report = renderRoutedReport({ fake });
+
+      const alert = screen.getByRole("alert");
+      expect(alert.textContent).toContain("An error occurred");
+      expect(document.activeElement).toBe(alert);
+      expect(report.getFlow().step).toBe("Intro");
+      expect(path()).toBe(url);
+
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      expect(document.activeElement).toBe(
+        screen.getByRole("progressbar", { name: "Opening your report" }),
+      );
+
+      act(() => answer());
+
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Describe what happened" }),
+      );
+      expect(fake.getCase).toHaveBeenCalledTimes(2);
+    });
+
+    test("starts on the intro without reading a case when the URL has no case ID", () => {
+      const fake = createFake();
+      const getCase = vi.spyOn(fake, "getCase");
+
+      renderRoutedReport({ fake });
+
+      expect(screen.getByRole("heading", { name: "Report fraud" })).toBeTruthy();
+      expect(getCase).not.toHaveBeenCalled();
+    });
+
+    test("puts its case back when the URL carries another case's ID", () => {
+      const report = renderRoutedReport();
+      walkToIncident(report);
+      report.clearCalls();
+
+      report.visit(`${BASE}/case-other/incident`);
+
+      expect(report.getFlow().step).toBe("Incident");
+      expect(report.replaced()).toEqual([at(report, "incident")]);
+      expect(path()).toBe(at(report, "incident"));
+    });
   });
 });
