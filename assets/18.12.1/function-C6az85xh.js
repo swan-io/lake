@@ -1,2 +1,0 @@
-import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{C as t}from"./ScrollView-4eJRRO8l.js";var n;function r(){return(r=e((()=>{t(),n=()=>{}})))()}export{n,r as t};
-//# sourceMappingURL=function-C6az85xh.js.map

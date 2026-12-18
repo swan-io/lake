@@ -1,2 +1,0 @@
-import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{s as t}from"./iframe-BRuHv738.js";import{J as n}from"./ScrollView-4eJRRO8l.js";var r,i,a,o;function s(){return(s=e((()=>{r=t(),i=n(),a=(0,r.createContext)(!1),o=e=>(0,i.jsx)(a.Provider,{value:!0,children:(0,i.jsx)(r.Suspense,{...e})}),o.__docgenInfo={description:``,methods:[],displayName:`Suspendable`}})))()}export{s as n,o as t};
-//# sourceMappingURL=Suspendable-C-MO24a9.js.map
