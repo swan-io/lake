@@ -144,7 +144,6 @@ const focusStep = (container: View | null) => {
   target.focus();
 };
 
-// Copies the flow's step and case to the app's URL, and moves the flow when the URL changes
 // Moves the flow to the URL's step when the report has reached it, or puts the flow's step back
 const followUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl) => {
   const target = parseFraudReportUrlStep(stepUrl.urlStep);
@@ -183,6 +182,7 @@ const followUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl) => {
   });
 };
 
+// Copies the flow's step and case to the app's URL, and moves the flow when the URL changes
 const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefined) => {
   const flowRef = useRef(flow);
   const stepUrlRef = useRef(stepUrl);
@@ -205,7 +205,8 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     const disputeCaseId = flowRef.current.disputeCaseId.toUndefined();
 
     // The flow reaches the intro only by leaving: the app's onExit owns the URL then. A saved
-    // link's report that just opened follows the URL instead, which Back may have moved
+    // link's report that just opened follows the URL instead, which Back may have moved: this
+    // effect must run before the `[isOpening]` one below, which resets `wasOpening`
     if (
       current == null ||
       from === step ||
@@ -247,6 +248,7 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     followUrl(flow, { ...current, urlStep, disputeCaseId: urlCaseId });
   }, [urlStep, urlCaseId]);
 
+  // Runs after the step effect above, in the render where the case opens: keep this order
   useEffect(() => {
     const opened = wasOpening.current && !isOpening;
     wasOpening.current = isOpening;

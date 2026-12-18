@@ -107,9 +107,11 @@ const setup = (
 
   const onExit = vi.fn();
   const onEvent = vi.fn();
-  const { result, rerender, unmount } = renderHook(() =>
-    useFraudReportFlow({ api, onExit, onEvent, resumeFrom, openCase, canReportForOthers }),
-  );
+  // Without getCase, a saved link only type-checks through a loosely typed API, as tested below
+  const props = { api, onExit, onEvent, resumeFrom, openCase, canReportForOthers } as Parameters<
+    typeof useFraudReportFlow
+  >[0];
+  const { result, rerender, unmount } = renderHook(() => useFraudReportFlow(props));
 
   return {
     result,
@@ -2421,7 +2423,7 @@ describe("open a saved link", () => {
     expect(flow.callNames()).toEqual([]);
   });
 
-  test("ignores the saved link when the app's API can't read a case", () => {
+  test("ignores the saved link when an API typed loosely can't read a case", () => {
     const earlier = leaveDraft();
     const flow = setup(
       {},

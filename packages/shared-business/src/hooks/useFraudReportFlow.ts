@@ -41,6 +41,12 @@ export type FraudReportFlowApi = Pick<
 // The transactions the report starts from, when the user opened it from one of them
 export type FraudReportResumeFrom = { accountId: string; transactionIds: string[] };
 
+// A saved link, read once at start, needs an API that can read its case. With one, the flow
+// doesn't look up drafts
+type FraudReportFlowSource =
+  | { api: FraudReportFlowApi & Pick<FraudReportApi, "getCase">; openCase?: FraudReportOpenCase }
+  | { api: FraudReportFlowApi; openCase?: undefined };
+
 // A saved link to reopen: the account it was opened from, its case and its step segment
 export type FraudReportOpenCase = {
   accountId: string;
@@ -218,16 +224,14 @@ export const useFraudReportFlow = ({
   resumeFrom,
   openCase,
   canReportForOthers,
-}: {
-  api: FraudReportFlowApi;
+}: FraudReportFlowSource & {
   onExit: () => void;
   onEvent?: (event: FraudReportEvent) => void;
   resumeFrom?: FraudReportResumeFrom;
-  // Read once, at start, and only with `api.getCase`. With it, the flow doesn't look up drafts
-  openCase?: FraudReportOpenCase;
   // False when the user can only report for themselves: a victim rejection then ends the report
   canReportForOthers: boolean;
 }) => {
+  // The props' type ties a saved link to getCase: this only guards an API typed loosely
   const caseToOpen = api.getCase == null ? undefined : openCase;
   const [state, setState] = useState<State>(() =>
     caseToOpen != null
