@@ -379,7 +379,7 @@
   "rejection.DisputeCaseIncompleteRejection": "Falta cierta información en esta denuncia",
   "rejection.DisputeCaseMultipleAccountsRejection": "Las operaciones deben proceder de la misma cuenta",
   "rejection.DisputeCaseMultipleCardHoldersRejection": "Las operaciones con tarjeta deben proceder del mismo titular de tarjeta",
-  "rejection.DisputeCaseNotFoundRejection": "No se ha encontrado ninguna denuncia de fraude",
+  "rejection.DisputeCaseNotFoundRejection": "No se ha encontrado la denuncia de fraude",
   "rejection.DisputeCaseTransactionsAlreadyReportedRejection": "Algunas operaciones ya se habían denunciado",
   "rejection.DisputeCaseTransactionsLimitExceededRejection": "Esta denuncia incluye demasiadas operaciones",
   "rejection.DisputeCaseTransactionsNotFoundRejection": "No se ha podido encontrar algunas operaciones",
