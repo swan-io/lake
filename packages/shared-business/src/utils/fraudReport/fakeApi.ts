@@ -1,6 +1,6 @@
 import { Future, Option, Result } from "@bloodyowl/boxed";
 import type { NetworkError, Response, TimeoutError } from "@bloodyowl/request";
-import { match } from "ts-pattern";
+import { match, P } from "ts-pattern";
 import type { UploadOutput } from "../../components/SupportingDocumentCollection";
 import type { UploadOutputWithId } from "../../hooks/useFilesUploader";
 import type { FraudReportApi, FraudReportApiError } from "./api";
@@ -325,6 +325,7 @@ export const createFakeFraudReportApi = (
     const hasTransfer = transactions.some(item => getRail(item.type) === "Transfer");
     const accountId = transactions[0]?.accountId ?? existing?.accountId ?? "";
     const sentVictim = input.victimAccountMembershipId;
+    const cardholder = getCardholder(transactionIds);
 
     const checkLimit = () =>
       input.transactionIds != null && input.transactionIds.length > MAX_TRANSACTIONS
@@ -337,10 +338,17 @@ export const createFakeFraudReportApi = (
         : Option.None();
 
     const checkDetailsApplicable = (): Option<DisputeCaseDetailsNotApplicableRejection> => {
+      const sendsCardDetailsWithoutCard = input.fraudCardDetails != null && !hasCard;
+      const sendsTransferDetailsWithoutTransfer =
+        input.fraudTransferDetails != null && !hasTransfer;
+      // On a case with card transactions, only the cardholder is accepted as the victim.
+      const sendsVictimOtherThanCardholder =
+        hasCard && sentVictim != null && sentVictim !== cardholder;
+
       const fields = [
-        input.fraudCardDetails != null && !hasCard ? ["fraudCardDetails"] : undefined,
-        input.fraudTransferDetails != null && !hasTransfer ? ["fraudTransferDetails"] : undefined,
-        sentVictim != null && hasCard ? ["victimAccountMembershipId"] : undefined,
+        sendsCardDetailsWithoutCard ? ["fraudCardDetails"] : undefined,
+        sendsTransferDetailsWithoutTransfer ? ["fraudTransferDetails"] : undefined,
+        sendsVictimOtherThanCardholder ? ["victimAccountMembershipId"] : undefined,
       ]
         .filter(isDefined)
         .map(path => ({ path }));
@@ -379,18 +387,17 @@ export const createFakeFraudReportApi = (
       return Result.Error(rejection(failure.get()));
     }
 
-    // A stored victim is dropped when the case gets card transactions or moves to another
-    // account, unless one is sent in this call.
-    const victim = hasCard
-      ? null
-      : sentVictim !== undefined
-        ? sentVictim === null
-          ? null
-          : { id: sentVictim }
-        : existing?.accountId === accountId
-          ? existing.sentVictim
-          : null;
-    const cardholder = getCardholder(transactionIds);
+    // A stored victim is dropped when the case moves to another account, or gets card
+    // transactions whose cardholder is someone else, unless one is sent in this call.
+    const staysOnSameAccount = existing?.accountId === accountId;
+    const requestedVictim = match(sentVictim)
+      .with(undefined, () => (staysOnSameAccount ? (existing?.sentVictim ?? null) : null))
+      .with(null, () => null)
+      .with(P.string, id => ({ id }))
+      .exhaustive();
+    const isVictimOtherThanCardholder =
+      requestedVictim != null && requestedVictim.id !== cardholder;
+    const victim = hasCard && isVictimOtherThanCardholder ? null : requestedVictim;
 
     const keep = <K extends "fraudCardDetails" | "fraudTransferDetails" | "externalReference">(
       key: K,
