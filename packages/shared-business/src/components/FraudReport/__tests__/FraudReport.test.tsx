@@ -547,6 +547,23 @@ describe("step URL", () => {
       await goBack(BEFORE);
     });
 
+    test("leaves no step entry behind from a report started again on the same mount", async () => {
+      const report = openFromAccount();
+      // The app keeps the report mounted: its onExit goes back to the intro's URL
+      report.onExit.mockImplementation(() => replaceUnsafe(BASE));
+      walkToIncident(report);
+      act(() => report.getFlow().cancel());
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(path()).toBe(BASE);
+
+      walkToIncident(report);
+      act(() => report.getFlow().cancel());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(2));
+      expect(path()).toBe(BASE);
+      await goBack(BEFORE);
+    });
+
     test("leaves no step entry behind after Back on the submitted step", async () => {
       const report = openFromAccount();
       walkToReview(report);

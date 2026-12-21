@@ -121,6 +121,20 @@ describe("goBackToReportStart", () => {
     expect(calls).toEqual(["back", "app", "app"]);
   });
 
+  test("calls back neither on the popstate nor after the delay once stopped", () => {
+    vi.useFakeTimers();
+    setReportPosition(2);
+    vi.spyOn(window.history, "go").mockImplementation(() => {});
+    const onBack = vi.fn();
+
+    const stop = goBackToReportStart(onBack);
+    stop();
+    popState();
+    vi.advanceTimersByTime(3000);
+
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
   test("calls back once the popstate is late, as past the start of the history", () => {
     vi.useFakeTimers();
     setReportPosition(2);

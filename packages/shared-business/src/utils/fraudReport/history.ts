@@ -70,22 +70,30 @@ export const replaceReportUrl = (url: string) => {
 
 // Goes back to the report's first entry, then calls `onBack` there, so the app's onExit replaces
 // it and no step entry is left behind. On the first entry, or outside a report, calls it at once.
-// The capture phase calls `onBack` before chicane's listener lets the app render the first entry
-export const goBackToReportStart = (onBack: () => void) => {
+// The capture phase calls `onBack` before chicane's listener lets the app render the first entry.
+// Any popstate ends the wait: a Back from the user while `history.go` runs calls `onBack` on the
+// entry it reaches, which may not be the first. Returns a stop that drops the wait without
+// calling `onBack`
+export const goBackToReportStart = (onBack: () => void): (() => void) => {
   const position = getReportPosition();
 
   if (position == null || position <= 0) {
     onBack();
-    return;
+    return () => {};
   }
 
-  const done = () => {
+  const stop = () => {
     window.removeEventListener("popstate", done, { capture: true });
     clearTimeout(timeout);
+  };
+
+  const done = () => {
+    stop();
     onBack();
   };
 
   const timeout = setTimeout(done, GO_BACK_TIMEOUT_MS);
   window.addEventListener("popstate", done, { capture: true });
   window.history.go(-position);
+  return stop;
 };

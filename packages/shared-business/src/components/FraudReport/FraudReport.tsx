@@ -251,6 +251,13 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
       return;
     }
 
+    // After leaving, the app's onExit owns the URL, and its entry lost its position. A report
+    // started again on this mount counts from its own first entry
+    if (left.current) {
+      position.current = undefined;
+      return;
+    }
+
     // The report's writes and Back or Forward give the entry its position. An entry without one
     // is the page the report opened on, or one a link added
     const known = getReportPosition();
@@ -260,10 +267,6 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     } else {
       position.current = position.current == null ? 0 : position.current + 1;
       setReportPosition(position.current);
-    }
-
-    if (left.current) {
-      return;
     }
 
     if (flow.isOpening) {

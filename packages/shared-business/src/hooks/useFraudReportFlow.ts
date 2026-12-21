@@ -245,6 +245,8 @@ export const useFraudReportFlow = ({
   const mounted = useRef(false);
   // True while leaving goes back through the report's entries
   const leaving = useRef(false);
+  // Drops the wait for the report's first entry when the flow unmounts meanwhile
+  const stopGoingBack = useRef<() => void>(() => {});
   const onExitRef = useRef(onExit);
   const onEventRef = useRef(onEvent);
   const leftIntro = useRef(false);
@@ -263,6 +265,7 @@ export const useFraudReportFlow = ({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      stopGoingBack.current();
     };
   }, []);
 
@@ -595,7 +598,7 @@ export const useFraudReportFlow = ({
 
       // Only `FraudReport` with a step URL gives entries a position: without one, this calls
       // back at once
-      goBackToReportStart(() => {
+      stopGoingBack.current = goBackToReportStart(() => {
         leaving.current = false;
 
         if (mounted.current) {
