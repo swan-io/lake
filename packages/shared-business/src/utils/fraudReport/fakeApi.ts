@@ -325,6 +325,7 @@ export const createFakeFraudReportApi = (
     const hasTransfer = transactions.some(item => getRail(item.type) === "Transfer");
     const accountId = transactions[0]?.accountId ?? existing?.accountId ?? "";
     const sentVictim = input.victimAccountMembershipId;
+    const cardholder = getCardholder(transactionIds);
 
     const checkLimit = () =>
       input.transactionIds != null && input.transactionIds.length > MAX_TRANSACTIONS
@@ -340,7 +341,10 @@ export const createFakeFraudReportApi = (
       const fields = [
         input.fraudCardDetails != null && !hasCard ? ["fraudCardDetails"] : undefined,
         input.fraudTransferDetails != null && !hasTransfer ? ["fraudTransferDetails"] : undefined,
-        sentVictim != null && hasCard ? ["victimAccountMembershipId"] : undefined,
+        // On a case with card transactions, only the cardholder is accepted as the victim.
+        sentVictim != null && hasCard && sentVictim !== cardholder
+          ? ["victimAccountMembershipId"]
+          : undefined,
       ]
         .filter(isDefined)
         .map(path => ({ path }));
@@ -379,18 +383,17 @@ export const createFakeFraudReportApi = (
       return Result.Error(rejection(failure.get()));
     }
 
-    // A stored victim is dropped when the case gets card transactions or moves to another
-    // account, unless one is sent in this call.
-    const victim = hasCard
-      ? null
-      : sentVictim !== undefined
+    // A stored victim is dropped when the case moves to another account, or gets card
+    // transactions whose cardholder is someone else, unless one is sent in this call.
+    const kept =
+      sentVictim !== undefined
         ? sentVictim === null
           ? null
           : { id: sentVictim }
         : existing?.accountId === accountId
           ? existing.sentVictim
           : null;
-    const cardholder = getCardholder(transactionIds);
+    const victim = hasCard && kept != null && kept.id !== cardholder ? null : kept;
 
     const keep = <K extends "fraudCardDetails" | "fraudTransferDetails" | "externalReference">(
       key: K,
