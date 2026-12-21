@@ -5,13 +5,19 @@ import { LakeButton } from "@swan-io/lake/src/components/LakeButton";
 import { Space } from "@swan-io/lake/src/components/Space";
 import { colors } from "@swan-io/lake/src/constants/design";
 import { useBoolean } from "@swan-io/lake/src/hooks/useBoolean";
-import { pushUnsafe, replaceUnsafe } from "@zoontek/chicane";
 import { ReactElement, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { match } from "ts-pattern";
 import { FraudReportFlowStep, useFraudReportFlow } from "../../hooks/useFraudReportFlow";
 import type { FraudReportApi } from "../../utils/fraudReport/api";
 import type { FraudReportDocument } from "../../utils/fraudReport/documents";
+import {
+  getReportPosition,
+  listenToReportTraversals,
+  pushReportUrl,
+  replaceReportUrl,
+  setReportPosition,
+} from "../../utils/fraudReport/history";
 import { getFlowErrorMessage, getSentBackDetails } from "../../utils/fraudReport/messages";
 import { getCaseRail } from "../../utils/fraudReport/rail";
 import { getFraudReportUrlStep, parseFraudReportUrlStep } from "../../utils/fraudReport/routing";
@@ -153,7 +159,7 @@ const followUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl) => {
   // gets the flow's back
   const putCaseBack = (step: FraudReportFlowStep) => {
     if (stepUrl.disputeCaseId !== disputeCaseId) {
-      replaceUnsafe(stepUrl.getStepUrl(getFraudReportUrlStep(step), disputeCaseId));
+      replaceReportUrl(stepUrl.getStepUrl(getFraudReportUrlStep(step), disputeCaseId));
     }
   };
 
@@ -163,7 +169,7 @@ const followUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl) => {
   }
 
   const putStepBack = () =>
-    replaceUnsafe(stepUrl.getStepUrl(getFraudReportUrlStep(flow.step), disputeCaseId));
+    replaceReportUrl(stepUrl.getStepUrl(getFraudReportUrlStep(flow.step), disputeCaseId));
 
   if (flow.step === "Submitted" || flow.step === "Rejected") {
     // Leaves on Back, as the close button does: there's no step to go back to. While
@@ -188,6 +194,11 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
   const stepUrlRef = useRef(stepUrl);
   const previousStep = useRef(flow.step);
   const wasOpening = useRef(flow.isOpening);
+  // True from when the flow leaves to the intro until it moves to a step: the app's onExit owns
+  // the URL meanwhile
+  const left = useRef(false);
+  // The current entry's position in the report
+  const position = useRef<number | undefined>(undefined);
   const { step, movedBy, isOpening } = flow;
   const urlStep = stepUrl?.urlStep;
   const urlCaseId = stepUrl?.disputeCaseId;
@@ -197,9 +208,13 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     stepUrlRef.current = stepUrl;
   });
 
+  const hasStepUrl = stepUrl != null;
+  useEffect(() => (hasStepUrl ? listenToReportTraversals() : undefined), [hasStepUrl]);
+
   useEffect(() => {
     const from = previousStep.current;
     previousStep.current = step;
+    left.current = step === "Intro" && (left.current || from !== "Intro");
     const current = stepUrlRef.current;
     const target = getFraudReportUrlStep(step);
     const disputeCaseId = flowRef.current.disputeCaseId.toUndefined();
@@ -222,9 +237,9 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
     // The intro and the rejected screen keep no entry: Back would only land on a refused step,
     // and Back from the first step leaves the report
     if (movedBy === "User" && from !== "Intro" && from !== "Rejected") {
-      pushUnsafe(url);
+      pushReportUrl(url, position.current ?? 0);
     } else {
-      replaceUnsafe(url);
+      replaceReportUrl(url);
     }
   }, [step, movedBy]);
 
@@ -234,6 +249,24 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
 
     if (current == null) {
       return;
+    }
+
+    // After leaving, the app's onExit owns the URL, and its entry lost its position. A report
+    // started again on this mount counts from its own first entry
+    if (left.current) {
+      position.current = undefined;
+      return;
+    }
+
+    // The report's writes and Back or Forward give the entry its position. An entry without one
+    // is the page the report opened on, or one a link added
+    const known = getReportPosition();
+
+    if (known != null) {
+      position.current = known;
+    } else {
+      position.current = position.current == null ? 0 : position.current + 1;
+      setReportPosition(position.current);
     }
 
     if (flow.isOpening) {
@@ -307,7 +340,7 @@ export const FraudReport = ({
           onStartNew={() => {
             // The link's case is closed: the new report starts from the intro's URL
             if (flow.startNew() && stepUrl != null) {
-              replaceUnsafe(stepUrl.getStepUrl(undefined, undefined));
+              replaceReportUrl(stepUrl.getStepUrl(undefined, undefined));
             }
           }}
         />
