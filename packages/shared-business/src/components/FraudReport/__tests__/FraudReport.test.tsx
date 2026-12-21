@@ -1,6 +1,6 @@
 import { Future, Option, Result } from "@bloodyowl/boxed";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { pushUnsafe, replaceUnsafe, useLocation } from "@zoontek/chicane";
+import { pushUnsafe, replaceUnsafe, useBlocker, useLocation } from "@zoontek/chicane";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useFraudReportFlow } from "../../../hooks/useFraudReportFlow";
@@ -242,7 +242,8 @@ describe("step URL", () => {
       previous: () => act(() => getFlow().previous()),
       visit: (url: string) => act(() => pushUnsafe(url)),
       pushed: () => push.mock.calls.map(([, , url]) => url),
-      replaced: () => replace.mock.calls.map(([, , url]) => url),
+      // A call without a URL only marks the entry's position in the report
+      replaced: () => replace.mock.calls.flatMap(([, , url]) => (url == null ? [] : [url])),
       clearCalls: () => {
         push.mockClear();
         replace.mockClear();
@@ -416,7 +417,7 @@ describe("step URL", () => {
     expect(path()).toBe(BASE);
   });
 
-  test("leaves the report when the URL changes on the submitted step", () => {
+  test("leaves the report when the URL changes on the submitted step", async () => {
     const report = renderRoutedReport();
     walkToReview(report);
     report.next();
@@ -425,7 +426,7 @@ describe("step URL", () => {
 
     report.visit(`${BASE}/review`);
 
-    expect(report.onExit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
     expect(path()).toBe(LEFT);
   });
 
@@ -449,13 +450,13 @@ describe("step URL", () => {
     expect(path()).toBe(at(report, "rejected"));
   };
 
-  test("leaves the report when the URL changes on the rejected step", () => {
+  test("leaves the report when the URL changes on the rejected step", async () => {
     const report = renderRoutedReport();
     walkToRejected(report);
 
     report.visit(`${BASE}/review`);
 
-    expect(report.onExit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
     expect(path()).toBe(LEFT);
   });
 
@@ -485,30 +486,229 @@ describe("step URL", () => {
     expect(path()).toBe(at(report, "rejected"));
   });
 
-  test("stays where the app's onExit went after a cancel", () => {
+  test("stays where the app's onExit went after a cancel", async () => {
     const report = renderRoutedReport();
     walkToIncident(report);
 
     act(() => report.getFlow().cancel());
 
-    expect(report.onExit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
     expect(path()).toBe(LEFT);
   });
 
-  test("leaves the URL to the app's onExit after a cancel, even when it navigates later", () => {
+  test("leaves the URL to the app's onExit after a cancel, even when it navigates later", async () => {
     const report = renderRoutedReport();
     walkToIncident(report);
     report.onExit.mockImplementation(() => {});
     report.clearCalls();
-    const incidentUrl = at(report, "incident");
 
     act(() => report.getFlow().cancel());
 
-    expect(report.onExit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
     expect(report.getFlow().step).toBe("Intro");
     expect(report.pushed()).toEqual([]);
     expect(report.replaced()).toEqual([]);
-    expect(path()).toBe(incidentUrl);
+    // Back on the report's first entry, which the app's onExit replaces
+    expect(path()).toBe(`${BASE}/victim`);
+  });
+
+  describe("leaving", () => {
+    const BEFORE = "/account";
+
+    // The app's page opens the report with a new entry, and its onExit replaces the current one
+    const openFromAccount = () => {
+      replaceUnsafe(BEFORE);
+      pushUnsafe(BASE);
+      const report = renderRoutedReport();
+      report.onExit.mockImplementation(() => replaceUnsafe(LEFT));
+      return report;
+    };
+
+    const goBack = async (expected: string) => {
+      act(() => window.history.back());
+      await waitFor(() => expect(path()).toBe(expected));
+    };
+
+    test.each([
+      { step: "Incident", walk: walkToIncident },
+      { step: "Review", walk: (report: Report) => walkToReview(report) },
+    ])("leaves no step entry behind after a cancel on $step", async ({ step, walk }) => {
+      const report = openFromAccount();
+      walk(report);
+
+      act(() => report.getFlow().cancel());
+
+      // Keeps its screen until the history is back on the report's first entry
+      expect(report.getFlow().step).toBe(step);
+      expect(report.getFlow().saving).toBe(true);
+      expect(report.onExit).not.toHaveBeenCalled();
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(path()).toBe(LEFT);
+      await goBack(BEFORE);
+    });
+
+    test("leaves no step entry behind after Back on the submitted step", async () => {
+      const report = openFromAccount();
+      walkToReview(report);
+      report.next();
+      expect(report.getFlow().step).toBe("Submitted");
+
+      act(() => window.history.back());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(path()).toBe(LEFT);
+      await goBack(BEFORE);
+      expect(report.onExit).toHaveBeenCalledTimes(1);
+    });
+
+    test("leaves no step entry behind after Back on the rejected step", async () => {
+      const report = openFromAccount();
+      walkToRejected(report);
+
+      act(() => window.history.back());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(path()).toBe(LEFT);
+      await goBack(BEFORE);
+    });
+
+    test("leaves no entry behind for a step opened from the stepper's link", async () => {
+      const report = openFromAccount();
+      walkToIncident(report);
+      report.visit(at(report, "victim"));
+      expect(report.getFlow().step).toBe("Victim");
+
+      act(() => report.getFlow().cancel());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      await goBack(BEFORE);
+    });
+
+    test("leaves no step entry behind after Back and Forward between steps", async () => {
+      const report = openFromAccount();
+      walkToIncident(report);
+      act(() => window.history.back());
+      await waitFor(() => expect(report.getFlow().step).toBe("Transactions"));
+      act(() => window.history.forward());
+      await waitFor(() => expect(report.getFlow().step).toBe("Incident"));
+
+      act(() => report.getFlow().cancel());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      await goBack(BEFORE);
+    });
+
+    test("goes back only to the reloaded entry from a report reopened by a reload", async () => {
+      const earlier = openFromAccount();
+      walkToIncident(earlier);
+      earlier.next(incidentValues);
+      cleanup();
+      // A reload keeps the entries' state, but going back to an entry from before it would load
+      // that page again: positions written by another document don't count
+      window.history.replaceState(
+        { ...window.history.state, fraudReportDocument: "before-reload" },
+        "",
+      );
+      const report = renderRoutedReport({ fake: earlier.fake });
+      report.onExit.mockImplementation(() => replaceUnsafe(LEFT));
+      expect(report.getFlow().step).toBe("Transfer");
+      report.next();
+      expect(report.getFlow().step).toBe("Documents");
+      const go = vi.spyOn(window.history, "go");
+
+      act(() => report.getFlow().cancel());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(go).toHaveBeenCalledWith(-1);
+      expect(path()).toBe(LEFT);
+      // The reloaded entry is now the app's page: the step entries from before the reload stay,
+      // and Back opens the intro on one of them
+      await goBack(BASE);
+    });
+
+    test("goes back once when the report is closed twice", async () => {
+      const report = openFromAccount();
+      walkToReview(report);
+      report.next();
+      expect(report.getFlow().step).toBe("Submitted");
+      const go = window.history.go.bind(window.history);
+      // A second Close before the first one renders
+      const spy = vi.spyOn(window.history, "go").mockImplementationOnce(delta => {
+        report.getFlow().cancel();
+        go(delta);
+      });
+
+      act(() => report.getFlow().cancel());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(spy).toHaveBeenCalledTimes(1);
+      await goBack(BEFORE);
+      expect(report.onExit).toHaveBeenCalledTimes(1);
+    });
+
+    test("ignores moves while it goes back", async () => {
+      const report = openFromAccount();
+      report.next();
+      report.next({ victimAccountMembershipId: "member-1" });
+      expect(report.getFlow().step).toBe("Transactions");
+
+      // No draft yet: nothing to cancel through the API
+      act(() => report.getFlow().cancel());
+      report.previous();
+
+      expect(report.getFlow().step).toBe("Transactions");
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      await goBack(BEFORE);
+    });
+
+    test("doesn't count a step entry an app's blocker refused", () => {
+      const report = openFromAccount();
+      report.next();
+      const Blocker = () => {
+        useBlocker(true, "Leave?");
+        return null;
+      };
+      const blocker = render(<Blocker />);
+      vi.spyOn(window, "confirm").mockReturnValue(false);
+      report.next({ victimAccountMembershipId: "member-1" });
+      expect(report.getFlow().step).toBe("Transactions");
+      blocker.unmount();
+      const go = vi.spyOn(window.history, "go");
+
+      act(() => report.getFlow().cancel());
+
+      expect(go).not.toHaveBeenCalled();
+      expect(report.onExit).toHaveBeenCalledTimes(1);
+      expect(path()).toBe(LEFT);
+    });
+
+    test("leaves at once from the first step, without moving in the history", () => {
+      const report = openFromAccount();
+      report.next();
+      const go = vi.spyOn(window.history, "go");
+
+      act(() => report.getFlow().cancel());
+
+      expect(report.onExit).toHaveBeenCalledTimes(1);
+      expect(go).not.toHaveBeenCalled();
+      expect(path()).toBe(LEFT);
+    });
+
+    test("stays on the step without moving in the history when the cancel fails", () => {
+      const report = openFromAccount();
+      walkToIncident(report);
+      vi.spyOn(report.fake, "cancel").mockReturnValueOnce(
+        Future.value(Result.Error({ kind: "error" as const, error: new Error("Network") })),
+      );
+      const go = vi.spyOn(window.history, "go");
+
+      act(() => report.getFlow().cancel());
+
+      expect(report.getFlow().step).toBe("Incident");
+      expect(report.onExit).not.toHaveBeenCalled();
+      expect(go).not.toHaveBeenCalled();
+      expect(path()).toBe(at(report, "incident"));
+    });
   });
 
   describe("saved link", () => {
@@ -667,6 +867,25 @@ describe("step URL", () => {
 
       await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
       expect(path()).toBe(LEFT);
+    });
+
+    test("doesn't go back past an entry Back reached without its position in the report", async () => {
+      replaceUnsafe("/account");
+      pushUnsafe(`${BASE}/case-closed/review`);
+      pushUnsafe(`${BASE}/case-closed/submitted`);
+      const report = renderRoutedReport({
+        fake: createFake({
+          cases: [closedCase({ status: "Submitted", submittedAt: "2026-12-01T10:00:00.000Z" })],
+        }),
+      });
+      report.onExit.mockImplementation(() => replaceUnsafe(LEFT));
+
+      act(() => window.history.back());
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
+      expect(path()).toBe(LEFT);
+      act(() => window.history.back());
+      await waitFor(() => expect(path()).toBe("/account"));
     });
 
     test("shows the not-found page for a case it can't read", () => {
