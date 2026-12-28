@@ -620,18 +620,31 @@ describe("details and victim after a transaction change", () => {
     expect(back.victimAccountMembershipId).toBeNull();
   });
 
-  test("transfer → card of the same member → transfer keeps the victim", async () => {
+  test("removing the card transactions removes the cardholder as the victim", async () => {
     const api = createApi();
     const created = await draft(api, {
-      transactionIds: ["transfer-1"],
+      transactionIds: ["transfer-1", "card-3"],
       victimAccountMembershipId: "member-2",
     });
-    const mixed = getOk(
-      await api.update({ disputeCaseId: created.id, transactionIds: ["transfer-1", "card-3"] }),
-    );
-    expect(mixed.victimAccountMembershipId).toBe("member-2");
     const back = getOk(
       await api.update({ disputeCaseId: created.id, transactionIds: ["transfer-1"] }),
+    );
+    expect(back.hasVictim).toBe(false);
+    expect(back.victimAccountMembershipId).toBeNull();
+  });
+
+  test("a victim sent while removing the card transactions is kept", async () => {
+    const api = createApi();
+    const created = await draft(api, {
+      transactionIds: ["transfer-1", "card-3"],
+      victimAccountMembershipId: "member-2",
+    });
+    const back = getOk(
+      await api.update({
+        disputeCaseId: created.id,
+        transactionIds: ["transfer-1"],
+        victimAccountMembershipId: "member-2",
+      }),
     );
     expect(back.victimAccountMembershipId).toBe("member-2");
   });
@@ -893,4 +906,17 @@ test("null clears the victim", async () => {
     __typename: "DisputeCaseIncompleteRejection",
     missingFields: [{ path: ["victimAccountMembershipId"] }],
   });
+});
+
+test("null keeps the cardholder on a case with card transactions", async () => {
+  const api = createApi();
+  const created = await draft(api, {
+    transactionIds: ["card-1"],
+    victimAccountMembershipId: "member-1",
+  });
+  const updated = getOk(
+    await api.update({ disputeCaseId: created.id, victimAccountMembershipId: null }),
+  );
+  expect(updated.victimAccountMembershipId).toBe("member-1");
+  expect(updated.hasVictim).toBe(true);
 });

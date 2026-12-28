@@ -387,17 +387,17 @@ export const createFakeFraudReportApi = (
       return Result.Error(rejection(failure.get()));
     }
 
-    // A stored victim is dropped when the case moves to another account, or gets card
-    // transactions whose cardholder is someone else, unless one is sent in this call.
-    const staysOnSameAccount = existing?.accountId === accountId;
-    const requestedVictim = match(sentVictim)
-      .with(undefined, () => (staysOnSameAccount ? (existing?.sentVictim ?? null) : null))
-      .with(null, () => null)
+    // A stored victim is dropped when the case moves to another account or has no card
+    // transactions anymore, unless one is sent in this call. Null clears it on a transfer-only
+    // case, and keeps the cardholder on a case with card transactions.
+    const hadCard = existing?.transactions.some(item => getRail(item.type) === "Card") ?? false;
+    const keepsStoredVictim = existing?.accountId === accountId && !(hadCard && !hasCard);
+    const storedVictim = keepsStoredVictim ? (existing?.sentVictim ?? null) : null;
+    const victim = match(sentVictim)
+      .with(undefined, () => storedVictim)
+      .with(null, () => (hasCard ? storedVictim : null))
       .with(P.string, id => ({ id }))
       .exhaustive();
-    const isVictimOtherThanCardholder =
-      requestedVictim != null && requestedVictim.id !== cardholder;
-    const victim = hasCard && isVictimOtherThanCardholder ? null : requestedVictim;
 
     const keep = <K extends "fraudCardDetails" | "fraudTransferDetails" | "externalReference">(
       key: K,
