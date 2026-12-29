@@ -390,9 +390,20 @@ describe("draft and update rejections", () => {
     ).toMatchObject({ fields: [{ path: ["fraudCardDetails"] }] });
     expect(
       getRejection(
-        await api.draft({ transactionIds: ["card-1"], victimAccountMembershipId: "member-1" }),
+        await api.draft({ transactionIds: ["card-1"], victimAccountMembershipId: "member-2" }),
       ),
     ).toMatchObject({ fields: [{ path: ["victimAccountMembershipId"] }] });
+  });
+
+  test("a case with card transactions accepts the cardholder as the victim", async () => {
+    const created = getOk(
+      await createApi().draft({
+        transactionIds: ["card-1"],
+        victimAccountMembershipId: "member-1",
+      }),
+    );
+    expect(created.victimAccountMembershipId).toBe("member-1");
+    expect(created.hasVictim).toBe(true);
   });
 
   test("AccountMembershipNotFoundRejection", async () => {
@@ -607,6 +618,35 @@ describe("details and victim after a transaction change", () => {
     );
     expect(back.hasVictim).toBe(false);
     expect(back.victimAccountMembershipId).toBeNull();
+  });
+
+  test("removing the card transactions removes the cardholder as the victim", async () => {
+    const api = createApi();
+    const created = await draft(api, {
+      transactionIds: ["transfer-1", "card-3"],
+      victimAccountMembershipId: "member-2",
+    });
+    const back = getOk(
+      await api.update({ disputeCaseId: created.id, transactionIds: ["transfer-1"] }),
+    );
+    expect(back.hasVictim).toBe(false);
+    expect(back.victimAccountMembershipId).toBeNull();
+  });
+
+  test("a victim sent while removing the card transactions is kept", async () => {
+    const api = createApi();
+    const created = await draft(api, {
+      transactionIds: ["transfer-1", "card-3"],
+      victimAccountMembershipId: "member-2",
+    });
+    const back = getOk(
+      await api.update({
+        disputeCaseId: created.id,
+        transactionIds: ["transfer-1"],
+        victimAccountMembershipId: "member-2",
+      }),
+    );
+    expect(back.victimAccountMembershipId).toBe("member-2");
   });
 
   test("moving to another account removes the victim", async () => {
@@ -866,4 +906,17 @@ test("null clears the victim", async () => {
     __typename: "DisputeCaseIncompleteRejection",
     missingFields: [{ path: ["victimAccountMembershipId"] }],
   });
+});
+
+test("null keeps the cardholder on a case with card transactions", async () => {
+  const api = createApi();
+  const created = await draft(api, {
+    transactionIds: ["card-1"],
+    victimAccountMembershipId: "member-1",
+  });
+  const updated = getOk(
+    await api.update({ disputeCaseId: created.id, victimAccountMembershipId: null }),
+  );
+  expect(updated.victimAccountMembershipId).toBe("member-1");
+  expect(updated.hasVictim).toBe(true);
 });
