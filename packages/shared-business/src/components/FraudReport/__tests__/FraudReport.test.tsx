@@ -189,18 +189,21 @@ describe("step URL", () => {
     routed = true,
     alreadyReported = [],
     fake = createFake({ alreadyReported }),
+    ready = true,
   }: {
     routed?: boolean;
     alreadyReported?: { transactionId: string; disputeCaseId: null }[];
     // Shared with an earlier render, to reopen the case it saved
     fake?: ReturnType<typeof createFake>;
+    // False while the app loads the members: the flow runs, FraudReport isn't mounted yet
+    ready?: boolean;
   } = {}) => {
     const onExit = vi.fn(() => pushUnsafe(LEFT));
     const flowRef: { current: FraudReportFlow | null } = { current: null };
 
     // Stands for the app's page: its route reads the case ID and the step segment, and the
     // URL it loads on opens the case
-    const Page = () => {
+    const Page = ({ ready }: { ready: boolean }) => {
       const location = useLocation();
       const [openCase] = useState(() => {
         const { disputeCaseId, urlStep } = readUrl(location.path);
@@ -211,7 +214,7 @@ describe("step URL", () => {
       const flow = useFraudReportFlow({ api: fake, onExit, openCase, canReportForOthers: true });
       flowRef.current = flow;
 
-      return location.path[0] !== "fraud-report" ? null : (
+      return !ready || location.path[0] !== "fraud-report" ? null : (
         <FraudReport
           flow={flow}
           api={fake}
@@ -225,7 +228,7 @@ describe("step URL", () => {
 
     const push = vi.spyOn(window.history, "pushState");
     const replace = vi.spyOn(window.history, "replaceState");
-    render(<Page />);
+    const { rerender } = render(<Page ready={ready} />);
 
     const getFlow = () => {
       if (flowRef.current == null) {
@@ -238,6 +241,7 @@ describe("step URL", () => {
       fake,
       getFlow,
       onExit,
+      mountReport: () => rerender(<Page ready={true} />),
       next: (values = {}) => act(() => getFlow().next(values)),
       previous: () => act(() => getFlow().previous()),
       visit: (url: string) => act(() => pushUnsafe(url)),
@@ -915,6 +919,21 @@ describe("step URL", () => {
         screen.getByText("Check the link, or contact your banking service provider."),
       ).toBeTruthy();
       expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    test("shows the not-found page when FraudReport mounts after the case is read", async () => {
+      replaceUnsafe(`${BASE}/case-unknown/incident`);
+      const report = renderRoutedReport({ ready: false });
+      expect(report.getFlow().openingFailure).toBe("NotFound");
+
+      report.mountReport();
+
+      expect(screen.getByRole("heading", { name: "We can't find this report" })).toBeTruthy();
+      expect(report.onExit).not.toHaveBeenCalled();
+
+      report.visit(`${BASE}/case-unknown/transactions`);
+
+      await waitFor(() => expect(report.onExit).toHaveBeenCalledTimes(1));
     });
 
     test("starts a new report on the intro's URL from an expired case's page", () => {
