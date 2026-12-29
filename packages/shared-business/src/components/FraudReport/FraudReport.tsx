@@ -202,6 +202,7 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
   const { step, movedBy, isOpening } = flow;
   const urlStep = stepUrl?.urlStep;
   const urlCaseId = stepUrl?.disputeCaseId;
+  const previousUrl = useRef({ urlStep, urlCaseId });
 
   useLayoutEffect(() => {
     flowRef.current = flow;
@@ -246,6 +247,9 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
   useEffect(() => {
     const flow = flowRef.current;
     const current = stepUrlRef.current;
+    const urlChanged =
+      previousUrl.current.urlStep !== urlStep || previousUrl.current.urlCaseId !== urlCaseId;
+    previousUrl.current = { urlStep, urlCaseId };
 
     if (current == null) {
       return;
@@ -271,8 +275,9 @@ const useStepUrl = (flow: FraudReportFlow, stepUrl: FraudReportStepUrl | undefin
 
     if (flow.isOpening) {
       // A saved link's URL is followed once its report opens. Once it can't be reopened, Back
-      // leaves, as on the submitted step: there's no step to go back to
-      if (flow.openingFailure != null) {
+      // leaves, as on the submitted step: there's no step to go back to. The app can mount the
+      // report after the read failed: the URL it mounts on isn't a change
+      if (urlChanged && flow.openingFailure != null) {
         flow.cancel();
       }
       return;
