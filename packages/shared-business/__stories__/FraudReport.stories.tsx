@@ -130,6 +130,7 @@ const useStoryStepUrl = (enabled: boolean) => {
 
   return enabled
     ? {
+        leave: () => replaceUnsafe(`${base}${search}`),
         urlStep,
         disputeCaseId,
         getStepUrl: (urlStep: string | undefined, disputeCaseId: string | undefined) =>
@@ -151,7 +152,15 @@ const Report = ({
   const stepUrl = useStoryStepUrl(withStepUrl);
   const [left, setLeft] = useState(false);
   const [sort, setSort] = useState<"Asc" | "Desc">("Desc");
-  const flow = useFraudReportFlow({ api, onExit: () => setLeft(true), canReportForOthers });
+  const flow = useFraudReportFlow({
+    api,
+    onExit: () => {
+      // Replaces the report's first entry, as the apps' onExit does
+      stepUrl?.leave();
+      setLeft(true);
+    },
+    canReportForOthers,
+  });
 
   const renderPicker = (props: FraudReportTransactionPickerProps) => (
     <TransactionPicker

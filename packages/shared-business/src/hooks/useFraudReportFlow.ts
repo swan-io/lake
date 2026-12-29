@@ -9,6 +9,7 @@ import type {
 } from "../utils/fraudReport/api";
 import { emptyCardAnswers } from "../utils/fraudReport/card";
 import type { FraudReportDocumentGroup } from "../utils/fraudReport/documents";
+import { goBackToReportStart } from "../utils/fraudReport/history";
 import type { FraudReportCall } from "../utils/fraudReport/messages";
 import { FraudReportClosedCase, getOpenedCase, getOpenStep } from "../utils/fraudReport/opening";
 import { toFormValues } from "../utils/fraudReport/prefill";
@@ -242,6 +243,10 @@ export const useFraudReportFlow = ({
   );
   const pending = useRef(false);
   const mounted = useRef(false);
+  // True while leaving goes back through the report's entries
+  const leaving = useRef(false);
+  // Drops the wait for the report's first entry when the flow unmounts meanwhile
+  const stopGoingBack = useRef<() => void>(() => {});
   const onExitRef = useRef(onExit);
   const onEventRef = useRef(onEvent);
   const leftIntro = useRef(false);
@@ -260,6 +265,7 @@ export const useFraudReportFlow = ({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      stopGoingBack.current();
     };
   }, []);
 
@@ -585,9 +591,21 @@ export const useFraudReportFlow = ({
     caseRequest.current.tapSome(stop => stop());
     caseRequest.current = Option.None();
 
-    if (mounted.current) {
-      setState(initialState);
-      onExitRef.current();
+    if (mounted.current && !leaving.current) {
+      leaving.current = true;
+      // The report keeps its screen while it goes back, as while a call runs
+      setState(current => ({ ...current, saving: true }));
+
+      // Only `FraudReport` with a step URL gives entries a position: without one, this calls
+      // back at once
+      stopGoingBack.current = goBackToReportStart(() => {
+        leaving.current = false;
+
+        if (mounted.current) {
+          setState(initialState);
+          onExitRef.current();
+        }
+      });
     }
   }, []);
 
