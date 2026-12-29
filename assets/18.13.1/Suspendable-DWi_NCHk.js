@@ -1,0 +1,2 @@
+import{n as e}from"./rolldown-runtime-DUjHZjTj.js";import{s as t}from"./iframe-C8f7kSbW.js";import{J as n}from"./ScrollView-B-jQ83wn.js";var r,i,a,o;function s(){return(s=e((()=>{r=t(),i=n(),a=(0,r.createContext)(!1),o=e=>(0,i.jsx)(a.Provider,{value:!0,children:(0,i.jsx)(r.Suspense,{...e})}),o.__docgenInfo={description:``,methods:[],displayName:`Suspendable`}})))()}export{s as n,o as t};
+//# sourceMappingURL=Suspendable-DWi_NCHk.js.map
